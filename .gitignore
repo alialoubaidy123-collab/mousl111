@@ -2,3 +2,10 @@ node_modules/
 shots/
 *.zip
 .env*
+shells/desktop/node_modules/
+shells/desktop/dist/
+shells/desktop/app/
+shells/android/node_modules/
+shells/android/www/
+shells/android/android/
+shells/android/capacitor.config.json

@@ -1,0 +1,75 @@
+# يبني نسخة ويندوز (مثبّت) ونسخة أندرويد (apk) وينشرهما في صفحة Releases للمستودع.
+# يعمل عند كل دفع إلى main يغيّر الواجهة أو الأغلفة، أو يدوياً.
+name: build-apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['public/**', 'shells/**', '.github/workflows/build-apps.yml']
+permissions:
+  contents: write
+concurrency: { group: build-apps, cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: build installer
+        shell: bash
+        working-directory: shells/desktop
+        run: |
+          rm -rf app && cp -r ../../public app
+          npm install --no-audit --no-fund electron@33 electron-builder@25 --save-dev
+          npx electron-builder --win nsis --x64 --publish never -c.win.target=nsis -c.artifactName='NBTEL-HR-Setup-${version}.${ext}'
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: 'shells/desktop/dist/*.exe' }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: build apk
+        working-directory: shells/android
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          rm -rf www android && cp -r ../../public www
+          npm install --no-audit --no-fund
+          node make-config.js
+          npx cap add android
+          npx cap sync android
+          cd android
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/hr.p12
+            ./gradlew --no-daemon assembleRelease \
+              -Pandroid.injected.signing.store.file=$RUNNER_TEMP/hr.p12 -Pandroid.injected.signing.store.password="$KS_PASS" \
+              -Pandroid.injected.signing.key.alias=hr -Pandroid.injected.signing.key.password="$KS_PASS"
+            cp app/build/outputs/apk/release/app-release.apk ../NBTEL-HR-3.10.apk
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../NBTEL-HR-3.10.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: 'shells/android/NBTEL-HR-3.10.apk' }
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apps-3.10.0-b${{ github.run_number }}
+          name: نسخ الحاسوب والهاتف 3.10.0 (بناء ${{ github.run_number }})
+          prerelease: true
+          body: |
+            نسخة تجريبية تلقائية من الفرع main.
+            - ويندوز: NBTEL-HR-Setup-*.exe
+            - أندرويد (تثبيت مباشر بلا متجر): NBTEL-HR-3.10.apk
+          files: out/*
