@@ -838,7 +838,127 @@
         h('p', { class: 'muted small' }, 'كل قائد فريق يصمم خطة فريقه بنفسه: يختار اللون والعنوان، ويقرر هل يظهر المروّج والمنطقة والعرض والسعر. تراها الموارد البشرية والمسؤول المباشر.'));
     }
 
+    // ===================== 22) المناسبات: عيد الميلاد وذكرى التعيين =====================
+    function md(d) { return String(d || '').slice(5, 10); }
+    function occasions(days) {
+      var out = [], t = c.today();
+      for (var i = 0; i <= days; i++) {
+        var d = addDays(t, i), k = md(d), y = +d.slice(0, 4);
+        act().forEach(function (e) {
+          if (e.birth_date && md(e.birth_date) === k) out.push({ e: e, kind: 'bday', date: d, n: y - +String(e.birth_date).slice(0, 4) });
+          if (e.start_date && md(e.start_date) === k && e.start_date < addDays(d, -300)) out.push({ e: e, kind: 'anniv', date: d, n: y - +String(e.start_date).slice(0, 4) });
+        });
+      }
+      return out;
+    }
+    var TPL_DEF = { bday: 'كل عام وأنت بخير يا {name} 🎉 بمناسبة عيد ميلادك نتمنى لك سنة مليئة بالصحة والنجاح. — الموارد البشرية', anniv: 'مبارك يا {name} 🌟 أتممت اليوم {n} سنة معنا في القسم. شكراً لجهودك، ونتطلع لسنوات أكثر من النجاح. — الموارد البشرية' };
+    function tpl(k) { return localStorage.getItem('hr311_tpl_' + k) || TPL_DEF[k]; }
+    function greetText(o) { return tpl(o.kind).replace(/{name}/g, name(o.e).split(' ')[0]).replace(/{n}/g, String(o.n)); }
+    function viewOccasions() {
+      var list = occasions(7), t = c.today();
+      var tb = h('textarea', { rows: 2, maxlength: 400 }, tpl('bday')), ta = h('textarea', { rows: 2, maxlength: 400 }, tpl('anniv'));
+      var save = h('button', { type: 'button', class: 'btn small' }, 'حفظ النصوص');
+      save.addEventListener('click', function () { localStorage.setItem('hr311_tpl_bday', R.cleanText(tb.value) || TPL_DEF.bday); localStorage.setItem('hr311_tpl_anniv', R.cleanText(ta.value) || TPL_DEF.anniv); c.renderShell('occasions'); });
+      return h('div', null,
+        h('div', { class: 'stats' }, c.stat('أعياد ميلاد خلال أسبوع', list.filter(function (o) { return o.kind === 'bday'; }).length), c.stat('ذكرى تعيين خلال أسبوع', list.filter(function (o) { return o.kind === 'anniv'; }).length)),
+        list.length ? table(['اليوم', 'الموظف', 'المناسبة', ''], list.map(function (o) {
+          var link = c.waLink(o.e.phone, greetText(o));
+          return h('tr', null, h('td', null, o.date === t ? h('strong', null, 'اليوم') : ui.fmtDateAr(o.date)), h('td', null, name(o.e)), h('td', null, o.kind === 'bday' ? '🎂 عيد ميلاد' : '🌟 ' + o.n + ' سنة في العمل'),
+            h('td', null, link ? h('a', { class: 'btn small', href: link, target: '_blank', rel: 'noopener' }, 'تهنئة واتساب') : h('span', { class: 'muted small' }, 'لا يوجد رقم')));
+        })) : h('p', { class: 'muted' }, 'لا مناسبات خلال الأسبوع القادم.'),
+        h('details', { class: 'card section' }, h('summary', null, 'نص التهنئة'), ui.field('عيد الميلاد ({name} = الاسم)', tb, { wide: true }), ui.field('ذكرى التعيين ({n} = عدد السنوات)', ta, { wide: true }), save),
+        h('p', { class: 'muted small' }, 'التهنئة لا تُرسل وحدها: زر «تهنئة واتساب» يفتح الرسالة جاهزة وترسلها أنت. ويرى الموظف تهنئة في البرنامج يوم مناسبته. ذكرى التعيين من تاريخ المباشرة، لمن أكمل سنة فأكثر.'));
+    }
+    function myGreeting() {
+      var me = c.empById(S.profile && S.profile.employee_id); if (!me) return null;
+      var t = c.today(), k = md(t), y = +t.slice(0, 4), msgs = [];
+      if (me.birth_date && md(me.birth_date) === k) msgs.push('🎂 كل عام وأنت بخير! الموارد البشرية تتمنى لك عيد ميلاد سعيداً.');
+      if (me.start_date && md(me.start_date) === k && me.start_date < addDays(t, -300)) msgs.push('🌟 مبارك! أتممت اليوم ' + (y - +me.start_date.slice(0, 4)) + ' سنة معنا. شكراً لجهودك.');
+      return msgs.length ? h('div', { class: 'card section eom' }, msgs.map(function (m) { return h('p', null, m); })) : null;
+    }
+
+    // ===================== 23) المحادثات =====================
+    var chatTimer = null;
+    function needsDb(box, what) { ui.mount(box, h('div', { class: 'card' }, h('p', null, what + ' يعمل بعد أن يوافق علي على تعديل القاعدة الخاص به (حفظ الرسائل والطلبات على الخادم).'))); }
+    function channelLabel(ch) {
+      var p = String(ch).split(':'), e = c.empById(p[1]);
+      if (p[0] === 'team') return 'فريق ' + (e ? name(e).split(' ')[0] : '');
+      return c.isStaff() ? 'الموارد البشرية ↔ ' + (e ? name(e) : '') : 'الموارد البشرية';
+    }
+    function viewChat() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), cur = null;
+      if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
+      function openCh(ch, side, pane) {
+        cur = ch;
+        var listEl = h('div', { class: 'chat-list' }), txt = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'اكتب رسالتك' }), send = h('button', { type: 'button', class: 'btn primary' }, 'إرسال');
+        function load() {
+          if (cur !== ch || !document.body.contains(listEl)) { clearInterval(chatTimer); chatTimer = null; return; }
+          api.x('chat_list', { p_channel: ch }).then(function (msgs) {
+            var me = S.profile.employee_id || S.profile.id;
+            ui.mount(listEl, (msgs || []).map(function (m) { return h('div', { class: 'chat-msg' + (m.from_id === me ? ' mine' : '') }, h('div', { class: 'small muted' }, (m.from_name || '') + ' · ' + new Date(m.at).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' })), h('div', null, m.text)); }));
+            listEl.scrollTop = listEl.scrollHeight;
+          });
+        }
+        send.addEventListener('click', function () {
+          var t = R.cleanText(txt.value); if (!t) return;
+          ui.busy(send, true); api.x('chat_send', { p_channel: ch, p_text: t }).then(function () { txt.value = ''; ui.busy(send, false); load(); }, function (e) { ui.busy(send, false); ui.toast(c.errMsg(e), 'err'); });
+        });
+        ui.mount(pane, [h('h3', null, channelLabel(ch)), listEl, h('div', { class: 'chat-send' }, txt, send)]);
+        load(); chatTimer = setInterval(load, 15000);
+      }
+      api.x('chat_channels', {}).then(function (chs) {
+        var pane = h('div', { class: 'card chat-pane' }), side = h('div', { class: 'chat-side' });
+        chs = chs || [];
+        if (c.isStaff()) {
+          var who = h('select', null, h('option', { value: '' }, 'محادثة جديدة مع موظف...'), act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }).map(function (e) { return h('option', { value: 'hr:' + e.id }, name(e)); }));
+          who.addEventListener('change', function () { if (who.value) openCh(who.value, side, pane); });
+          side.appendChild(who);
+          act().filter(function (e) { return e.is_leader; }).forEach(function (e) { if (chs.indexOf('team:' + e.id) < 0) chs.push('team:' + e.id); });
+        }
+        chs.forEach(function (ch) { side.appendChild(h('button', { type: 'button', class: 'btn block', onclick: function () { openCh(ch, side, pane); } }, channelLabel(ch))); });
+        ui.mount(box, h('div', { class: 'chat' }, side, pane));
+        if (chs[0]) openCh(chs[0], side, pane); else ui.mount(pane, h('p', { class: 'muted' }, 'اختر محادثة.'));
+      }, function () { needsDb(box, 'المحادثات'); });
+      return h('div', null, box, h('p', { class: 'muted small' }, 'محادثة الفريق: القائد وأعضاء فريقه. محادثة الموارد البشرية: بينك وبين الموارد البشرية فقط. تتحدث كل 15 ثانية.'));
+    }
+
+    // ===================== 24) طلبات الشراء =====================
+    function viewPurchases() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
+      var item = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: كابل شبكة 50 متر' }), qty = h('input', { type: 'number', min: 1, max: 9999, value: 1 }),
+        cost = h('input', { type: 'text', inputmode: 'numeric', maxlength: 10, placeholder: 'التكلفة التقديرية (د.ع)' }), reason = h('input', { type: 'text', maxlength: 500, placeholder: 'السبب' }),
+        msg = h('div', { class: 'form-msg', role: 'alert' }), send = h('button', { type: 'button', class: 'btn primary' }, 'تقديم الطلب');
+      send.addEventListener('click', function () {
+        if (!R.cleanText(item.value)) { msg.textContent = 'اكتب ما تريد شراءه.'; return; }
+        ui.busy(send, true);
+        api.x('purchase_request', { p_item: R.cleanText(item.value), p_qty: Number(qty.value) || 1, p_cost: cost.value, p_reason: R.cleanText(reason.value) })
+          .then(function () { ui.toast('قُدّم طلب الشراء، ويمر على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية.', 'ok'); c.renderShell('purchases'); }, function (e) { ui.busy(send, false); msg.textContent = c.errMsg(e); });
+      });
+      var me = S.profile.employee_id, STAGE = { leader: 'عند قائد الفريق', manager: 'عند المسؤول المباشر', hr: 'عند الموارد البشرية' };
+      api.x('purchase_list', {}).then(function (list) {
+        list = list || [];
+        var mine = list.filter(function (p) { return p.employee_id === me; });
+        var todo = list.filter(function (p) { return p.status === 'معلّق' && ((p.stage === 'leader' && p.leader_id === me) || (p.stage === 'manager' && p.manager_id === me) || (p.stage === 'hr' && c.isStaff())); });
+        function row(p, act2) {
+          var cells = [h('td', null, ui.fmtDateAr(String(p.created_at).slice(0, 10))), h('td', null, p.name || ''), h('td', null, p.item + (p.qty > 1 ? ' × ' + p.qty : '')), h('td', null, p.est_cost ? Number(p.est_cost).toLocaleString('ar-IQ') + ' د.ع' : ''), h('td', null, p.reason || ''),
+            h('td', null, h('span', { class: 'pill ' + (p.status === 'موافق' ? 'ok' : p.status === 'مرفوض' ? 'bad' : 'wait') }, p.status === 'معلّق' ? STAGE[p.stage] : p.status))];
+          if (act2) {
+            var ok = h('button', { type: 'button', class: 'btn small primary' }, 'موافقة'), no = h('button', { type: 'button', class: 'btn small danger' }, 'رفض');
+            [[ok, true], [no, false]].forEach(function (x) { x[0].addEventListener('click', function () { ui.busy(x[0], true); api.x('purchase_decide', { p_id: p.id, p_ok: x[1] }).then(function () { ui.toast(x[1] ? 'تمت الموافقة.' : 'رُفض الطلب.', 'ok'); c.renderShell('purchases'); }, function (e) { ui.busy(x[0], false); ui.toast(c.errMsg(e), 'err'); }); }); });
+            cells.push(h('td', null, ok, ' ', no));
+          }
+          return h('tr', null, cells);
+        }
+        var head = ['التاريخ', 'مقدّم الطلب', 'المادة', 'التكلفة', 'السبب', 'الحالة'];
+        ui.mount(box, [todo.length ? [h('h2', null, 'بانتظار موافقتك (' + todo.length + ')'), table(head.concat(['']), todo.map(function (p) { return row(p, true); }))] : null,
+          h('h2', null, 'طلباتي'), mine.length ? table(head, mine.map(function (p) { return row(p); })) : h('p', { class: 'muted' }, 'لم تقدّم طلبات بعد.'),
+          c.isStaff() ? [h('h2', null, 'كل الطلبات'), table(head, list.map(function (p) { return row(p); }))] : null]);
+      }, function () { needsDb(box, 'طلبات الشراء'); });
+      return h('div', null, h('div', { class: 'card form-grid' }, ui.field('المادة', item), ui.field('الكمية', qty), ui.field('التكلفة التقديرية', cost), ui.field('السبب', reason), h('div', { class: 'wide' }, msg, send)), box,
+        h('p', { class: 'muted small' }, 'يمر الطلب على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية للموافقة النهائية.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases };
   };
 })();
