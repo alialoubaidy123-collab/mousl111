@@ -144,3 +144,10 @@ tr:last-child td { border-bottom: 0; }
 .section + h2 { margin-top: 1.4rem; }
 @media (max-width: 860px) { .kpi { flex-direction: column; align-items: stretch; } .seg { align-self: flex-start; } }
 .boot { padding: 2rem; text-align: center; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .8rem; }
+.chain-step { padding: .1em .6em; border-radius: 999px; background: #eef1f5; color: var(--muted); }
+.chain-step.done { background: var(--ok-soft); color: var(--ok); }
+.chain-step.no { background: var(--bad-soft); color: var(--bad); }
+.chain-sep { color: #a5b0c0; }
+.thumbs { display: flex; gap: .5rem; flex-wrap: wrap; }
+.thumbs img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }

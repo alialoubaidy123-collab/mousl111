@@ -51,3 +51,9 @@ test('التقييم الموزون', () => {
   assert.strictEqual(c.total, Math.round((80 * 35 + 60 * 30) / 65 * 10) / 10);
   assert.strictEqual(R.autoUnplannedScore([{ type: 'مرضية', status: 'موافق عليها', start_date: '2026-12-02' }], '2026-12').score, 4);
 });
+test('مسار الموافقة', () => {
+  assert.deepStrictEqual(R.approvalChain({ id: 'a', team_leader_id: 'L', direct_manager_id: 'M' }), ['lead', 'mgr', 'hr']);
+  assert.deepStrictEqual(R.approvalChain({ id: 'L', is_leader: true, direct_manager_id: 'M' }), ['mgr', 'hr']);
+  assert.deepStrictEqual(R.approvalChain({ id: 'b', direct_manager_id: 'M' }), ['mgr', 'hr']);
+  assert.deepStrictEqual(R.approvalChain({ id: 'b', approver_route: 'manager', team_leader_id: 'L', direct_manager_id: 'M' }), ['mgr', 'hr']);
+});

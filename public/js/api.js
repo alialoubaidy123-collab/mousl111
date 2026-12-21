@@ -86,6 +86,8 @@
     data: function () { return withToken('hr_data', {}); },
     op: function (table, op, row, id) { return withToken('hr_op', { p_op: { table: table, op: op, row: row || {}, id: id || null } }); },
     rpcRaw: function (name, args) { if (!/^hr_eval_(list|save)$/.test(name)) return Promise.reject(new ApiError('دالة غير مسموحة', 0)); return withToken(name, args); },
+    carGet: function () { return withToken('hr_car_get', {}); },
+    carSubmit: function (has, car, photos) { return withToken('hr_car_submit', { p_has: !!has, p_car: car || null, p_photos: photos || null }); },
     call: function (name, args) { return withToken('hr_rpc', { p_name: name, p_args: args || {} }); },
     setContact: function (email, phone2, noPhone2) { return withToken('hr_set_contact', { p_email: email || null, p_phone2: phone2 || null, p_no_phone2: !!noPhone2 }); },
     release: function () { return rpc('hr_release', {}); },

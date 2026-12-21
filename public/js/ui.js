@@ -77,11 +77,35 @@
     });
   }
 
+  // تصغير صورة إلى JPEG لا يتجاوز الحد (القاعدة تقبل حتى 450000 حرف للصورة)
+  function compressImage(file, maxChars) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\/(png|jpe?g|webp)$/.test(file.type)) return reject(new Error('اختر صورة (JPG أو PNG).'));
+      if (file.size > 15 * 1024 * 1024) return reject(new Error('الصورة كبيرة جداً.'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var side = 1280, q = 0.8, out = '';
+        for (var i = 0; i < 8; i++) {
+          var k = Math.min(1, side / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', q);
+          if (out.length <= maxChars) return resolve(out);
+          side = Math.round(side * 0.8); q = Math.max(0.5, q - 0.05);
+        }
+        reject(new Error('تعذّر تصغير الصورة.'));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('تعذّرت قراءة الصورة.')); };
+      img.src = url;
+    });
+  }
+
   function fmtDateAr(s) {
     if (!s) return '';
     var d = String(s).slice(0, 10).split('-');
     return d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : String(s);
   }
 
-  HR.ui = { h: h, append: append, clear: clear, mount: mount, toast: toast, field: field, select: select, busy: busy, readFileAsDataUrl: readFileAsDataUrl, fmtDateAr: fmtDateAr };
+  HR.ui = { h: h, append: append, clear: clear, mount: mount, toast: toast, field: field, select: select, busy: busy, readFileAsDataUrl: readFileAsDataUrl, compressImage: compressImage, fmtDateAr: fmtDateAr };
 })();

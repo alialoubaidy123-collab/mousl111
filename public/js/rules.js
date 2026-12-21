@@ -175,6 +175,24 @@
     return null;
   }
 
+
+  // مسار الموافقة، مطابق لما تفرضه القاعدة (two_stage و approver):
+  // موظف له قائد فريق → قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية
+  // قائد فريق أو باك أوفيس (بلا قائد فريق) → المسؤول المباشر ثم الموارد البشرية
+  function approvalChain(e) {
+    e = e || {};
+    var tl = e.team_leader_id || '', dm = e.direct_manager_id || '', id = e.id || '';
+    var route = e.approver_route || '', leader = e.is_leader === true || e.is_leader === 'true';
+    var steps = [];
+    if (!route && !leader && tl && tl !== id && dm && dm !== id && dm !== tl) steps = ['lead', 'mgr'];
+    else if (route === 'leader') steps = tl && tl !== id ? ['lead'] : [];
+    else if (route === 'manager') steps = dm && dm !== id ? ['mgr'] : [];
+    else if (tl && tl !== id && !leader) steps = ['lead'];
+    else if (dm && dm !== id) steps = ['mgr'];
+    return steps.concat(['hr']);
+  }
+  var STEP_LABEL = { lead: 'قائد الفريق', mgr: 'المسؤول المباشر', hr: 'الموارد البشرية' };
+
   // مرحلة الطلب بكلمات بسيطة
   function leaveStage(l) {
     if (l.status === STATUS.approved) return 'موافق عليها';
@@ -275,7 +293,7 @@
     nameWords: nameWords, validateFullName: validateFullName, eduNeedsUniversity: eduNeedsUniversity,
     validateEmployee: validateEmployee, prepareEmployee: prepareEmployee,
     daysBetween: daysBetween, fmtDate: fmtDate, parseDate: parseDate,
-    leaveBalance: leaveBalance, hourlyLeftThisMonth: hourlyLeftThisMonth, validateLeave: validateLeave, leaveStage: leaveStage,
+    leaveBalance: leaveBalance, hourlyLeftThisMonth: hourlyLeftThisMonth, validateLeave: validateLeave, leaveStage: leaveStage, approvalChain: approvalChain, STEP_LABEL: STEP_LABEL,
     EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, autoUnplannedScore: autoUnplannedScore
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = R;

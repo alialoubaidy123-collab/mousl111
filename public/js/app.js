@@ -166,6 +166,7 @@
     vehicles: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2M8 13h.01M16 13h.01',
     balance: 'M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6',
     settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+    mycar: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2',
     account: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z'
   };
   function icon(name) {
@@ -175,17 +176,17 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'vehicles', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'approve', 'leaves', 'submit', 'evals', 'balance', '-', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'approve', 'leaves', 'submit', 'evals', 'balance', 'mycar', '-', 'account'];
     else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', '-', 'account'];
     else {
-      t = ['leaves', 'submit', 'balance', '-', 'account'];
+      t = ['leaves', 'submit', 'balance', 'mycar', '-', 'account'];
       if (settings().emp_can_submit === false) t.splice(1, 1);
       if (evalExtra()) t.splice(1, 0, 'evals');
     }
@@ -219,7 +220,7 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), fn()]);
   }
@@ -266,6 +267,17 @@
     return h('div', { class: 'cards' }, list.map(approvalCard));
   }
 
+  // شريط مسار الموافقة: ما تم وما بقي
+  function chainBar(l) {
+    var e = empById(l.employee_id) || {}, steps = R.approvalChain(e);
+    var state = { lead: l.lead_status, mgr: l.mgr_status, hr: l.status === R.STATUS.approved ? 'موافق' : l.status === R.STATUS.rejected && !l.mgr_status && !l.lead_status ? null : (l.status === R.STATUS.rejected ? 'مرفوض' : null) };
+    if (steps.indexOf('lead') < 0 && l.lead_status) steps = ['lead'].concat(steps);
+    return h('div', { class: 'chain', 'aria-label': 'مسار الموافقة' }, h('span', { class: 'chain-step done' }, 'الموظف'), steps.map(function (k) {
+      var v = state[k];
+      return [h('span', { class: 'chain-sep', 'aria-hidden': 'true' }, '←'), h('span', { class: 'chain-step ' + (v === 'موافق' ? 'done' : v === 'مرفوض' ? 'no' : '') }, R.STEP_LABEL[k])];
+    }));
+  }
+
   function approvalCard(l) {
     var note = h('input', { type: 'text', placeholder: 'ملاحظة (اختيارية)', maxlength: 200 });
     var e = empById(l.employee_id) || {};
@@ -277,6 +289,7 @@
     return h('article', { class: 'card leave-card' },
       h('div', { class: 'row-between' }, h('strong', null, empName(l.employee_id)), h('span', { class: 'pill' }, l.type)),
       h('div', null, leaveWhen(l)),
+      chainBar(l),
       l.reason ? h('div', { class: 'muted' }, 'السبب: ', l.reason) : null,
       l.deceased_name ? h('div', { class: 'muted' }, 'المتوفى: ', l.deceased_name, l.relation ? ' (' + l.relation + ')' : '') : null,
       l.lead_status ? h('div', { class: 'muted small' }, 'قائد الفريق: ', l.lead_status, l.lead_name ? ' — ' + l.lead_name : '') : null,
@@ -395,6 +408,7 @@
       } else if (R.NOT_DEDUCTED.indexOf(t) >= 0) {
         lines.push(h('div', { class: 'muted' }, 'هذا النوع لا يُخصم من الرصيد.'));
       }
+      lines.push(h('div', { class: 'small' }, 'مسار الموافقة: ', R.approvalChain(e).map(function (k) { return R.STEP_LABEL[k]; }).join(' ← ')));
       ui.mount(info, lines);
     }
     [emp, type, start, end, hours].forEach(function (x) { x.addEventListener('input', refresh); x.addEventListener('change', refresh); });
@@ -665,6 +679,98 @@
         })))));
   }
 
+  // ===================== طلب إضافة سيارة =====================
+  var GOVS = ['نينوى', 'بغداد', 'أربيل', 'دهوك', 'كركوك', 'صلاح الدين', 'الأنبار', 'السليمانية', 'ديالى', 'بابل', 'كربلاء', 'النجف', 'واسط', 'القادسية', 'المثنى', 'ذي قار', 'ميسان', 'البصرة'];
+  function carFields(car) {
+    car = car || {};
+    var f = {
+      model: h('input', { type: 'text', maxlength: 60, value: car.model || '', placeholder: 'مثل: كيا ريو' }),
+      car_class: ui.select(['خصوصي', 'أجرة', 'حمل', 'حكومي'], car.car_class || 'خصوصي'),
+      model_year: h('input', { type: 'number', min: 1980, max: 2030, value: car.model_year || '' }),
+      color: h('input', { type: 'text', maxlength: 30, value: car.color || '' }),
+      plate_number: h('input', { type: 'text', maxlength: 12, value: car.plate_number || '', dir: 'ltr', inputmode: 'numeric' }),
+      plate_letter_ar: h('input', { type: 'text', maxlength: 3, value: car.plate_letter_ar || '' }),
+      governorate_ar: ui.select(GOVS, car.governorate_ar || 'نينوى'),
+      ownership_type: ui.select(['ملك شخصي', 'ملك أحد الأقارب', 'مستأجرة'], car.ownership_type || 'ملك شخصي'),
+      owner_name_on_card: h('input', { type: 'text', maxlength: 120, value: car.owner_name_on_card || '' }),
+      registration_expiry: h('input', { type: 'date', value: car.registration_expiry || '' }),
+      has_license: ui.select([{ value: 'true', label: 'نعم' }, { value: 'false', label: 'لا' }], car.has_license === false ? 'false' : 'true'),
+      license_expiry: h('input', { type: 'date', value: car.license_expiry || '' })
+    };
+    return f;
+  }
+
+  function viewMyCar() {
+    var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
+    api.carGet().then(function (st) { ui.mount(box, myCarBody(st || {})); }, function (e) { ui.mount(box, h('p', { class: 'form-msg' }, errMsg(e))); });
+    return box;
+  }
+
+  function myCarBody(st) {
+    if (st.pending) {
+      var c = st.pending.car || {};
+      return h('div', { class: 'card' }, h('h2', null, 'طلبك بانتظار الاعتماد'),
+        h('p', null, [c.model, c.color, c.plate_number, c.plate_letter_ar, c.governorate_ar].filter(Boolean).join(' · ')),
+        h('p', { class: 'muted small' }, 'أُرسل في ' + ui.fmtDateAr(String(st.pending.at || '').slice(0, 10)) + ' مع ' + (st.pending.photos || 0) + ' صور. ستصلك النتيجة بعد اعتماد الموارد البشرية.'));
+    }
+    var last = st.last && st.last.status === 'rejected' ? h('p', { class: 'warn' }, 'رُفض طلبك السابق' + (st.last.note ? ': ' + st.last.note : '.') + ' يمكنك التعديل والإرسال من جديد.') : null;
+    var current = st.car ? h('div', { class: 'card section' }, h('h3', null, 'سيارتك المسجلة'),
+      h('p', null, [st.car.model || st.car.car_class, st.car.color, st.car.plate_number, st.car.plate_letter_ar, st.car.governorate_ar].filter(Boolean).join(' · '))) : null;
+    var f = carFields(st.car), photos = h('input', { type: 'file', accept: 'image/*', multiple: true, capture: 'environment' });
+    var preview = h('div', { class: 'thumbs' }), shots = [];
+    photos.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(photos.files, 0, 4); shots = []; ui.clear(preview);
+      Promise.all(files.map(function (fl) { return ui.compressImage(fl, 440000); })).then(function (arr) {
+        shots = arr; arr.forEach(function (d) { preview.appendChild(h('img', { src: d, alt: 'صورة السيارة' })); });
+      }, function (e) { ui.toast(errMsg(e), 'err'); });
+    });
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'إرسال طلب إضافة السيارة');
+    var noBtn = h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+      ui.busy(noBtn, true); api.carSubmit(false).then(function () { ui.toast('سُجّل أنك لا تملك سيارة.', 'ok'); renderView(); }, function (e) { ui.busy(noBtn, false); msg.textContent = errMsg(e); });
+    } }, 'لا أملك سيارة');
+    var form = h('form', { class: 'card form-grid editing-soft', onsubmit: function (ev) {
+      ev.preventDefault(); msg.textContent = '';
+      var car = {};
+      Object.keys(f).forEach(function (k) { car[k] = R.cleanText(f[k].value); });
+      if (!car.model) { msg.textContent = 'اكتب نوع السيارة.'; return; }
+      if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) { msg.textContent = 'اكتب رقم السيارة بالأرقام.'; return; }
+      if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة (حتى 4 صور).'; return; }
+      ui.busy(btn, true, 'جارٍ الإرسال...');
+      api.carSubmit(true, car, shots).then(function () { ui.toast('أُرسل الطلب إلى الموارد البشرية.', 'ok'); renderView(); })
+        .catch(function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
+    } },
+      h('h2', { class: 'wide' }, st.car ? 'تحديث معلومات السيارة' : 'طلب إضافة سيارة'),
+      ui.field('نوع السيارة', f.model), ui.field('الصنف', f.car_class), ui.field('سنة الصنع', f.model_year), ui.field('اللون', f.color),
+      ui.field('رقم اللوحة', f.plate_number), ui.field('حرف اللوحة', f.plate_letter_ar), ui.field('المحافظة', f.governorate_ar), ui.field('الملكية', f.ownership_type),
+      ui.field('اسم المالك في السنوية', f.owner_name_on_card), ui.field('انتهاء السنوية', f.registration_expiry), ui.field('لديك إجازة سوق', f.has_license), ui.field('انتهاء إجازة السوق', f.license_expiry),
+      ui.field('صور السيارة (1 إلى 4، تُصغَّر تلقائياً)', photos, { wide: true }), h('div', { class: 'wide' }, preview),
+      h('div', { class: 'wide' }, msg, h('div', { class: 'actions' }, btn, st.car ? null : noBtn)));
+    return h('div', null, last, current, form);
+  }
+
+  // طلبات السيارات بانتظار الموارد البشرية
+  function carRequests() {
+    return employees().filter(function (e) { return e.upd_pending && e.upd_pending.car; });
+  }
+  function carRequestCard(e) {
+    var c = e.upd_pending.car || {}, note = h('input', { type: 'text', placeholder: 'ملاحظة (اختيارية)', maxlength: 200 });
+    var ok = h('button', { type: 'button', class: 'btn primary', onclick: function () { decideCar(e, true, note.value, ok); } }, 'اعتماد وإضافة السيارة');
+    var no = h('button', { type: 'button', class: 'btn danger', onclick: function () { decideCar(e, false, note.value, no); } }, 'رفض');
+    var pics = (e.car_photos_pending || []).map(function (p) { return p && /^data:image\//.test(p.path) ? h('img', { src: p.path, alt: p.name || 'صورة السيارة' }) : null; });
+    return h('article', { class: 'card leave-card' },
+      h('div', { class: 'row-between' }, h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'pill wait' }, 'طلب إضافة سيارة')),
+      h('div', null, [c.model, c.car_class, c.model_year, c.color].filter(Boolean).join(' · ')),
+      h('div', null, 'اللوحة: ', [c.plate_number, c.plate_letter_ar, c.governorate_ar].filter(Boolean).join(' ')),
+      h('div', { class: 'muted small' }, 'السنوية تنتهي: ', ui.fmtDateAr(c.registration_expiry) || '—', ' · إجازة السوق: ', ui.fmtDateAr(c.license_expiry) || '—'),
+      h('div', { class: 'thumbs' }, pics), note, h('div', { class: 'actions' }, ok, no));
+  }
+  function decideCar(e, okv, note, btn) {
+    ui.busy(btn, true);
+    api.call('info_decide', { p_id: e.id, p_ok: okv, p_note: R.cleanText(note) || null })
+      .then(function () { ui.toast(okv ? 'أُضيفت السيارة إلى الموظف.' : 'رُفض الطلب.', 'ok'); return loadData(); })
+      .then(renderView).catch(function (er) { ui.busy(btn, false); ui.toast(errMsg(er), 'err'); });
+  }
+
   // ===================== الحضور والمركبات والإعدادات =====================
   function viewAttendance() {
     var t = today();
@@ -679,7 +785,9 @@
     var withCar = employees().filter(function (e) { return e.status !== 'منفك' && e.has_car === true; });
     var t = today(), soon = R.fmtDate(new Date(Date.now() + 30 * 86400000));
     function exp(d) { if (!d) return h('span', { class: 'muted' }, '—'); return h('span', { class: 'pill ' + (d < t ? 'bad' : d <= soon ? 'wait' : 'ok') }, ui.fmtDateAr(d)); }
+    var reqs = isStaff() ? carRequests() : [];
     return h('div', null,
+      reqs.length ? h('div', { class: 'section' }, h('h2', null, 'طلبات إضافة سيارة (' + reqs.length + ')'), h('div', { class: 'cards' }, reqs.map(carRequestCard))) : null,
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
       h('div', { class: 'table-wrap' }, h('table', null,
         h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'))),
