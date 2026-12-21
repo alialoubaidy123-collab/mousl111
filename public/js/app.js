@@ -234,6 +234,7 @@
     return h('div', null,
       h('div', { class: 'stats' },
         stat('الموظفون المستمرون', act.length), stat('في إجازة اليوم', onLeave.length), stat('طلبات معلّقة', pend.length)),
+      (function () { var open = employees().filter(function (e) { return e.clearance && e.clearance.status !== 'مكتملة'; }); return open.length && isStaff() ? h('div', { class: 'section' }, h('h2', null, 'براءات ذمة مفتوحة'), h('div', { class: 'cards' }, open.map(function (e) { return h('button', { type: 'button', class: 'card emp-row', onclick: function () { ui.mount(document.getElementById('view'), clearanceView(e)); } }, h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, e.clearance.reason + ' · ' + ui.fmtDateAr(e.clearance.resign_date))); }))) : null; })(),
       h('h2', null, 'في إجازة اليوم'),
       onLeave.length ? leaveTable(onLeave) : h('p', { class: 'muted' }, 'لا أحد في إجازة اليوم.'));
   }
@@ -548,7 +549,7 @@
         return loadData().then(function () { renderShell('employees'); });
       }).catch(function (er) { ui.busy(btn, false); msg.textContent = errMsg(er); });
     } },
-      h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع')),
+      h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('div', { class: 'actions' }, isStaff() ? h('button', { type: 'button', class: 'btn', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), clearanceView(e)); } }, e.clearance ? 'براءة الذمة (' + e.clearance.status + ')' : 'استقالة أو إنهاء خدمات') : null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع'))),
       F.full_name, F.family_name, F.gender, F.edu_level, oldQual, F.university, F.univ_dept, F.specialization, dl,
       ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', etype), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
       h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)),
@@ -881,6 +882,74 @@
       h('div', { class: 'card' }, h('dl', { class: 'kv' }, rows.map(function (r) {
         return [h('dt', null, r[0]), h('dd', null, r[1] == null || r[1] === '' ? '—' : String(r[1]), r[2] ? h('span', { class: 'pill wait', style: null }, ' ' + r[2]) : null)];
       }))));
+  }
+
+  // ===================== براءة الذمة =====================
+  var CUSTODY = ['هاتف الشركة', 'شريحة الاتصال', 'لابتوب أو تابلت', 'أدوات وعدّة العمل', 'جهاز الفحص أو القياس', 'سيارة الشركة', 'الباج والهوية', 'الملابس والسترة', 'المفاتيح'];
+  function accountsNumber() { return localStorage.getItem('hr310_accounts_wa') || ''; }
+  function waLink(num, text) {
+    var n = String(num || '').replace(/[^0-9]/g, '');
+    if (/^07\d{9}$/.test(n)) n = '964' + n.slice(1);
+    if (!/^9647\d{9}$/.test(n)) return null;
+    return 'https://wa.me/' + n + '?text=' + encodeURIComponent(text);
+  }
+  function clearanceDone(c) { return c && c.items && c.items.every(function (i) { return i.ok; }) && c.warehouse_ok; }
+
+  function clearanceView(e) {
+    var c = JSON.parse(JSON.stringify(e.clearance || { reason: 'استقالة', items: CUSTODY.map(function (n) { return { name: n, has: false, ok: false }; }), deductions: [], status: 'مفتوحة' }));
+    var reason = ui.select(['استقالة', 'إنهاء خدمات'], c.reason), resign = h('input', { type: 'date', value: c.resign_date || today() }), last = h('input', { type: 'date', value: c.last_day || '' });
+    var itemsBox = h('div', { class: 'kpi-list' });
+    function drawItems() {
+      ui.mount(itemsBox, c.items.map(function (it) {
+        var has = h('input', { type: 'checkbox', checked: it.has }), ok = h('input', { type: 'checkbox', checked: it.ok, disabled: !it.has });
+        has.addEventListener('change', function () { it.has = has.checked; if (!it.has) it.ok = true; drawItems(); });
+        ok.addEventListener('change', function () { it.ok = ok.checked; });
+        if (!it.has) it.ok = true;
+        return h('div', { class: 'kpi' }, h('span', null, it.name), h('div', { class: 'actions' }, h('label', { class: 'check' }, has, ' بذمّته'), h('label', { class: 'check' }, ok, ' سلّمها')));
+      }));
+    }
+    drawItems();
+    var wh = h('input', { type: 'checkbox', checked: !!c.warehouse_ok }), whBy = h('input', { type: 'text', maxlength: 80, value: c.warehouse_by || '', placeholder: 'اسم موظف المخزن' });
+    var ded = h('textarea', { rows: 2, maxlength: 400, placeholder: 'مثل: سلفة 100 ألف، فقدان أداة 25 ألف' }); ded.value = c.deductions_text || '';
+    var num = h('input', { type: 'tel', dir: 'ltr', placeholder: '07xxxxxxxxx', value: accountsNumber() });
+    num.addEventListener('change', function () { localStorage.setItem('hr310_accounts_wa', R.cleanText(num.value)); });
+    var who = R.cleanText(e.full_name) + (e.department ? ' (' + R.cleanText(e.department) + ')' : '');
+    var fem = e.gender === 'أنثى';
+    function holdText() { return 'من الموارد البشرية - قسم بي أونلاين:\n' + (fem ? 'الموظفة ' : 'الموظف ') + who + ' ' + (reason.value === 'استقالة' ? (fem ? 'قدّمت استقالتها' : 'قدّم استقالته') : (fem ? 'أُنهيت خدماتها' : 'أُنهيت خدماته')) + ' بتاريخ ' + ui.fmtDateAr(resign.value) + '.\nيُرجى إيقاف صرف ' + (fem ? 'راتبها ومستحقاتها' : 'راتبه ومستحقاته') + ' لحين إكمال براءة الذمة، وسنبلغكم فور اكتمالها.'; }
+    function releaseText() { return 'من الموارد البشرية - قسم بي أونلاين:\nاكتملت براءة ذمة ' + (fem ? 'الموظفة ' : 'الموظف ') + who + ' بتاريخ ' + ui.fmtDateAr(today()) + (R.cleanText(ded.value) ? '.\nالاستقطاعات: ' + R.cleanText(ded.value) : '.') + '\nيمكن صرف ' + (fem ? 'مستحقاتها.' : 'مستحقاته.'); }
+    var msg = h('div', { class: 'form-msg', role: 'alert' });
+    function save(extra) {
+      c.reason = reason.value; c.resign_date = resign.value; c.last_day = last.value; c.warehouse_ok = wh.checked; c.warehouse_by = R.cleanText(whBy.value);
+      c.deductions_text = R.cleanText(ded.value); c.status = clearanceDone(c) ? 'مكتملة' : 'مفتوحة'; c.updated_at = new Date().toISOString(); c.updated_by = S.profile.full_name;
+      for (var k in (extra || {})) c[k] = extra[k];
+      return api.op('employees', 'update', { clearance: c }, e.id).then(function () { e.clearance = c; return loadData(); });
+    }
+    function notice(kind, btnEl) {
+      var link = waLink(num.value, kind === 'hold' ? holdText() : releaseText());
+      if (!link) { msg.textContent = 'اكتب رقم واتساب الحسابات بصيغة 07xxxxxxxxx.'; return; }
+      if (kind === 'release' && !clearanceDone(c)) { msg.textContent = 'أكمل تسليم العهد وتوقيع المخزن أولاً.'; return; }
+      var ex = {}; ex[kind === 'hold' ? 'hold_prepared_at' : 'release_prepared_at'] = new Date().toISOString();
+      save(ex).then(function () { ui.toast('فُتحت الرسالة في واتساب، اضغط إرسال هناك.', 'ok'); }).catch(function (er) { msg.textContent = errMsg(er); });
+      window.open(link, '_blank', 'noopener');
+    }
+    var preview = h('pre', { class: 'wa-preview' }, holdText());
+    [reason, resign].forEach(function (x) { x.addEventListener('change', function () { preview.textContent = holdText(); }); });
+    var saveBtn = h('button', { type: 'submit', class: 'btn primary' }, 'حفظ');
+    return h('div', null,
+      h('div', { class: 'row-between' }, h('h2', null, 'براءة ذمة ' + R.cleanText(e.full_name)), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع')),
+      h('form', { class: 'card section editing-soft', onsubmit: function (ev) { ev.preventDefault(); ui.busy(saveBtn, true); save().then(function () { ui.busy(saveBtn, false); ui.toast('حُفظت براءة الذمة.', 'ok'); }, function (er) { ui.busy(saveBtn, false); msg.textContent = errMsg(er); }); } },
+        h('div', { class: 'form-grid' }, ui.field('السبب', reason), ui.field('تاريخ الاستقالة أو الإنهاء', resign), ui.field('آخر يوم عمل', last)),
+        h('h3', null, '1. تنبيه الحسابات بإيقاف الراتب'),
+        preview, ui.field('رقم واتساب الحسابات', num, { hint: 'يُحفظ على هذا الجهاز فقط' }),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', onclick: function (ev) { notice('hold', ev.currentTarget); } }, 'فتح رسالة الإيقاف في واتساب'),
+          c.hold_prepared_at ? h('span', { class: 'muted small' }, 'فُتحت سابقاً في ' + ui.fmtDateAr(c.hold_prepared_at.slice(0, 10))) : null),
+        h('h3', null, '2. العهد التي بذمّته'), itemsBox,
+        h('h3', null, '3. المخزن والاستقطاعات'), h('label', { class: 'check' }, wh, ' سلّم كل شيء للمخزن ووقّع المخزن'), ui.field('موظف المخزن', whBy), ui.field('الاستقطاعات', ded, { wide: true }),
+        h('h3', null, '4. إطلاق الراتب بعد الاكتمال'),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', onclick: function (ev) { notice('release', ev.currentTarget); } }, 'فتح رسالة الإطلاق في واتساب'),
+          c.release_prepared_at ? h('span', { class: 'muted small' }, 'فُتحت سابقاً في ' + ui.fmtDateAr(c.release_prepared_at.slice(0, 10))) : null),
+        h('p', { class: 'muted small' }, 'الرسالة لا تُرسل تلقائياً: تفتح في واتساب جاهزة، وأنت تضغط إرسال. لاحقاً يرسلها بوت الواتساب على حاسوبك.'),
+        msg, saveBtn));
   }
 
   // ===================== حسابي =====================

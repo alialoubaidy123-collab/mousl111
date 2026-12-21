@@ -72,6 +72,7 @@ async function page(w, hgt) {
   p.on('pageerror', e => errors.push(String(e)));
   await p.setRequestInterception(true);
   p.on('request', r => {
+    if (r.url().startsWith('https://wa.me/')) { saved.push({ name: 'wa', body: { p_name: r.url().slice(0, 40) } }); return r.abort(); }
     const u = r.url();
     const m = u.match(/supabase\.co\/rest\/v1\/rpc\/(\w+)/);
     if (m) return r.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(rpc(m[1], JSON.parse(r.postData() || '{}'))) });
@@ -112,6 +113,9 @@ await clickText(p, '.btn.ghost', 'رجوع'); await clickText(p, '.emp-row', 'ي
 await clickText(p, 'button', 'حفظ'); await sleep(200);
 const nameErr = await p.$eval('.field.has-err .field-err', x => x.textContent).catch(() => '');
 await shot(p, '05-employee-form');
+await clickText(p, 'button', 'استقالة أو إنهاء خدمات'); await sleep(200); await p.evaluate(() => { const i = document.querySelector('input[type=tel]'); i.value = '07701234567'; }); await shot(p, '05b-clearance');
+await clickText(p, 'button', 'فتح رسالة الإيقاف'); await sleep(400);
+await clickText(p, '.nav-btn', 'الموظفون');
 // اقتراح إملائي
 await p.evaluate(() => { const inp = [...document.querySelectorAll('input[list=dl-uni]')][0]; });
 await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(400);
