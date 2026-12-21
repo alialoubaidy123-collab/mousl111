@@ -2,6 +2,7 @@
 """تعديلات صغيرة على الموقع الحالي قبل النشر، كل تعديل يتحقق من وجود النص الأصلي وإلا يتوقف.
 1) زر «الخطط والتقييم» العائم يظهر لقائد الفريق والموارد البشرية فقط، لا للموظفين.
 2) زر «الواجهة الجديدة» يفتح /v3 للجميع بعد الدخول.
+4) أرصدة الإجازات تُخفى عن غير الموارد البشرية.
 الاستخدام: patch-old-site.py <مجلد النشر>"""
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
@@ -31,6 +32,11 @@ s = s.replace("  function logged() {", ROLE_FN + "  function logged() {", 1)
 s = s.replace(OLD_APPEND, "if (canPlan()) box.appendChild(a); box.appendChild(c); var nv = document.createElement('a'); nv.href = 'v3/'; nv.textContent = 'الواجهة الجديدة'; nv.setAttribute('style', BTN + ';background:#0e5a6b'); box.appendChild(nv);", 1)
 if "var BTN = " not in s:
     sys.exit('plan-link.js بلا BTN، توقفت')
+# 4) أرصدة الإجازات للموارد البشرية فقط: تُخفى عن الموظف وقائد الفريق والمسؤول المباشر والإدارة
+extra = (pathlib.Path(__file__).parent / 'old-site' / 'hide-balances.js').read_text(encoding='utf-8')
+if 'data-nobal' in s:
+    sys.exit('plan-link.js فيه إخفاء الأرصدة مسبقاً، توقفت')
+s = s.rstrip('\n') + '\n' + extra
 p.write_text(s, encoding='utf-8')
 # 3) السماح بتشغيل WebAssembly فقط (لقراءة المستمسكات في /v3)؛ بلا eval
 hp = root / '_headers'

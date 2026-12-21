@@ -127,6 +127,16 @@ await clickText(p, 'button', 'حفظ التقييم'); await sleep(500);
 await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '07-eval-results');
 await clickText(p, 'button', 'السجل'); await shot(p, '08-eval-history');
 await clickText(p, '.nav-btn', 'المركبات'); await shot(p, '09-vehicles');
+// حذف جماعي: تحديد الكل ثم تأكيد بكتابة العدد ثم طلب الإضافة الإجبارية
+await p.evaluate(() => { const a = document.querySelector('thead input[type=checkbox]'); a.checked = true; a.dispatchEvent(new Event('change')); });
+const bulkLabel = await p.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('حذف المحدد')).textContent);
+await clickText(p, 'button', 'حذف المحدد');
+const nSel = Number((bulkLabel.match(/\d+/) || [0])[0]);
+await p.evaluate(n => { const i = document.querySelector('.confirm input[inputmode=numeric]'); i.value = String(n); }, nSel);
+await clickText(p, 'button', 'نهائياً'); await sleep(600); await shot(p, '09c-bulk-deleted');
+const askShown = await p.evaluate(() => !!document.querySelector('.confirm') && document.querySelector('.confirm').textContent.includes('إضافة معلومات سياراتهم'));
+await clickText(p, 'button', 'نعم، أرسل الطلب'); await sleep(400);
+const reqNote = (saved.filter(s => s.body.p_name === 'info_open').pop() || { body: {} }).body.p_args;
 await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.evaluate(i => { const s = document.querySelectorAll('.seg')[i]; s.children[i === 1 ? 2 : 0].click(); }, i); await sleep(200); await shot(p, '09b-inspect');
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
@@ -148,9 +158,17 @@ await p.waitForSelector('.login-card');
 await p.type('input[autocomplete=username]', 'lead'); await p.type('input[type=password]', 'x'); await clickText(p, 'button', 'دخول');
 await p.waitForSelector('.shell'); await clickText(p, '.nav-btn', 'بانتظار'); await shot(p, '11-mobile-leader-approvals');
 const leaderPending = await p.$$eval('.leave-card', x => x.length);
+const leaderBal = await p.evaluate(() => document.body.textContent.includes('الرصيد المتبقي'));
+const leaderNav = await p.$$eval('.nav-btn', b => b.map(x => x.textContent));
 await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
+// تحديث إجباري: القائد يُحوَّل إلى «معلوماتي» ولا يفتح غيرها
+emps[0].upd = { open: true, scope: ['info'], note: 'إجباري: حدّث رقم هاتفك' };
+await p.evaluate(() => location.reload()); await p.waitForSelector('.shell'); await sleep(300);
+await clickText(p, '.nav-btn', 'بانتظار'); await sleep(200);
+const forced = await p.evaluate(() => document.querySelector('.topbar h1').textContent);
+await shot(p, '19-mobile-must-update');
 await p.close();
 
 await browser.close(); server.close();
 const xss = saved.some(s => JSON.stringify(s).includes('<script'));
-console.log(JSON.stringify({ errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));
+console.log(JSON.stringify({ bulkLabel, askShown, reqNote, leaderBal, leaderHasBalanceTab: leaderNav.some(x => x.includes('رصيدي')), forced, errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));

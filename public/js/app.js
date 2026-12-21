@@ -210,19 +210,28 @@
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['balance', 'mycar', 'myinfo', '-', 'account']);
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['mycar', 'myinfo', '-', 'account']);
     else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', 'map', 'reports', '-', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'balance', 'mycar', 'myinfo', '-', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'mycar', 'myinfo', '-', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
     }
     return t;
   }
-  function defaultView() { return tabs()[0]; }
+  var REQ = 'إجباري: ';
+  function isRequired(u) { return !!(u && u.open && String(u.note || '').indexOf(REQ) === 0); }
+  function noteText(u) { var n = String((u && u.note) || ''); return n.indexOf(REQ) === 0 ? n.slice(REQ.length) : n; }
+  function mustUpdate() { var me = S.profile && !isStaff() && empById(S.profile.employee_id); return !!(me && isRequired(me.upd) && !me.upd_pending); }
+  function defaultView() {
+    if (mustUpdate()) return 'myinfo';
+    var q = ''; try { q = new URLSearchParams(location.search).get('view') || ''; } catch (e) {}
+    return q && tabs().indexOf(q) >= 0 ? q : tabs()[0];
+  }
 
   function renderShell(view) {
     S.view = view || defaultView();
+    if (mustUpdate() && S.view !== 'myinfo' && S.view !== 'account') S.view = 'myinfo';
     var p = S.profile || {};
     var pend = isStaff() || /^(manager|leader)$/.test(role()) ? myApprovals().length : 0;
     var side = h('nav', { class: 'side', 'aria-label': 'القائمة' },
@@ -250,7 +259,8 @@
     var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
-    var askBar = !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
+    var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
+      !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
     ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), askBar, fn()]);
   }
 
@@ -324,7 +334,7 @@
       l.deceased_name ? h('div', { class: 'muted' }, 'المتوفى: ', l.deceased_name, l.relation ? ' (' + l.relation + ')' : '') : null,
       l.lead_status ? h('div', { class: 'muted small' }, 'قائد الفريق: ', l.lead_status, l.lead_name ? ' — ' + l.lead_name : '') : null,
       l.mgr_status ? h('div', { class: 'muted small' }, 'المسؤول المباشر: ', l.mgr_status, l.mgr_name ? ' — ' + l.mgr_name : '') : null,
-      bal.daily ? h('div', { class: 'warn small' }, 'أجر يومي: لا رصيد إجازة اعتيادية.') :
+      !staffHr ? null : bal.daily ? h('div', { class: 'warn small' }, 'أجر يومي: لا رصيد إجازة اعتيادية.') :
         h('div', { class: 'small' }, 'الرصيد المتبقي هذه السنة: ', h('strong', null, String(bal.remaining)), ' يوم'),
       note, h('div', { class: 'actions' }, okBtn, noBtn));
   }
@@ -424,17 +434,17 @@
       fDec.hidden = fRel.hidden = t !== 'وفاة'; fDoc.hidden = t !== 'مرضية';
       var e = empById(emp.value) || {}, ls = leaves().filter(function (l) { return l.employee_id === emp.value; });
       var bal = R.leaveBalance(e, ls, start.value.slice(0, 4) || today().slice(0, 4));
-      var lines = [];
-      if (bal.daily) lines.push(h('div', { class: 'warn' }, 'هذا الموظف بأجر يومي، وليس له رصيد إجازة اعتيادية.'));
+      var lines = [], seeBal = isStaff();
+      if (!seeBal) {} else if (bal.daily) lines.push(h('div', { class: 'warn' }, 'هذا الموظف بأجر يومي، وليس له رصيد إجازة اعتيادية.'));
       else lines.push(h('div', null, 'الرصيد المتبقي: ', h('strong', null, String(bal.remaining)), ' من ' + bal.entitled + ' يوم'));
       if (t === 'زمنية') {
         var left = R.hourlyLeftThisMonth(ls, (start.value || today()).slice(0, 7));
-        lines.push(h('div', null, 'الساعات الزمنية المتبقية هذا الشهر بلا خصم: ', h('strong', null, String(left))));
-        if (Number(hours.value) > left) lines.push(h('div', { class: 'warn' }, 'الساعات الزائدة تُخصم من الإجازة الاعتيادية (كل 6 ساعات = يوم).'));
+        if (seeBal) lines.push(h('div', null, 'الساعات الزمنية المتبقية هذا الشهر بلا خصم: ', h('strong', null, String(left))));
+        if (seeBal && Number(hours.value) > left) lines.push(h('div', { class: 'warn' }, 'الساعات الزائدة تُخصم من الإجازة الاعتيادية (كل 6 ساعات = يوم).'));
       } else if (t === 'اعتيادية') {
         var n = R.daysBetween(start.value, end.value);
         lines.push(h('div', null, 'مدة الطلب: ', h('strong', null, String(n)), ' يوم'));
-        if (!bal.daily && n > bal.remaining) lines.push(h('div', { class: 'warn' }, 'المدة أكثر من الرصيد المتبقي.'));
+        if (seeBal && !bal.daily && n > bal.remaining) lines.push(h('div', { class: 'warn' }, 'المدة أكثر من الرصيد المتبقي.'));
       } else if (R.NOT_DEDUCTED.indexOf(t) >= 0) {
         lines.push(h('div', { class: 'muted' }, 'هذا النوع لا يُخصم من الرصيد.'));
       }
@@ -478,6 +488,7 @@
       stat('ساعات زمنية متبقية هذا الشهر', R.hourlyLeftThisMonth(ls, today().slice(0, 7))));
   }
   function viewBalance() {
+    if (!isStaff()) return h('p', { class: 'muted empty' }, 'أرصدة الإجازات تطّلع عليها الموارد البشرية فقط.');
     var e = empById(S.profile.employee_id);
     if (!e) return h('p', { class: 'muted empty' }, 'حسابك غير مرتبط بسجل موظف.');
     return h('div', null, h('h2', null, 'رصيد ' + today().slice(0, 4)), balanceBlock(e),
@@ -581,7 +592,7 @@
       h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('div', { class: 'actions' }, isStaff() ? h('button', { type: 'button', class: 'btn', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), clearanceView(e)); } }, e.clearance ? 'براءة الذمة (' + e.clearance.status + ')' : 'استقالة أو إنهاء خدمات') : null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع'))),
       F.full_name, F.family_name, F.gender, F.edu_level, oldQual, F.university, F.univ_dept, F.specialization, dl,
       ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', etype), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
-      h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)),
+      isStaff() ? h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)) : null,
       h('div', { class: 'wide' }, msg, btn));
     if (readOnly) Array.prototype.forEach.call(form.querySelectorAll('input,select'), function (x) { x.disabled = true; });
     return form;
@@ -821,6 +832,7 @@
     var note = h('input', { type: 'text', maxlength: 200, placeholder: 'ملاحظة تظهر للموظف، مثل: حدّث رقم هاتفك وصورة السيارة' });
     var msg = h('div', { class: 'form-msg', role: 'alert' }), confirmBox = h('div');
     var open = act.filter(function (e) { return e.upd && e.upd.open; }).length;
+    var must = h('input', { type: 'checkbox' });
     var btn = h('button', { type: 'button', class: 'btn primary' }, 'إرسال طلب التحديث');
     btn.addEventListener('click', function () {
       msg.textContent = '';
@@ -829,19 +841,19 @@
       if (!scope.length) { msg.textContent = 'اختر ما يُطلب تحديثه.'; return; }
       if (who.value === 'some' && !ids.length) { msg.textContent = 'اختر الموظفين.'; return; }
       var n = who.value === 'all' ? act.length : ids.length;
-      var go = h('button', { type: 'button', class: 'btn primary' }, 'نعم، افتح التحديث لـ ' + n + ' موظف');
+      var go = h('button', { type: 'button', class: 'btn primary' }, 'نعم، افتح التحديث لـ ' + n + ' موظف'), req = must.checked;
       go.addEventListener('click', function () {
         ui.busy(go, true);
-        api.call('info_open', { p_all: who.value === 'all', p_ids: who.value === 'all' ? [] : ids, p_scope: scope, p_note: R.cleanText(note.value) })
+        api.call('info_open', { p_all: who.value === 'all', p_ids: who.value === 'all' ? [] : ids, p_scope: scope, p_note: (req ? REQ : '') + R.cleanText(note.value) })
           .then(function () { ui.toast('فُتح التحديث لـ ' + n + ' موظف. المعلومات الحالية تبقى حتى تعتمد الجديدة.', 'ok'); return loadData(); })
           .then(function () { renderShell('employees'); }).catch(function (e) { ui.busy(go, false); msg.textContent = errMsg(e); });
       });
-      ui.mount(confirmBox, h('div', { class: 'confirm' }, h('p', null, 'سيظهر لـ ' + n + ' موظف طلب بتحديث: ' + scope.map(function (k) { return SCOPES.filter(function (x) { return x.k === k; })[0].t; }).join('، ') + '. تبقى معلوماتهم الحالية كما هي حتى تعتمد الموارد البشرية الجديدة.'),
+      ui.mount(confirmBox, h('div', { class: 'confirm' }, h('p', null, 'سيظهر لـ ' + n + ' موظف طلب بتحديث: ' + scope.map(function (k) { return SCOPES.filter(function (x) { return x.k === k; })[0].t; }).join('، ') + '. تبقى معلوماتهم الحالية كما هي حتى تعتمد الموارد البشرية الجديدة.' + (req ? ' التحديث إجباري: لا يستخدمون باقي البرنامج قبل إرساله.' : '')),
         h('div', { class: 'actions' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: function () { ui.clear(confirmBox); } }, 'إلغاء'))));
     });
     return h('details', { class: 'card section' }, h('summary', null, h('strong', null, 'طلب تحديث المعلومات من الموظفين'), open ? h('span', { class: 'pill wait' }, ' مفتوح الآن لـ ' + open + ' موظف') : null),
       h('div', { class: 'actions' }, boxes.map(function (c, i) { return h('label', { class: 'check' }, c, ' ' + SCOPES[i].t); })),
-      ui.field('لمن', who), pick, ui.field('ملاحظة', note), msg, btn, confirmBox);
+      ui.field('لمن', who), pick, ui.field('ملاحظة', note), h('label', { class: 'check' }, must, ' تحديث إجباري: لا يستخدم الموظف باقي البرنامج قبل إرساله'), msg, btn, confirmBox);
   }
 
   // معلومات بانتظار اعتماد الموارد البشرية (غير السيارة، فالسيارة في قسم المركبات)
@@ -868,7 +880,7 @@
     if (!(me.upd && me.upd.open)) return h('div', { class: 'card' }, h('p', null, 'تحديث المعلومات مغلق الآن. تفتحه الموارد البشرية عند الحاجة.'));
     var scope = me.upd.scope || ['info'], inputs = {}, photo = null, carF = null, shots = [];
     var fields = INFO_FIELDS.filter(function (f) { return scope.indexOf('info') >= 0 ? f[0] !== 'email' || scope.indexOf('email') >= 0 || true : (f[0] === 'email' && scope.indexOf('email') >= 0); });
-    var form = h('form', { class: 'card form-grid editing-soft' }, h('h2', { class: 'wide' }, 'تحديث معلوماتي'), me.upd.note ? h('p', { class: 'wide warn' }, me.upd.note) : null);
+    var form = h('form', { class: 'card form-grid editing-soft' }, h('h2', { class: 'wide' }, 'تحديث معلوماتي'), noteText(me.upd) ? h('p', { class: 'wide warn' }, noteText(me.upd)) : null);
     fields.forEach(function (f) { var i = h('input', { type: f[2] || 'text', maxlength: 200, value: me[f[0]] || '' }); inputs[f[0]] = i; form.appendChild(ui.field(f[1], i)); });
     if (scope.indexOf('photo') >= 0) { photo = h('input', { type: 'file', accept: 'image/*', capture: 'user' }); form.appendChild(ui.field('الصورة الشخصية', photo, { wide: true })); }
     if (scope.indexOf('car') >= 0) {
@@ -1089,7 +1101,10 @@
         var bal = R.leaveBalance(e, leaves().filter(function (l) { return l.employee_id === e.id; }), m.slice(0, 4));
         return [R.cleanText(e.full_name), e.department || '', sum('اعتيادية', 'days'), sum('مرضية', 'days'), sum('زمنية', 'hours'), other, at.length, late, bal.daily ? '—' : bal.remaining, c == null ? '—' : c + '%'];
       });
+      var seeBal = isStaff();
+      if (!seeBal) rows.forEach(function (r) { r.splice(8, 1); });
       var head = ['الموظف', 'القسم', 'اعتيادية (يوم)', 'مرضية (يوم)', 'زمنية (ساعة)', 'أخرى (يوم)', 'أيام الحضور', 'التأخير (دقيقة)', 'الرصيد المتبقي', 'التقييم'];
+      if (!seeBal) head.splice(8, 1);
       ui.mount(out, [
         h('div', { class: 'actions section no-print' },
           h('button', { type: 'button', class: 'btn', onclick: function () { ui.downloadText('تقرير-' + m + '.csv', [head].concat(rows).map(function (r) { return r.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n')); } }, 'تنزيل Excel (CSV)'),
@@ -1126,18 +1141,67 @@
     var t = today(), soon = R.fmtDate(new Date(Date.now() + 30 * 86400000));
     function exp(d) { if (!d) return h('span', { class: 'muted' }, '—'); return h('span', { class: 'pill ' + (d < t ? 'bad' : d <= soon ? 'wait' : 'ok') }, ui.fmtDateAr(d)); }
     var reqs = isStaff() ? carRequests() : [];
+    var picks = [], bulk = isStaff() ? carBulkTools(vs, withCar, function () { return picks.filter(function (c) { return c.checked; }).map(function (c) { return c._v; }); }) : null;
+    var all = isStaff() ? h('input', { type: 'checkbox', 'aria-label': 'تحديد الكل' }) : null;
+    if (all) all.addEventListener('change', function () { picks.forEach(function (c) { c.checked = all.checked; }); bulk.sync(); });
+    function pick(v) { if (!isStaff()) return null; var c = h('input', { type: 'checkbox', 'aria-label': 'تحديد' }); c._v = v; c.addEventListener('change', function () { bulk.sync(); }); picks.push(c); return h('td', null, c); }
     return h('div', null,
       reqs.length ? h('div', { class: 'section' }, h('h2', null, 'طلبات إضافة سيارة (' + reqs.length + ')'), h('div', { class: 'cards' }, reqs.map(carRequestCard))) : null,
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
+      bulk ? bulk.el : null,
       h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'), h('th', null, 'المتانة'), h('th', null, ''))),
+        h('thead', null, h('tr', null, all ? h('th', null, all) : null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'), h('th', null, 'المتانة'), h('th', null, ''))),
         h('tbody', null, withCar.map(function (e) {
           var v = vs.filter(function (x) { return x.employee_id === e.id; })[0];
-          if (!v) return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
-          return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
+          if (!v) return h('tr', null, isStaff() ? h('td', null) : null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
+          return h('tr', null, pick(v), h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
             h('td', null, conditionPill(v), R.maintenanceDue(v, t).map(function (m) { return h('div', { class: 'warn small' }, m); })),
             h('td', null, isStaff() || /^(leader|manager)$/.test(role()) ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null, isStaff() ? deleteCarButton(v, e) : null));
         })))));
+  }
+
+  // أدوات الموارد البشرية: حذف معلومات سيارات محددة (أو الكل) وطلب إضافتها من جديد
+  function carBulkTools(vs, withCar, chosen) {
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), box = h('div');
+    var del = h('button', { type: 'button', class: 'btn danger', disabled: true }, 'حذف المحدد');
+    var ask = h('button', { type: 'button', class: 'btn' }, 'اطلب من كل من لديه سيارة إضافة معلوماتها (' + withCar.length + ')');
+    function askBox(ids, title, after) {
+      var must = h('input', { type: 'checkbox', checked: true }), note = h('input', { type: 'text', maxlength: 200, value: 'أضف معلومات سيارتك مع صورة السنوية وإجازة السوق' });
+      var go = h('button', { type: 'button', class: 'btn primary' }, 'نعم، أرسل الطلب لـ ' + ids.length + ' موظف');
+      go.addEventListener('click', function () {
+        ui.busy(go, true);
+        api.call('info_open', { p_all: false, p_ids: ids, p_scope: ['car'], p_note: (must.checked ? REQ : '') + R.cleanText(note.value) })
+          .then(function () { ui.toast('طُلب من ' + ids.length + ' موظف إضافة معلومات السيارة.', 'ok'); return loadData(); })
+          .then(function () { renderShell('vehicles'); }).catch(function (e) { ui.busy(go, false); msg.textContent = errMsg(e); });
+      });
+      ui.mount(box, h('div', { class: 'confirm' }, h('p', null, title), ui.field('ملاحظة للموظف', note), h('label', { class: 'check' }, must, ' تحديث إجباري: لا يستخدم الموظف باقي البرنامج قبل إرساله'),
+        h('div', { class: 'actions' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: after || function () { ui.clear(box); } }, after ? 'لا، تم' : 'إلغاء'))));
+    }
+    ask.addEventListener('click', function () { msg.textContent = ''; askBox(withCar.map(function (e) { return e.id; }), 'سيظهر لـ ' + withCar.length + ' موظف لديه سيارة طلب بإضافة معلومات السيارة. تبقى معلوماتهم الحالية حتى تعتمد الموارد البشرية الجديدة.'); });
+    del.addEventListener('click', function () {
+      var list = chosen(); msg.textContent = '';
+      if (!list.length) return;
+      var n = list.length, typed = h('input', { type: 'text', inputmode: 'numeric', placeholder: String(n) });
+      var yes = h('button', { type: 'button', class: 'btn danger' }, 'احذف معلومات ' + n + ' سيارة نهائياً');
+      yes.addEventListener('click', function () {
+        if (String(typed.value).trim() !== String(n)) { msg.textContent = 'اكتب العدد ' + n + ' للتأكيد.'; return; }
+        ui.busy(yes, true, 'جارٍ الحذف...');
+        var done = 0, failed = 0, ids = [];
+        list.reduce(function (p, v) {
+          return p.then(function () { return api.op('vehicles', 'remove', null, v.id).then(function () { done++; if (v.employee_id) ids.push(v.employee_id); }, function () { failed++; }); });
+        }, Promise.resolve()).then(function () {
+          return loadData().then(function () {
+            ui.toast('حُذفت معلومات ' + done + ' سيارة' + (failed ? '، وتعذّر حذف ' + failed : '') + '.', failed ? 'err' : 'ok');
+            if (ids.length) askBox(ids, 'حُذفت معلومات ' + done + ' سيارة. هل تطلب من أصحابها (' + ids.length + ' موظف) إضافة معلومات سياراتهم من جديد؟', function () { renderShell('vehicles'); });
+            else renderShell('vehicles');
+          });
+        });
+      });
+      ui.mount(box, h('div', { class: 'confirm' }, h('p', null, h('strong', null, 'حذف معلومات ' + n + ' سيارة نهائياً. '), 'لا يمكن التراجع. للتأكيد اكتب العدد ' + n + ':'), typed,
+        h('div', { class: 'actions' }, yes, h('button', { type: 'button', class: 'btn ghost', onclick: function () { ui.clear(box); } }, 'إلغاء'))));
+    });
+    var el = h('div', { class: 'card section' }, h('div', { class: 'actions' }, del, ask), msg, box);
+    return { el: el, sync: function () { var n = chosen().length; del.disabled = !n; del.textContent = n ? 'حذف المحدد (' + n + ')' : 'حذف المحدد'; } };
   }
 
   function conditionPill(v) {
