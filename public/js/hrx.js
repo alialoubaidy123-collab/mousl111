@@ -610,7 +610,113 @@
         out);
     }
 
+    // ===================== 17) شاشة الصلاحيات =====================
+    var ROLES = [['employee', 'موظف'], ['leader', 'قائد فريق'], ['manager', 'مسؤول مباشر'], ['management', 'الإدارة العليا'], ['hr', 'الموارد البشرية'], ['hrmanager', 'مدير الموارد البشرية'], ['admin', 'مدير النظام']];
+    function roleName(r) { var x = ROLES.filter(function (y) { return y[0] === r; })[0]; return x ? x[1] : (r || '—'); }
+    function viewPermissions() {
+      var profs = ((S.data && S.data.profiles) || []).filter(function (p) { return p && p.role !== 'kiosk'; }).sort(function (a, b) { return String(a.full_name || a.username).localeCompare(String(b.full_name || b.username), 'ar'); });
+      var q = h('input', { type: 'search', placeholder: 'بحث بالاسم أو اسم المستخدم' }), roleF = ui.select([{ value: '', label: 'كل الأدوار' }].concat(ROLES.map(function (r) { return { value: r[0], label: r[1] }; })), ''), out = h('div');
+      var count = {}; profs.forEach(function (p) { count[p.role] = (count[p.role] || 0) + 1; });
+      var st = c.settings();
+      var tfa = h('div', { class: 'card section' }, h('h3', null, 'الدخول بخطوتين لحسابات الموارد البشرية'),
+        h('p', null, st.tfa_staff ? 'مفعّل: حسابات الموارد البشرية ومدير النظام تحتاج رمزاً إضافياً عند الدخول.' : 'غير مفعّل الآن: حسابات الموارد البشرية تدخل بكلمة المرور فقط.'),
+        h('p', { class: 'muted small' }, 'حسابات مفعّلة لديها الخطوتان: ' + profs.filter(function (p) { return p.tfa_on; }).length + ' من ' + profs.filter(function (p) { return /^(admin|hr|hrmanager)$/.test(p.role); }).length + ' حساب للموارد البشرية والإدارة.'),
+        (function () {
+          var b = h('button', { type: 'button', class: 'btn ' + (st.tfa_staff ? '' : 'primary') }, st.tfa_staff ? 'إيقاف الدخول بخطوتين' : 'تفعيل الدخول بخطوتين للموارد البشرية'), box = h('div');
+          b.addEventListener('click', function () {
+            var yes = h('button', { type: 'button', class: 'btn primary' }, 'نعم، ' + (st.tfa_staff ? 'أوقفه' : 'فعّله'));
+            yes.addEventListener('click', function () {
+              ui.busy(yes, true);
+              api.op('settings', 'update', { tfa_staff: !st.tfa_staff }, st.id).then(function () { ui.toast(st.tfa_staff ? 'أُوقف الدخول بخطوتين.' : 'فُعّل: عند الدخول القادم يُطلب رمز إضافي.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('perms'); }, function (er) { ui.busy(yes, false); ui.toast(c.errMsg(er), 'err'); });
+            });
+            ui.mount(box, h('div', { class: 'confirm' }, h('p', null, st.tfa_staff ? 'سيدخل حساب الموارد البشرية بكلمة المرور فقط. متابعة؟' : 'عند الدخول القادم يُطلب من حسابات الموارد البشرية ومدير النظام رمز يصل إلى بريد الحساب أو يُجاب سؤال الأمان. تأكد أن بريد حسابك صحيح قبل التفعيل.'), h('div', { class: 'actions' }, yes, h('button', { type: 'button', class: 'btn ghost', onclick: function () { ui.clear(box); } }, 'إلغاء'))));
+          });
+          return h('div', null, b, box);
+        })());
+      function build() {
+        var t = R.cleanText(q.value), rf = roleF.value;
+        var list = profs.filter(function (p) { return (!rf || p.role === rf) && (!t || String(p.full_name || '').indexOf(t) >= 0 || String(p.username || '').indexOf(t) >= 0); });
+        ui.mount(out, table(['الاسم', 'اسم المستخدم', 'الدور', 'مرتبط بموظف', 'خطوتان', ''], list.map(function (p) {
+          var sel = ui.select(ROLES.map(function (r) { return { value: r[0], label: r[1] }; }), p.role), save = h('button', { type: 'button', class: 'btn small', disabled: true }, 'حفظ'), cell = h('td', null, save);
+          sel.addEventListener('change', function () { save.disabled = sel.value === p.role; });
+          save.addEventListener('click', function () {
+            var yes = h('button', { type: 'button', class: 'btn small primary' }, 'تأكيد');
+            yes.addEventListener('click', function () {
+              ui.busy(yes, true);
+              api.op('profiles', 'update', { role: sel.value }, p.id).then(function () { ui.toast('أصبح ' + (p.full_name || p.username) + ': ' + roleName(sel.value) + '.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('perms'); }, function (er) { ui.busy(yes, false); ui.toast(c.errMsg(er), 'err'); });
+            });
+            ui.mount(cell, [h('span', { class: 'small' }, roleName(p.role) + ' ← ' + roleName(sel.value) + ' '), yes, ' ', h('button', { type: 'button', class: 'btn small ghost', onclick: build }, 'إلغاء')]);
+          });
+          return h('tr', null, h('td', null, p.full_name || ''), h('td', { dir: 'ltr' }, p.username || ''), h('td', null, sel), h('td', null, p.employee_id ? name(c.empById(p.employee_id)) : '—'), h('td', null, p.tfa_on ? '✓' : ''), cell);
+        }), 'report'));
+      }
+      q.addEventListener('input', build); roleF.addEventListener('change', build); build();
+      return h('div', null, h('div', { class: 'stats' }, ROLES.filter(function (r) { return count[r[0]]; }).map(function (r) { return c.stat(r[1], count[r[0]]); })), tfa,
+        h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'بحث'), q), h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الدور'), roleF)), out,
+        h('p', { class: 'muted small' }, 'كل تغيير يُسجَّل في «سجل العمليات». دور «مدير النظام» يمنحه مدير النظام فقط.'));
+    }
+
+    // ===================== 18) سجل العمليات =====================
+    var ACT = { INSERT: 'إضافة', UPDATE: 'تعديل', DELETE: 'حذف', VIEW: 'اطلاع' }, TBL = { leaves: 'إجازة', employees: 'موظف', vehicles: 'سيارة', profiles: 'حساب', settings: 'الإعدادات', documents: 'مستند', warnings: 'عقوبة', attendance: 'حضور', plans: 'خطة', trips: 'طلعة', swaps: 'تبديل دوام' };
+    function auditWhat(x) {
+      var d = x.new_data || x.old_data || {};
+      var who = d.employee_id ? name(c.empById(d.employee_id)) : (d.full_name || d.title || d.note || '');
+      var extra = '';
+      if (x.table_name === 'leaves' && x.new_data && x.old_data && x.new_data.status !== x.old_data.status) extra = ' (' + (x.old_data.status || '') + ' ← ' + (x.new_data.status || '') + ')';
+      if (x.table_name === 'profiles' && x.new_data && x.old_data && x.new_data.role !== x.old_data.role) extra = ' (' + roleName(x.old_data.role) + ' ← ' + roleName(x.new_data.role) + ')';
+      return (TBL[x.table_name] || x.table_name || '') + (who ? ': ' + R.cleanText(String(who)).slice(0, 60) : '') + extra;
+    }
+    function viewAuditLog() {
+      var all = (S.data && S.data.audit_log) || [], q = h('input', { type: 'search', placeholder: 'بحث بالاسم أو المستخدم' }), tf = ui.select([{ value: '', label: 'كل العمليات' }].concat(Object.keys(TBL).map(function (k) { return { value: k, label: TBL[k] }; })), ''),
+        af = ui.select([{ value: '', label: 'كل الأنواع' }, { value: 'DELETE', label: 'حذف فقط' }, { value: 'UPDATE', label: 'تعديل فقط' }, { value: 'INSERT', label: 'إضافة فقط' }], ''), out = h('div');
+      function build() {
+        var t = R.cleanText(q.value), rows = all.filter(function (x) { return (!tf.value || x.table_name === tf.value) && (!af.value || x.action === af.value); }).map(function (x) { return { x: x, what: auditWhat(x) }; })
+          .filter(function (r) { return !t || r.what.indexOf(t) >= 0 || String(r.x.user_email || '').indexOf(t) >= 0; }).slice(0, 300);
+        ui.mount(out, rows.length ? table(['الوقت', 'من', 'العملية', 'على'], rows.map(function (r) {
+          var at = String(r.x.at || ''); var tm = at ? new Date(at).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : '';
+          return h('tr', null, h('td', null, tm), h('td', { dir: 'auto' }, String(r.x.user_email || '').replace(/@hr\.local$/, '')), h('td', null, h('span', { class: 'pill ' + (r.x.action === 'DELETE' ? 'bad' : r.x.action === 'UPDATE' ? 'wait' : 'ok') }, ACT[r.x.action] || r.x.action || '')), h('td', null, r.what));
+        }), 'report') : h('p', { class: 'muted' }, 'لا عمليات تطابق البحث.'));
+      }
+      [q, tf, af].forEach(function (x) { x.addEventListener('input', build); x.addEventListener('change', build); }); build();
+      return h('div', null, h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'بحث'), q), h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الجدول'), tf), h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'النوع'), af)), out,
+        h('p', { class: 'muted small' }, 'آخر 400 عملية من الخادم، تراها الموارد البشرية فقط، ولا يمكن تعديلها أو حذفها.'));
+    }
+
+    // ===================== 19) دليل الاستخدام =====================
+    var GUIDE = [
+      ['login', 'الدخول', 'اكتب اسم المستخدم وكلمة المرور. إن طُلب رمز فهو يصل إلى بريدك. نسيت كلمة المرور؟ راجع الموارد البشرية.'],
+      ['attendance', 'تسجيل الحضور', 'افتح «الحضور» من الهاتف وأنت داخل موقع العمل، واضغط تسجيل الحضور. يتحقق البرنامج من وجهك وموقعك.'],
+      ['submit', 'تقديم إجازة', 'من «تقديم إجازة» اختر النوع والتاريخ. الطلب يمر على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية، وتصلك النتيجة.'],
+      ['myinfo', 'تحديث معلوماتي', 'حين تطلب الموارد البشرية تحديث معلوماتك يظهر لك «معلوماتي». تبقى معلوماتك القديمة حتى تُعتمد الجديدة.'],
+      ['approve', 'الموافقات (لقادة الفرق والمسؤولين)', 'من «بانتظار الاعتماد» راجع الطلب ثم «موافقة» أو «رفض». يصل بعدها إلى المرحلة التالية.'],
+      ['evals', 'تقييم الأداء', 'اختر الموظف والشهر، وقيّم كل بند من 1 إلى 5. المجموع يُحسب تلقائياً من تقييم القائد والمسؤول والموارد البشرية.']
+    ];
+    function viewHelp() {
+      return h('div', null, h('p', { class: 'muted' }, 'شرح قصير لكل شاشة. الصور من نسخة تجريبية بأسماء وهمية.'),
+        GUIDE.filter(function (g) { return g[0] !== 'approve' || /^(leader|manager)$/.test(c.role()) || c.isStaff(); }).map(function (g) {
+          var img = h('img', { class: 'help-img', alt: g[1], loading: 'lazy' }); img.src = 'help/' + g[0] + '.jpg';
+          return h('details', { class: 'card section' }, h('summary', null, h('strong', null, g[1])), h('p', null, g[2]), img);
+        }),
+        h('p', { class: 'muted small' }, 'لم تجد الجواب؟ اضغط «الإبلاغ عن مشكلة» في «حسابي».'));
+    }
+
+    // ===================== 20) الإبلاغ عن مشكلة =====================
+    function reportProblem() {
+      var st = c.settings(), txt = h('textarea', { rows: 4, maxlength: 600, placeholder: 'ماذا حدث؟ وفي أي شاشة؟' }), msg = h('div', { class: 'form-msg', role: 'alert' }), box = h('div');
+      var b = h('button', { type: 'button', class: 'btn primary' }, 'إرسال للموارد البشرية بالواتساب');
+      b.addEventListener('click', function () {
+        var t = R.cleanText(txt.value); if (!t) { msg.textContent = 'اكتب وصف المشكلة.'; return; }
+        var info = 'بلاغ مشكلة في نظام الموارد البشرية\nمن: ' + (S.profile.full_name || S.profile.username) + '\nالشاشة: ' + (S.view || '') + '\nالنسخة: ' + HR.config.version + '\nالجهاز: ' + (navigator.userAgent.match(/(Android|iPhone|Windows|Mac OS X|Linux)/) || ['؟'])[0] + '\n\n' + t;
+        var link = c.waLink(st.wa_hr_phone, info);
+        if (!link) { msg.textContent = 'رقم واتساب الموارد البشرية غير مضبوط في الإعدادات.'; return; }
+        window.open(link, '_blank', 'noopener');
+        ui.mount(box, h('p', { class: 'ok-text' }, 'فُتح الواتساب برسالتك. أرفق لقطة الشاشة هناك إن أمكن، ثم اضغط إرسال.'));
+      });
+      return h('div', { class: 'card section' }, h('h3', null, 'الإبلاغ عن مشكلة'), ui.field('وصف المشكلة', txt, { wide: true }), msg, b, box,
+        h('p', { class: 'muted small' }, 'يُفتح الواتساب برسالة جاهزة فيها اسمك والشاشة والنسخة، ولا يُرسل شيء إلا بضغطك. يمكنك إرفاق صورة الشاشة في الواتساب.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem };
   };
 })();

@@ -206,6 +206,9 @@
     eom: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
     orders: 'M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4',
     audit: 'M9 12l2 2 4-4M4 4h16v16H4z',
+    perms: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+    auditlog: 'M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4',
+    help: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01',
     empdb: 'M4 5h16v14H4zM8 9a2 2 0 104 0 2 2 0 00-4 0M6 16c1-2 5-2 6 0M14 9h4M14 13h4'
   };
   function icon(name) {
@@ -215,17 +218,17 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'audit', 'empdb', 'alerts', 'orders', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : []).concat(['mycar', 'myinfo', '-', 'account']);
-    else if (r === 'management') t = ['home', 'dashboard', '-', 'account'];
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'audit', 'empdb', 'alerts', 'orders', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'perms', 'auditlog', 'settings', 'help', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : []).concat(['mycar', 'myinfo', '-', 'help', 'account']);
+    else if (r === 'management') t = ['home', 'dashboard', '-', 'help', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'mycar', 'myinfo', '-', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'mycar', 'myinfo', '-', 'help', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
     }
@@ -282,7 +285,7 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
@@ -1391,7 +1394,7 @@
     return h('div', { class: 'card' },
       h('p', null, 'الاسم: ', p.full_name || ''), h('p', null, 'اسم المستخدم: ', h('span', { dir: 'ltr' }, p.username || '')), h('p', null, 'الدور: ', ROLE_LABEL[p.role] || p.role || ''),
       h('button', { type: 'button', class: 'btn', onclick: function () { changePasswordScreen(false); } }, 'تغيير كلمة المرور'),
-      h('p', { class: 'muted small' }, 'نسخة ' + HR.config.version));
+      h('p', { class: 'muted small' }, 'نسخة ' + HR.config.version), X().reportProblem());
   }
 
   // ===================== البدء =====================

@@ -189,3 +189,4 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 @media print { .emp-form-page { break-after: page; box-shadow: none; border: 1px solid #ccc; } }
 .doc-fig { margin: 0; display: grid; gap: .3rem; justify-items: center; }
 .doc-fig figcaption { font-size: .8rem; color: var(--muted); }
+.help-img { max-inline-size: 100%; border-radius: 10px; border: 1px solid var(--line, #dde3e6); margin-top: .5rem; }
