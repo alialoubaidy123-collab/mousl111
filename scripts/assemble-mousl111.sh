@@ -12,6 +12,7 @@ rm -f "$OUT/v3/_headers"
 # ترويسات v3 تُلحق بملف الترويسات الحالي دون تعديل سطوره
 { [ -f "$OLD/_headers" ] && cat "$OLD/_headers"; echo; echo "# --- الواجهة الجديدة 3.10 ---"; sed -e 's#^/\*$#/v3/*#' -e 's#^/index.html$#/v3/index.html#' -e 's#^/js/\*$#/v3/js/*#' -e 's#^/fonts/\*$#/v3/fonts/*#' public/_headers; } > "$OUT/_headers.new"
 mv "$OUT/_headers.new" "$OUT/_headers"
-# تحقق: كل ملفات الموقع الحالي موجودة ومطابقة بايتاً ببايت ما عدا _headers
-( cd "$OLD" && find . -type f ! -name _headers -print0 | sort -z | xargs -0 sha256sum ) > /tmp/old.sum
+# تحقق: كل ملفات الموقع الحالي موجودة ومطابقة بايتاً ببايت ما عدا _headers و plan-link.js (المعدّل عمداً)
+python3 scripts/patch-old-site.py "$OUT"
+( cd "$OLD" && find . -type f ! -name _headers ! -name plan-link.js -print0 | sort -z | xargs -0 sha256sum ) > /tmp/old.sum
 ( cd "$OUT" && sha256sum -c /tmp/old.sum --quiet ) && echo "الموقع الحالي محفوظ كما هو: $(wc -l < /tmp/old.sum) ملف"

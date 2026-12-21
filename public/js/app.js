@@ -209,7 +209,7 @@
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles', 'plans', 'balance', 'mycar', '-', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['balance', 'mycar', '-', 'account']);
     else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', 'map', 'reports', '-', 'account'];
     else {
       t = ['attendance', 'leaves', 'submit', 'balance', 'mycar', '-', 'account'];
