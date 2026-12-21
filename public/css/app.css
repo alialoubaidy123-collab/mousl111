@@ -164,3 +164,7 @@ a.btn { display: inline-block; text-decoration: none; }
 .print-only { display: none; }
 @media print { .side, .topbar, .preview-note, .no-print { display: none !important; } .shell { display: block; } .print-only { display: block; } .view { padding: 0; } table.report th, table.report td { white-space: normal; font-size: 11px; padding: 4px; } }
 .upd-bar { position: fixed; top: .8rem; inset-inline-start: 50%; transform: translateX(50%); background: #17323a; color: #fff; padding: .6em 1em; border-radius: 12px; z-index: 60; display: flex; gap: .6rem; align-items: center; }
+.confirm { background: var(--wait-soft); border: 1px solid #f1dca6; border-radius: 12px; padding: .7rem 1rem; margin-top: .6rem; }
+details.card > summary { cursor: pointer; list-style: none; display: flex; gap: .6rem; align-items: center; }
+details.card[open] > summary { margin-bottom: 1rem; }
+details.card > * + * { margin-top: .6rem; }

@@ -45,6 +45,7 @@ const kinds = { leader: 'E0', manager: 'E10', hr: null };
 });
 const settings = [{ org_name: 'قسم بي أونلاين', hours_per_day: 6, shift_morning: '08:00', shift_evening: '16:00', monthly_leave_days: 2, hrm_final: true, emp_can_submit: true, force_pw_change: true, dev_approval: true }];
 const vehicles = [{ employee_id: 'E0', plate_number: '12345', plate_letter_ar: 'أ', governorate_ar: 'نينوى', car_class: 'خصوصي', model_year: 2015, registration_expiry: today, license_expiry: '2027-08-01' }];
+emps[4].upd_pending = { data: { phone: '07800000000' }, at: today }; emps[0].upd = { open: true, scope: ['info', 'car'], note: 'حدّث هاتفك' };
 const roleOf = { hr: { id: 'P1', username: 'hr', role: 'hr', full_name: 'علي (تجريبي)', employee_id: 'HR' }, leader: { id: 'P2', username: 'lead', role: 'leader', full_name: 'أحمد خالد', employee_id: 'E0' } };
 let who = 'hr';
 const saved = [];
@@ -104,7 +105,7 @@ const approveLabels = await p.$$eval('.leave-card .btn.primary', b => b.map(x =>
 await clickText(p, '.nav-btn', 'تقديم إجازة'); await p.select('form select', 'E4');
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'زمنية'; s.dispatchEvent(new Event('input')); });
 await sleep(200); await shot(p, '04-submit-hourly');
-await clickText(p, '.nav-btn', 'الموظفون'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
+await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await shot(p, '17-employees-top'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
 await sleep(200);
 const greyed = await p.$$eval('.field.greyed', x => x.length);
@@ -147,6 +148,7 @@ await p.waitForSelector('.login-card');
 await p.type('input[autocomplete=username]', 'lead'); await p.type('input[type=password]', 'x'); await clickText(p, 'button', 'دخول');
 await p.waitForSelector('.shell'); await clickText(p, '.nav-btn', 'بانتظار'); await shot(p, '11-mobile-leader-approvals');
 const leaderPending = await p.$$eval('.leave-card', x => x.length);
+await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
 await p.close();
 
 await browser.close(); server.close();

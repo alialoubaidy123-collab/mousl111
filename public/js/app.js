@@ -192,6 +192,7 @@
     trips: 'M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',
     reports: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
     plans: 'M4 5h16M4 12h16M4 19h10',
+    myinfo: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',
     mycar: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2',
     account: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z'
   };
@@ -202,17 +203,17 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['balance', 'mycar', '-', 'account']);
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['balance', 'mycar', 'myinfo', '-', 'account']);
     else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', 'map', 'reports', '-', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'balance', 'mycar', '-', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'balance', 'mycar', 'myinfo', '-', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
     }
@@ -246,9 +247,11 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
-    ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), fn()]);
+    var meE = S.profile && empById(S.profile.employee_id);
+    var askBar = !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
+    ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), askBar, fn()]);
   }
 
   // ===================== الرئيسية =====================
@@ -510,7 +513,7 @@
       })]);
     }
     q.addEventListener('input', debounce(draw, 200)); stSel.addEventListener('change', draw); draw();
-    return h('div', null, h('div', { class: 'filters' }, q, stSel), out);
+    return h('div', null, isStaff() ? updateRequestCard() : null, isStaff() ? pendingInfoCards() : null, h('div', { class: 'filters' }, q, stSel), out);
   }
 
   function withSuggest(input, getKnown) {
@@ -798,6 +801,105 @@
       .then(renderView).catch(function (er) { ui.busy(btn, false); ui.toast(errMsg(er), 'err'); });
   }
 
+  // ===================== طلب تحديث المعلومات =====================
+  var SCOPES = [{ k: 'info', t: 'المعلومات الشخصية' }, { k: 'car', t: 'معلومات السيارة' }, { k: 'photo', t: 'الصورة الشخصية' }, { k: 'email', t: 'البريد الإلكتروني' }];
+  var INFO_FIELDS = [['family_name', 'اللقب'], ['mother_name', 'اسم الأم الثلاثي'], ['birth_date', 'تاريخ الميلاد', 'date'], ['wife_name', 'اسم الزوج/الزوجة'], ['national_id', 'رقم البطاقة الوطنية'], ['phone', 'رقم الهاتف', 'tel'], ['qualification', 'التحصيل الدراسي'], ['address', 'العنوان'], ['email', 'البريد الإلكتروني', 'email']];
+
+  function updateRequestCard() {
+    var act = employees().filter(function (e) { return e.status !== 'منفك'; });
+    var boxes = SCOPES.map(function (sc) { var c = h('input', { type: 'checkbox', checked: sc.k === 'info' }); c.dataset.k = sc.k; return c; });
+    var who = ui.select([{ value: 'all', label: 'كل الموظفين المستمرين (' + act.length + ')' }, { value: 'some', label: 'موظفون أختارهم' }], 'all');
+    var pick = h('select', { multiple: true, size: 6, hidden: true }, act.sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); }).map(function (e) { return h('option', { value: e.id }, R.cleanText(e.full_name)); }));
+    who.addEventListener('change', function () { pick.hidden = who.value !== 'some'; });
+    var note = h('input', { type: 'text', maxlength: 200, placeholder: 'ملاحظة تظهر للموظف، مثل: حدّث رقم هاتفك وصورة السيارة' });
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), confirmBox = h('div');
+    var open = act.filter(function (e) { return e.upd && e.upd.open; }).length;
+    var btn = h('button', { type: 'button', class: 'btn primary' }, 'إرسال طلب التحديث');
+    btn.addEventListener('click', function () {
+      msg.textContent = '';
+      var scope = boxes.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.k; });
+      var ids = Array.prototype.filter.call(pick.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+      if (!scope.length) { msg.textContent = 'اختر ما يُطلب تحديثه.'; return; }
+      if (who.value === 'some' && !ids.length) { msg.textContent = 'اختر الموظفين.'; return; }
+      var n = who.value === 'all' ? act.length : ids.length;
+      var go = h('button', { type: 'button', class: 'btn primary' }, 'نعم، افتح التحديث لـ ' + n + ' موظف');
+      go.addEventListener('click', function () {
+        ui.busy(go, true);
+        api.call('info_open', { p_all: who.value === 'all', p_ids: who.value === 'all' ? [] : ids, p_scope: scope, p_note: R.cleanText(note.value) })
+          .then(function () { ui.toast('فُتح التحديث لـ ' + n + ' موظف. المعلومات الحالية تبقى حتى تعتمد الجديدة.', 'ok'); return loadData(); })
+          .then(function () { renderShell('employees'); }).catch(function (e) { ui.busy(go, false); msg.textContent = errMsg(e); });
+      });
+      ui.mount(confirmBox, h('div', { class: 'confirm' }, h('p', null, 'سيظهر لـ ' + n + ' موظف طلب بتحديث: ' + scope.map(function (k) { return SCOPES.filter(function (x) { return x.k === k; })[0].t; }).join('، ') + '. تبقى معلوماتهم الحالية كما هي حتى تعتمد الموارد البشرية الجديدة.'),
+        h('div', { class: 'actions' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: function () { ui.clear(confirmBox); } }, 'إلغاء'))));
+    });
+    return h('details', { class: 'card section' }, h('summary', null, h('strong', null, 'طلب تحديث المعلومات من الموظفين'), open ? h('span', { class: 'pill wait' }, ' مفتوح الآن لـ ' + open + ' موظف') : null),
+      h('div', { class: 'actions' }, boxes.map(function (c, i) { return h('label', { class: 'check' }, c, ' ' + SCOPES[i].t); })),
+      ui.field('لمن', who), pick, ui.field('ملاحظة', note), msg, btn, confirmBox);
+  }
+
+  // معلومات بانتظار اعتماد الموارد البشرية (غير السيارة، فالسيارة في قسم المركبات)
+  function pendingInfoCards() {
+    var list = employees().filter(function (e) { return e.upd_pending && !(e.upd_pending.car && !Object.keys(e.upd_pending.data || {}).length); });
+    if (!list.length) return null;
+    return h('div', { class: 'section' }, h('h2', null, 'معلومات محدّثة بانتظار الاعتماد (' + list.length + ')'), h('div', { class: 'cards' }, list.map(function (e) {
+      var d = e.upd_pending.data || {}, note = h('input', { type: 'text', maxlength: 200, placeholder: 'ملاحظة (اختيارية)' });
+      var rows = Object.keys(d).filter(function (k) { return k !== 'face'; }).map(function (k) {
+        var lab = (INFO_FIELDS.filter(function (f) { return f[0] === k; })[0] || [k, k === 'photo' ? 'الصورة' : k])[1];
+        return h('div', { class: 'small' }, h('strong', null, lab + ': '), k === 'photo' ? 'صورة جديدة' : String(d[k]), k !== 'photo' && e[k] ? h('span', { class: 'muted' }, ' (كان: ' + e[k] + ')') : null);
+      });
+      var ok = h('button', { type: 'button', class: 'btn primary', onclick: function () { decideCar(e, true, note.value, ok); } }, 'اعتماد');
+      var no = h('button', { type: 'button', class: 'btn danger', onclick: function () { decideCar(e, false, note.value, no); } }, 'رفض');
+      return h('article', { class: 'card leave-card' }, h('strong', null, R.cleanText(e.full_name)), rows, e.upd_pending.car ? h('div', { class: 'small muted' }, 'ومعها معلومات سيارة (في قسم المركبات أيضاً)') : null, note, h('div', { class: 'actions' }, ok, no));
+    })));
+  }
+
+  // الموظف: نموذج «معلوماتي» حين تفتح الموارد البشرية التحديث
+  function myInfoView() {
+    var me = empById(S.profile.employee_id);
+    if (!me) return h('p', { class: 'muted empty' }, 'حسابك غير مرتبط بسجل موظف.');
+    if (me.upd_pending) return h('div', { class: 'card' }, h('h2', null, 'معلوماتك المحدّثة بانتظار اعتماد الموارد البشرية'), h('p', { class: 'muted' }, 'أُرسلت في ' + ui.fmtDateAr(String(me.upd_pending.at || '').slice(0, 10)) + '.'));
+    if (!(me.upd && me.upd.open)) return h('div', { class: 'card' }, h('p', null, 'تحديث المعلومات مغلق الآن. تفتحه الموارد البشرية عند الحاجة.'));
+    var scope = me.upd.scope || ['info'], inputs = {}, photo = null, carF = null, shots = [];
+    var fields = INFO_FIELDS.filter(function (f) { return scope.indexOf('info') >= 0 ? f[0] !== 'email' || scope.indexOf('email') >= 0 || true : (f[0] === 'email' && scope.indexOf('email') >= 0); });
+    var form = h('form', { class: 'card form-grid editing-soft' }, h('h2', { class: 'wide' }, 'تحديث معلوماتي'), me.upd.note ? h('p', { class: 'wide warn' }, me.upd.note) : null);
+    fields.forEach(function (f) { var i = h('input', { type: f[2] || 'text', maxlength: 200, value: me[f[0]] || '' }); inputs[f[0]] = i; form.appendChild(ui.field(f[1], i)); });
+    if (scope.indexOf('photo') >= 0) { photo = h('input', { type: 'file', accept: 'image/*', capture: 'user' }); form.appendChild(ui.field('الصورة الشخصية', photo, { wide: true })); }
+    if (scope.indexOf('car') >= 0) {
+      carF = carFields(((S.data && S.data.vehicles) || []).filter(function (v) { return v.employee_id === me.id; })[0]);
+      form.appendChild(h('h3', { class: 'wide' }, 'معلومات السيارة'));
+      ['car_class', 'model_year', 'plate_number', 'plate_letter_ar', 'governorate_ar', 'ownership_type', 'owner_name_on_card', 'registration_expiry', 'has_license', 'license_expiry'].forEach(function (k) { form.appendChild(ui.field({ car_class: 'الصنف', model_year: 'سنة الصنع', plate_number: 'رقم اللوحة', plate_letter_ar: 'حرف اللوحة', governorate_ar: 'المحافظة', ownership_type: 'الملكية', owner_name_on_card: 'اسم المالك في السنوية', registration_expiry: 'انتهاء السنوية', has_license: 'لديك إجازة سوق', license_expiry: 'انتهاء إجازة السوق' }[k], carF[k])); });
+    }
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'إرسال للاعتماد');
+    form.appendChild(h('div', { class: 'wide' }, h('p', { class: 'muted small' }, 'تبقى معلوماتك الحالية كما هي حتى تعتمد الموارد البشرية الجديدة.'), msg, btn));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); msg.textContent = '';
+      var data = {}; Object.keys(inputs).forEach(function (k) { var v = R.cleanText(inputs[k].value); if (v && v !== R.cleanText(me[k])) data[k] = v; });
+      var car = null;
+      if (carF) { car = {}; Object.keys(carF).forEach(function (k) { car[k] = R.cleanText(carF[k].value); }); if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) { msg.textContent = 'اكتب رقم السيارة بالأرقام.'; return; } }
+      ui.busy(btn, true, 'جارٍ الإرسال...');
+      (photo && photo.files[0] ? ui.compressImage(photo.files[0], 380000) : Promise.resolve(null)).then(function (ph) {
+        if (ph) data.photo = ph;
+        return api.call('info_submit', { p_data: data, p_car: car });
+      }).then(function () { ui.toast('أُرسلت معلوماتك للاعتماد.', 'ok'); return loadData(); }).then(function () { renderShell('myinfo'); })
+        .catch(function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
+    });
+    return form;
+  }
+
+  // حذف معلومات سيارة موظف (الموارد البشرية)، بعد تأكيد صريح
+  function deleteCarButton(v, e) {
+    var b = h('button', { type: 'button', class: 'btn small danger' }, 'حذف');
+    b.addEventListener('click', function () {
+      var row = b.closest('tr'), box = h('div', { class: 'confirm' }, h('p', null, 'حذف معلومات سيارة ' + R.cleanText(e.full_name) + ' نهائياً؟ الأفضل طلب تحديثها، فتبقى القديمة حتى تصل الجديدة.'));
+      var yes = h('button', { type: 'button', class: 'btn danger small' }, 'نعم، احذفها'), upd = h('button', { type: 'button', class: 'btn small' }, 'اطلب تحديثها بدلاً من الحذف');
+      yes.addEventListener('click', function () { ui.busy(yes, true); api.op('vehicles', 'remove', null, v.id).then(function () { ui.toast('حُذفت معلومات السيارة.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }).catch(function (er) { ui.busy(yes, false); ui.toast(errMsg(er), 'err'); }); });
+      upd.addEventListener('click', function () { ui.busy(upd, true); api.call('info_open', { p_all: false, p_ids: [e.id], p_scope: ['car'], p_note: 'حدّث معلومات سيارتك' }).then(function () { ui.toast('طُلب من الموظف تحديث سيارته.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }).catch(function (er) { ui.busy(upd, false); ui.toast(errMsg(er), 'err'); }); });
+      box.appendChild(h('div', { class: 'actions' }, upd, yes));
+      var cell = row ? row.lastChild : b.parentNode; ui.mount(cell, box);
+    });
+    return b;
+  }
+
   // ===================== الحضور والمركبات والإعدادات =====================
   // ===================== الحضور بالوجه والموقع =====================
   var FACE_BASE = 'vendor/face/models';
@@ -1027,7 +1129,7 @@
           if (!v) return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
           return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
             h('td', null, conditionPill(v), R.maintenanceDue(v, t).map(function (m) { return h('div', { class: 'warn small' }, m); })),
-            h('td', null, isStaff() || /^(leader|manager)$/.test(role()) ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null));
+            h('td', null, isStaff() || /^(leader|manager)$/.test(role()) ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null, isStaff() ? deleteCarButton(v, e) : null));
         })))));
   }
 
