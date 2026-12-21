@@ -228,10 +228,10 @@
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', 'chat', 'purchases', '-', 'audit', 'empdb', 'occasions', 'alerts', 'orders', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'perms', 'auditlog', 'settings', 'help', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : []).concat(['chat', 'purchases', 'mycar', 'myinfo', '-', 'help', 'account']);
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : []).concat(['chat', 'mycar', 'myinfo', '-', 'help', 'account']);
     else if (r === 'management') t = ['home', 'dashboard', '-', 'help', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'chat', 'purchases', 'mycar', 'myinfo', '-', 'help', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'chat', 'mycar', 'myinfo', '-', 'help', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
     }

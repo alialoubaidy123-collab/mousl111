@@ -1,4 +1,4 @@
--- مسودة 3.11 (لم تُطبَّق): التعاميم مع تأكيد القراءة، تبديل الدوام، الشكاوى والمقترحات، المتقدمون للتوظيف، توقيع الأوامر الإدارية، المحادثات، طلبات الشراء.
+-- مسودة 3.11 (لم تُطبَّق): التعاميم مع تأكيد القراءة، تبديل الدوام، الشكاوى والمقترحات، المتقدمون للتوظيف، توقيع الأوامر الإدارية، المحادثات. (طلبات الشراء للموارد البشرية فقط، في جدول المستندات، بلا تعديل.)
 -- تُطبَّق فقط بعد موافقة علي. لا تمس أي بيانات موجودة: جداول جديدة داخل hr_rows ودالة جديدة hr_x.
 
 -- 1) السماح للموارد البشرية بكتابة الجداول الجديدة عبر hr_op (تعديل سطر القائمة فقط)
@@ -115,44 +115,6 @@ begin
     end if;
     return jsonb_build_array('hr:' || me) || case when r = 'leader' then jsonb_build_array('team:' || me)
       else coalesce((select jsonb_build_array('team:' || (data->>'team_leader_id')) from hr_rows where tbl = 'employees' and id = me and data->>'team_leader_id' is not null), '[]'::jsonb) end;
-
-  elsif p_name = 'purchase_request' then
-    -- طلب شراء: الموظف ← قائد الفريق ← المسؤول المباشر ← الموارد البشرية
-    select hr_private.unseal('employees', data) into e from hr_rows where tbl = 'employees' and id = me;
-    if e is null then raise exception 'حسابك غير مرتبط بسجل موظف.'; end if;
-    if coalesce(btrim(a->>'p_item'), '') = '' then raise exception 'اكتب ما تريد شراءه.'; end if;
-    rid := gen_random_uuid()::text;
-    insert into hr_rows (tbl, id, data) values ('purchases', rid, jsonb_build_object('id', rid, 'employee_id', me, 'name', p->>'full_name', 'item', left(a->>'p_item', 200),
-      'qty', least(greatest(coalesce((a->>'p_qty')::int, 1), 1), 9999), 'est_cost', nullif(regexp_replace(coalesce(a->>'p_cost', ''), '\D', '', 'g'), '')::bigint,
-      'reason', left(coalesce(a->>'p_reason', ''), 500), 'leader_id', e->>'team_leader_id', 'manager_id', e->>'direct_manager_id',
-      'stage', case when e->>'team_leader_id' is not null and e->>'team_leader_id' <> me then 'leader' when e->>'direct_manager_id' is not null and e->>'direct_manager_id' <> me then 'manager' else 'hr' end,
-      'status', 'معلّق', 'created_at', now()));
-    perform hr_private.notify('purchases');
-    return jsonb_build_object('ok', true, 'id', rid);
-
-  elsif p_name = 'purchase_list' then
-    return coalesce((select jsonb_agg(data order by data->>'created_at' desc) from hr_rows where tbl = 'purchases'
-      and (staff or data->>'employee_id' = me or data->>'leader_id' = me or data->>'manager_id' = me) and data->>'created_at' >= (now() - interval '180 days')::text), '[]'::jsonb);
-
-  elsif p_name = 'purchase_decide' then
-    select data into row from hr_rows where tbl = 'purchases' and id = a->>'p_id' for update;
-    if row is null then raise exception 'الطلب غير موجود.'; end if;
-    if row->>'status' <> 'معلّق' then raise exception 'حُسم هذا الطلب.'; end if;
-    if not ((row->>'stage' = 'leader' and row->>'leader_id' = me) or (row->>'stage' = 'manager' and row->>'manager_id' = me) or (row->>'stage' = 'hr' and staff)) then
-      raise exception 'ليس دورك في هذا الطلب.'; end if;
-    if not coalesce((a->>'p_ok')::boolean, false) then
-      row := row || jsonb_build_object('status', 'مرفوض', 'decided_by', p->>'full_name', 'decided_at', now(), 'note', left(coalesce(a->>'p_note', ''), 300));
-    elsif row->>'stage' = 'leader' then
-      row := row || jsonb_build_object('stage', case when row->>'manager_id' is not null then 'manager' else 'hr' end, 'lead_ok', p->>'full_name');
-    elsif row->>'stage' = 'manager' then
-      row := row || jsonb_build_object('stage', 'hr', 'mgr_ok', p->>'full_name');
-    else
-      row := row || jsonb_build_object('status', 'موافق', 'decided_by', p->>'full_name', 'decided_at', now(), 'note', left(coalesce(a->>'p_note', ''), 300));
-    end if;
-    update hr_rows set data = row, updated_at = now() where tbl = 'purchases' and id = a->>'p_id';
-    perform hr_private.audit(p, 'purchases', 'UPDATE', null, jsonb_build_object('id', a->>'p_id', 'status', row->>'status', 'stage', row->>'stage'));
-    perform hr_private.notify('purchases');
-    return jsonb_build_object('ok', true);
 
   elsif p_name = 'orders_to_sign' then
     return coalesce((select jsonb_agg(hr_private.unseal('documents', d.data) - 'file') from hr_rows d where d.tbl = 'documents' and d.data->>'category' = 'أمر إداري'

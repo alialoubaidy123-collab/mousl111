@@ -922,40 +922,37 @@
       return h('div', null, box, h('p', { class: 'muted small' }, 'محادثة الفريق: القائد وأعضاء فريقه. محادثة الموارد البشرية: بينك وبين الموارد البشرية فقط. تتحدث كل 15 ثانية.'));
     }
 
-    // ===================== 24) طلبات الشراء =====================
+    // ===================== 24) طلبات الشراء (للموارد البشرية فقط) =====================
+    // تُحفظ في جدول المستندات الموجود (category = 'طلب شراء') فلا تحتاج تعديلاً على القاعدة.
+    var PSTAT = ['معلّق', 'موافق', 'تم الشراء', 'مرفوض'];
+    function purchases() { return docs().filter(function (d) { return d.category === 'طلب شراء' && d.purchase; }).sort(function (a, b) { return String(b.doc_date || '').localeCompare(String(a.doc_date || '')); }); }
     function viewPurchases() {
-      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
+      if (!c.isStaff()) return h('p', { class: 'muted empty' }, 'طلبات الشراء للموارد البشرية فقط.');
       var item = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: كابل شبكة 50 متر' }), qty = h('input', { type: 'number', min: 1, max: 9999, value: 1 }),
-        cost = h('input', { type: 'text', inputmode: 'numeric', maxlength: 10, placeholder: 'التكلفة التقديرية (د.ع)' }), reason = h('input', { type: 'text', maxlength: 500, placeholder: 'السبب' }),
-        msg = h('div', { class: 'form-msg', role: 'alert' }), send = h('button', { type: 'button', class: 'btn primary' }, 'تقديم الطلب');
+        cost = h('input', { type: 'text', inputmode: 'numeric', maxlength: 10, placeholder: 'التكلفة التقديرية (د.ع)' }), reason = h('input', { type: 'text', maxlength: 300, placeholder: 'السبب أو الجهة المستفيدة' }),
+        msg = h('div', { class: 'form-msg', role: 'alert' }), send = h('button', { type: 'button', class: 'btn primary' }, 'تسجيل الطلب');
       send.addEventListener('click', function () {
-        if (!R.cleanText(item.value)) { msg.textContent = 'اكتب ما تريد شراءه.'; return; }
+        var it = R.cleanText(item.value); if (!it) { msg.textContent = 'اكتب المادة المطلوبة.'; return; }
+        var cst = String(cost.value).replace(/[^\d]/g, '');
         ui.busy(send, true);
-        api.x('purchase_request', { p_item: R.cleanText(item.value), p_qty: Number(qty.value) || 1, p_cost: cost.value, p_reason: R.cleanText(reason.value) })
-          .then(function () { ui.toast('قُدّم طلب الشراء، ويمر على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية.', 'ok'); c.renderShell('purchases'); }, function (e) { ui.busy(send, false); msg.textContent = c.errMsg(e); });
+        api.op('documents', 'insert', { id: c.uuid(), category: 'طلب شراء', title: 'طلب شراء: ' + it, doc_date: c.today(), employee_id: null,
+          purchase: { item: it, qty: Number(qty.value) || 1, cost: cst ? Number(cst) : null, reason: R.cleanText(reason.value), status: 'معلّق', by: S.profile.full_name, at: new Date().toISOString() } })
+          .then(function () { ui.toast('سُجّل طلب الشراء.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('purchases'); }, function (e) { ui.busy(send, false); msg.textContent = c.errMsg(e); });
       });
-      var me = S.profile.employee_id, STAGE = { leader: 'عند قائد الفريق', manager: 'عند المسؤول المباشر', hr: 'عند الموارد البشرية' };
-      api.x('purchase_list', {}).then(function (list) {
-        list = list || [];
-        var mine = list.filter(function (p) { return p.employee_id === me; });
-        var todo = list.filter(function (p) { return p.status === 'معلّق' && ((p.stage === 'leader' && p.leader_id === me) || (p.stage === 'manager' && p.manager_id === me) || (p.stage === 'hr' && c.isStaff())); });
-        function row(p, act2) {
-          var cells = [h('td', null, ui.fmtDateAr(String(p.created_at).slice(0, 10))), h('td', null, p.name || ''), h('td', null, p.item + (p.qty > 1 ? ' × ' + p.qty : '')), h('td', null, p.est_cost ? Number(p.est_cost).toLocaleString('ar-IQ') + ' د.ع' : ''), h('td', null, p.reason || ''),
-            h('td', null, h('span', { class: 'pill ' + (p.status === 'موافق' ? 'ok' : p.status === 'مرفوض' ? 'bad' : 'wait') }, p.status === 'معلّق' ? STAGE[p.stage] : p.status))];
-          if (act2) {
-            var ok = h('button', { type: 'button', class: 'btn small primary' }, 'موافقة'), no = h('button', { type: 'button', class: 'btn small danger' }, 'رفض');
-            [[ok, true], [no, false]].forEach(function (x) { x[0].addEventListener('click', function () { ui.busy(x[0], true); api.x('purchase_decide', { p_id: p.id, p_ok: x[1] }).then(function () { ui.toast(x[1] ? 'تمت الموافقة.' : 'رُفض الطلب.', 'ok'); c.renderShell('purchases'); }, function (e) { ui.busy(x[0], false); ui.toast(c.errMsg(e), 'err'); }); }); });
-            cells.push(h('td', null, ok, ' ', no));
-          }
-          return h('tr', null, cells);
-        }
-        var head = ['التاريخ', 'مقدّم الطلب', 'المادة', 'التكلفة', 'السبب', 'الحالة'];
-        ui.mount(box, [todo.length ? [h('h2', null, 'بانتظار موافقتك (' + todo.length + ')'), table(head.concat(['']), todo.map(function (p) { return row(p, true); }))] : null,
-          h('h2', null, 'طلباتي'), mine.length ? table(head, mine.map(function (p) { return row(p); })) : h('p', { class: 'muted' }, 'لم تقدّم طلبات بعد.'),
-          c.isStaff() ? [h('h2', null, 'كل الطلبات'), table(head, list.map(function (p) { return row(p); }))] : null]);
-      }, function () { needsDb(box, 'طلبات الشراء'); });
-      return h('div', null, h('div', { class: 'card form-grid' }, ui.field('المادة', item), ui.field('الكمية', qty), ui.field('التكلفة التقديرية', cost), ui.field('السبب', reason), h('div', { class: 'wide' }, msg, send)), box,
-        h('p', { class: 'muted small' }, 'يمر الطلب على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية للموافقة النهائية.'));
+      var list = purchases(), head = ['التاريخ', 'المادة', 'الكمية', 'التكلفة', 'السبب', 'سجّله', 'الحالة'];
+      var total = list.filter(function (d) { return d.purchase.status !== 'مرفوض'; }).reduce(function (a, d) { return a + (Number(d.purchase.cost) || 0) * (d.purchase.status === 'تم الشراء' ? 1 : 0); }, 0);
+      return h('div', null, h('div', { class: 'stats' }, c.stat('طلبات معلّقة', list.filter(function (d) { return d.purchase.status === 'معلّق'; }).length), c.stat('تم شراؤها', list.filter(function (d) { return d.purchase.status === 'تم الشراء'; }).length), c.stat('مجموع ما اشتُري (د.ع)', total.toLocaleString('ar-IQ'))),
+        h('div', { class: 'card form-grid' }, ui.field('المادة', item), ui.field('الكمية', qty), ui.field('التكلفة التقديرية', cost), ui.field('السبب', reason), h('div', { class: 'wide' }, msg, send)),
+        list.length ? table(head, list.map(function (d) {
+          var p = d.purchase, sel = ui.select(PSTAT, p.status);
+          sel.addEventListener('change', function () {
+            sel.disabled = true;
+            api.op('documents', 'update', { purchase: Object.assign({}, p, { status: sel.value, decided_by: S.profile.full_name, decided_at: new Date().toISOString() }) }, d.id)
+              .then(function () { ui.toast('الحالة: ' + sel.value, 'ok'); return c.loadData(); }).then(function () { c.renderShell('purchases'); }, function (e) { sel.disabled = false; sel.value = p.status; ui.toast(c.errMsg(e), 'err'); });
+          });
+          return h('tr', null, h('td', null, ui.fmtDateAr(d.doc_date)), h('td', null, p.item), h('td', null, String(p.qty || 1)), h('td', null, p.cost ? Number(p.cost).toLocaleString('ar-IQ') + ' د.ع' : ''), h('td', null, p.reason || ''), h('td', null, p.by || ''), h('td', null, sel));
+        }), 'report') : h('p', { class: 'muted' }, 'لا طلبات شراء بعد.'),
+        h('p', { class: 'muted small' }, 'طلبات الشراء تسجّلها وتتابعها الموارد البشرية فقط، ولا تظهر لبقية الموظفين.'));
     }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
