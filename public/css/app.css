@@ -168,3 +168,5 @@ a.btn { display: inline-block; text-decoration: none; }
 details.card > summary { cursor: pointer; list-style: none; display: flex; gap: .6rem; align-items: center; }
 details.card[open] > summary { margin-bottom: 1rem; }
 details.card > * + * { margin-top: .6rem; }
+.auto-filled { background: #fff8e1; border-color: var(--accent); }
+img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; background: #fff; }

@@ -32,4 +32,13 @@ s = s.replace(OLD_APPEND, "if (canPlan()) box.appendChild(a); box.appendChild(c)
 if "var BTN = " not in s:
     sys.exit('plan-link.js بلا BTN، توقفت')
 p.write_text(s, encoding='utf-8')
+# 3) السماح بتشغيل WebAssembly فقط (لقراءة المستمسكات في /v3)؛ بلا eval
+hp = root / '_headers'
+if hp.exists():
+    hs = hp.read_text(encoding='utf-8')
+    if hs.count("script-src 'self';") >= 1 and "wasm-unsafe-eval" not in hs.split('# --- الواجهة الجديدة')[0]:
+        head, sep, tail = hs.partition('# --- الواجهة الجديدة')
+        head = head.replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';")
+        hp.write_text(head + sep + tail, encoding='utf-8')
+        print("_headers: أُضيف 'wasm-unsafe-eval' لسياسة الموقع")
 print('plan-link.js: زر الخطط لقائد الفريق والموارد البشرية فقط + زر «الواجهة الجديدة» للجميع')

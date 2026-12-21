@@ -1,0 +1,22 @@
+import chromium from '@sparticuz/chromium';
+import puppeteer from 'puppeteer-core';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const ROOT = process.argv[2];
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
+const server = http.createServer((req, res) => { let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res); }).listen(0);
+const b = await puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const p = await b.newPage(); const errs = []; p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push(String(e)));
+await p.setRequestInterception(true); p.on('request', r => r.url().includes('supabase.co') ? r.respond({ status: 200, contentType: 'application/json', body: 'null' }) : r.continue());
+await p.goto(`http://localhost:${server.address().port}/`); await p.waitForSelector('.login-card');
+const out = await p.evaluate(async () => {
+  const c = document.createElement('canvas'); c.width = 1400; c.height = 1000; const x = c.getContext('2d');
+  x.fillStyle = '#6b6b6b'; x.fillRect(0, 0, 1400, 1000); x.fillStyle = '#fff'; x.fillRect(200, 180, 1000, 640);
+  x.fillStyle = '#111'; x.font = 'bold 46px "Plex Arabic", sans-serif'; x.direction = 'rtl'; x.textAlign = 'right';
+  x.fillText('اسم المالك: احمد خالد محمود', 1150, 300); x.fillText('رقم السيارة: 45213', 1150, 420); x.fillText('تاريخ الانتهاء: 2027/05/14', 1150, 540);
+  const img = new Image(); img.src = c.toDataURL('image/png'); await img.decode();
+  const r = HR.docscan.autoCrop(img); const t0 = Date.now();
+  const text = await HR.docscan.ocr(r.canvas);
+  return { cropped: r.cropped, w: r.canvas.width, h: r.canvas.height, text, parsed: HR.docscan.parse(text), ms: Date.now() - t0 };
+});
+console.log(JSON.stringify(out, null, 1)); console.log('errors', errs.slice(0, 5));
+await b.close(); server.close();

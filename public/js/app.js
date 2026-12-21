@@ -750,10 +750,14 @@
     var preview = h('div', { class: 'thumbs' }), shots = [];
     photos.addEventListener('change', function () {
       var files = Array.prototype.slice.call(photos.files, 0, 4); shots = []; ui.clear(preview);
+      files = files.slice(0, 2);
       Promise.all(files.map(function (fl) { return ui.compressImage(fl, 440000); })).then(function (arr) {
         shots = arr; arr.forEach(function (d) { preview.appendChild(h('img', { src: d, alt: 'صورة السيارة' })); });
       }, function (e) { ui.toast(errMsg(e), 'err'); });
     });
+    function fillIfEmpty(inp, v) { if (v && !inp.value) { inp.value = v; inp.classList.add('auto-filled'); } }
+    var regScan = HR.docscan.scanField('صورة السنوية (مسح تلقائي: نقرأ الرقم والاسم وتاريخ الانتهاء)', function (d) { fillIfEmpty(f.plate_number, d.plate); fillIfEmpty(f.owner_name_on_card, d.name); fillIfEmpty(f.registration_expiry, d.expiry); });
+    var licScan = HR.docscan.scanField('صورة إجازة السوق (مسح تلقائي لتاريخ الانتهاء)', function (d) { fillIfEmpty(f.license_expiry, d.expiry); });
     var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'إرسال طلب إضافة السيارة');
     var noBtn = h('button', { type: 'button', class: 'btn ghost', onclick: function () {
       ui.busy(noBtn, true); api.carSubmit(false).then(function () { ui.toast('سُجّل أنك لا تملك سيارة.', 'ok'); renderView(); }, function (e) { ui.busy(noBtn, false); msg.textContent = errMsg(e); });
@@ -764,16 +768,19 @@
       Object.keys(f).forEach(function (k) { car[k] = R.cleanText(f[k].value); });
       if (!car.model) { msg.textContent = 'اكتب نوع السيارة.'; return; }
       if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) { msg.textContent = 'اكتب رقم السيارة بالأرقام.'; return; }
-      if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة (حتى 4 صور).'; return; }
+      if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة.'; return; }
+      var docs = [regScan.getImage(), licScan.getImage()].filter(Boolean);
+      var all = shots.slice(0, 4 - docs.length).concat(docs);
       ui.busy(btn, true, 'جارٍ الإرسال...');
-      api.carSubmit(true, car, shots).then(function () { ui.toast('أُرسل الطلب إلى الموارد البشرية.', 'ok'); renderView(); })
+      api.carSubmit(true, car, all).then(function () { ui.toast('أُرسل الطلب إلى الموارد البشرية.', 'ok'); renderView(); })
         .catch(function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
     } },
       h('h2', { class: 'wide' }, st.car ? 'تحديث معلومات السيارة' : 'طلب إضافة سيارة'),
       ui.field('نوع السيارة', f.model), ui.field('الصنف', f.car_class), ui.field('سنة الصنع', f.model_year), ui.field('اللون', f.color),
       ui.field('رقم اللوحة', f.plate_number), ui.field('حرف اللوحة', f.plate_letter_ar), ui.field('المحافظة', f.governorate_ar), ui.field('الملكية', f.ownership_type),
       ui.field('اسم المالك في السنوية', f.owner_name_on_card), ui.field('انتهاء السنوية', f.registration_expiry), ui.field('لديك إجازة سوق', f.has_license), ui.field('انتهاء إجازة السوق', f.license_expiry),
-      ui.field('صور السيارة (1 إلى 4، تُصغَّر تلقائياً)', photos, { wide: true }), h('div', { class: 'wide' }, preview),
+      ui.field('صور السيارة (1 أو 2، تُصغَّر تلقائياً)', photos, { wide: true }), h('div', { class: 'wide' }, preview),
+      regScan, licScan,
       h('div', { class: 'wide' }, msg, h('div', { class: 'actions' }, btn, st.car ? null : noBtn)));
     return h('div', null, last, current, form);
   }
