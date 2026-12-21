@@ -38,6 +38,19 @@ if 'data-nobal' in s:
     sys.exit('plan-link.js فيه إخفاء الأرصدة مسبقاً، توقفت')
 s = s.rstrip('\n') + '\n' + extra
 p.write_text(s, encoding='utf-8')
+# 5) «معلومات سيارتي»: من يؤكد أن لديه سيارة يملأ كل الحقول الأساسية إجبارياً
+cp = root / 'car.js'
+if cp.exists():
+    cs = cp.read_text(encoding='utf-8')
+    OLD_ERR = "const err = !car.model ? 'اكتب نوع السيارة.' : !car.plate_number ? 'اكتب رقم السيارة.' : !shots.length ? 'التقط صورة واحدة للسيارة على الأقل.' : '';"
+    if cs.count(OLD_ERR) != 1:
+        sys.exit('car.js لا يطابق الشكل المتوقع، توقفت دون تعديل')
+    NEW_ERR = ("const NEED = [['model', 'نوع السيارة'], ['color', 'اللون'], ['car_class', 'صنف السيارة'], ['model_year', 'سنة الصنع'], ['plate_number', 'رقم السيارة'], ['plate_letter_ar', 'حرف اللوحة'], ['governorate_ar', 'المحافظة'], ['owner_name_on_card', 'اسم صاحب السيارة في السنوية'], ['ownership_type', 'نوع الملكية'], ['registration_expiry', 'تاريخ انتهاء السنوية']];\n"
+      "  if (car.has_license) NEED.push(['license_expiry', 'تاريخ انتهاء إجازة السوق']);\n"
+      "  const miss = NEED.filter(([k]) => !String(car[k] || '').trim() || /^(لا ?يوجد|-|\\.)$/.test(String(car[k]).trim())).map(([, t]) => t);\n"
+      "  const err = miss.length ? 'معلومات السيارة إجبارية لمن لديه سيارة. أكمل: ' + miss.join('، ') + '.' : !/^[0-9٠-٩]{1,8}$/.test(car.plate_number) ? 'اكتب رقم السيارة بالأرقام.' : !shots.length ? 'التقط صورة واحدة للسيارة على الأقل.' : '';")
+    cp.write_text(cs.replace(OLD_ERR, NEW_ERR), encoding='utf-8')
+    print('car.js: حقول السيارة إجبارية لمن لديه سيارة')
 # 3) السماح بتشغيل WebAssembly فقط (لقراءة المستمسكات في /v3)؛ بلا eval
 hp = root / '_headers'
 if hp.exists():

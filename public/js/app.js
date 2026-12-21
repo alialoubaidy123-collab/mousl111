@@ -741,6 +741,16 @@
     return f;
   }
 
+  // من لديه سيارة يملأ كل الحقول الأساسية إجبارياً
+  var CAR_NEED = [['model', 'نوع السيارة'], ['color', 'اللون'], ['model_year', 'سنة الصنع'], ['plate_number', 'رقم اللوحة'], ['plate_letter_ar', 'حرف اللوحة'], ['owner_name_on_card', 'اسم المالك في السنوية'], ['registration_expiry', 'انتهاء السنوية']];
+  function carMissing(car) {
+    var need = CAR_NEED.concat(car.has_license === 'true' || car.has_license === true ? [['license_expiry', 'انتهاء إجازة السوق']] : []);
+    var miss = need.filter(function (x) { var v = String(car[x[0]] || '').trim(); return !v || /^(لا ?يوجد|-|\.)$/.test(v); }).map(function (x) { return x[1]; });
+    if (miss.length) return 'معلومات السيارة إجبارية لمن لديه سيارة. أكمل: ' + miss.join('، ') + '.';
+    if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) return 'اكتب رقم السيارة بالأرقام.';
+    return '';
+  }
+
   function viewMyCar() {
     var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
     api.carGet().then(function (st) { ui.mount(box, myCarBody(st || {})); }, function (e) { ui.mount(box, h('p', { class: 'form-msg' }, errMsg(e))); });
@@ -777,8 +787,7 @@
       ev.preventDefault(); msg.textContent = '';
       var car = {};
       Object.keys(f).forEach(function (k) { car[k] = R.cleanText(f[k].value); });
-      if (!car.model) { msg.textContent = 'اكتب نوع السيارة.'; return; }
-      if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) { msg.textContent = 'اكتب رقم السيارة بالأرقام.'; return; }
+      var miss = carMissing(car); if (miss) { msg.textContent = miss; return; }
       if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة.'; return; }
       var docs = [regScan.getImage(), licScan.getImage()].filter(Boolean);
       var all = shots.slice(0, 4 - docs.length).concat(docs);
@@ -894,7 +903,7 @@
       ev.preventDefault(); msg.textContent = '';
       var data = {}; Object.keys(inputs).forEach(function (k) { var v = R.cleanText(inputs[k].value); if (v && v !== R.cleanText(me[k])) data[k] = v; });
       var car = null;
-      if (carF) { car = {}; Object.keys(carF).forEach(function (k) { car[k] = R.cleanText(carF[k].value); }); if (!/^[0-9٠-٩]{1,8}$/.test(car.plate_number)) { msg.textContent = 'اكتب رقم السيارة بالأرقام.'; return; } }
+      if (carF) { car = {}; Object.keys(carF).forEach(function (k) { car[k] = R.cleanText(carF[k].value); }); var cm = carMissing(car); if (cm) { msg.textContent = cm; return; } }
       ui.busy(btn, true, 'جارٍ الإرسال...');
       (photo && photo.files[0] ? ui.compressImage(photo.files[0], 380000) : Promise.resolve(null)).then(function (ph) {
         if (ph) data.photo = ph;

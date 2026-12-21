@@ -75,3 +75,53 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
   setInterval(check, 3000);
 })();
+
+// --- زر «حذف» على بطاقة السيارة للموارد البشرية (أُضيف مع الواجهة 3.10) ---
+(function () {
+  var ROLE = null, TOK = null;
+  function cfg() { var c = null; try { c = JSON.parse(localStorage.getItem('hr.config.v1')); } catch (e) {} return { url: ((c && c.url) || 'https://bgrhqvjnftfiuctjubft.supabase.co').replace(/\/$/, ''), key: (c && c.key) || 'sb_publishable_GRA0D2etL1qVy_vRQHC4TQ_zNrqF25o' }; }
+  function tok() { try { return localStorage.getItem('hr.cloud.token') || ''; } catch (e) { return ''; } }
+  function rpc(name, body) {
+    var c = cfg();
+    return fetch(c.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw new Error((j && j.message) || 'تعذّر الحذف'); return j; }); });
+  }
+  function role() {
+    var t = tok();
+    if (!t) { ROLE = null; TOK = null; return null; }
+    if (t !== TOK) { TOK = t; ROLE = null; rpc('hr_me', { p_token: t }).then(function (j) { ROLE = (j && j.role) || ''; }).catch(function () { TOK = null; }); }
+    return ROLE;
+  }
+  function btn(text, style) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs' + (style ? ' ' + style : ''); b.textContent = text; return b; }
+  function addButtons() {
+    if (!/^(admin|hr|hrmanager)$/.test(role() || '')) return;
+    document.querySelectorAll('.veh-card [data-act="veh-add-photo"][data-id]').forEach(function (photoBtn) {
+      var foot = photoBtn.parentNode;
+      if (!foot || foot.querySelector('[data-hr-del]')) return;
+      var id = photoBtn.getAttribute('data-id'), card = photoBtn.closest('.veh-card');
+      var del = btn('حذف', 'danger'); del.setAttribute('data-hr-del', '1');
+      del.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        var nameEl = card && card.querySelector('.veh-body h3, .veh-body strong, h3');
+        var who = nameEl ? nameEl.textContent.trim() : 'هذا الموظف';
+        var box = document.createElement('div'); box.setAttribute('style', 'flex-basis:100%;margin-top:8px;padding:10px;border-radius:10px;background:rgba(200,40,40,.12);line-height:1.7');
+        var p = document.createElement('div'); p.textContent = 'حذف معلومات سيارة ' + who + ' نهائياً؟ لا يمكن التراجع.';
+        var yes = btn('نعم، احذف', 'danger'), no = btn('إلغاء');
+        no.addEventListener('click', function (e) { e.stopPropagation(); box.remove(); del.disabled = false; });
+        yes.addEventListener('click', function (e) {
+          e.stopPropagation(); yes.disabled = true; yes.textContent = 'جارٍ الحذف…';
+          rpc('hr_op', { p_token: tok(), p_op: { table: 'vehicles', op: 'remove', row: {}, id: id } })
+            .then(function () { if (card) card.remove(); })
+            .catch(function (er) { yes.disabled = false; yes.textContent = 'نعم، احذف'; p.textContent = 'لم تُحذف: ' + er.message; });
+        });
+        box.appendChild(p); box.appendChild(yes); box.appendChild(document.createTextNode(' ')); box.appendChild(no);
+        del.disabled = true; foot.appendChild(box);
+      });
+      foot.insertBefore(del, photoBtn.nextSibling);
+    });
+  }
+  var q = false;
+  function soon() { if (q) return; q = true; setTimeout(function () { q = false; addButtons(); }, 80); }
+  function start() { addButtons(); try { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); } catch (e) {} setInterval(addButtons, 2000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
