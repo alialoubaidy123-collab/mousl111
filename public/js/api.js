@@ -7,14 +7,17 @@
   function storage() {
     return localStorage.getItem(TOKEN_KEY + '_remember') === '1' ? localStorage : sessionStorage;
   }
-  function getToken() { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY); }
+  // على mousl111 نفسه: إن كان الموظف داخلاً في النظام الحالي نستخدم جلسته نفسها فلا يحتاج دخولاً ثانياً
+  function sharedToken() { try { var t = localStorage.getItem('hr.cloud.token'); return t && /^[0-9a-f]{64}$/.test(t) ? t : null; } catch (e) { return null; } }
+  function getToken() { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || (localStorage.getItem(TOKEN_KEY + '_noshare') ? null : sharedToken()); }
   function setToken(t, remember) {
-    clearToken();
+    clearToken(); localStorage.removeItem(TOKEN_KEY + '_noshare');
     if (remember) { localStorage.setItem(TOKEN_KEY + '_remember', '1'); localStorage.setItem(TOKEN_KEY, t); }
     else sessionStorage.setItem(TOKEN_KEY, t);
   }
   function clearToken() {
     localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY + '_remember'); sessionStorage.removeItem(TOKEN_KEY);
+    if (sharedToken()) localStorage.setItem(TOKEN_KEY + '_noshare', '1');
   }
 
   // رسالة خطأ مفهومة للمستخدم، بلا تفاصيل تقنية
