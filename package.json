@@ -1,0 +1,10 @@
+{
+  "name": "nbtel-hr-web",
+  "version": "3.10.0",
+  "private": true,
+  "description": "الواجهة الجديدة لنظام الموارد البشرية - قسم بي أونلاين",
+  "scripts": {
+    "test": "node --test tests/rules.test.js",
+    "e2e": "node tests/e2e.mjs ./public ./shots"
+  }
+}

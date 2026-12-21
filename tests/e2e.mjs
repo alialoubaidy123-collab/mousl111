@@ -1,0 +1,140 @@
+// تجربة الواجهة في متصفح حقيقي مع بيانات وهمية (لا اتصال بالقاعدة الحقيقية).
+import chromium from '@sparticuz/chromium';
+import puppeteer from 'puppeteer-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.argv[2];
+const OUT = process.argv[3];
+fs.mkdirSync(OUT, { recursive: true });
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
+  const f = path.join(ROOT, path.normalize(p));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+}).listen(0);
+const port = server.address().port;
+
+// ---- بيانات وهمية ----
+const first = ['أحمد', 'محمد', 'عمر', 'يوسف', 'زيد', 'مصطفى', 'حسن', 'خالد', 'سارة', 'نور', 'علي', 'إبراهيم', 'ياسر', 'مهند', 'رنا', 'سيف', 'بكر', 'فراس'];
+const mids = ['خالد', 'سعيد', 'جاسم', 'محمود', 'عادل', 'ناصر'];
+const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+const month = today.slice(0, 7);
+const emps = first.map((n, i) => ({ id: 'E' + i, full_name: i === 3 ? n + ' ' + mids[i % 6] + ' جاسم' : n + ' ' + mids[i % 6] + ' ' + mids[(i + 2) % 6] + ' الحسن', status: i === 17 ? 'منفك' : 'مستمر',
+  job_title: i < 2 ? 'قائد فريق' : i < 4 ? 'باك أوفيس' : 'فني ميداني', department: 'بي اون لاين', employment_type: i % 7 === 6 ? 'أجر يومي' : 'ملاك',
+  team_leader_id: i >= 4 ? (i % 2 ? 'E1' : 'E0') : null, direct_manager_id: 'E10', has_car: i % 3 === 0, gender: i < 6 ? 'ذكر' : undefined, edu_level: i < 5 ? 'بكالوريوس' : undefined,
+  university: i < 5 ? 'جامعة الموصل' : undefined, univ_dept: i < 5 ? 'علوم الحاسوب' : undefined, specialization: i < 5 ? 'شبكات' : undefined, qualification: 'دبلوم معهد تقني', phone: '0770000000' + (i % 10) }));
+const L = (i, e, type, s, en, st, extra = {}) => ({ id: 'L' + i, employee_id: e, type, start_date: s, end_date: en, days: type === 'زمنية' ? 0.33 : 1 + (Date.parse(en) - Date.parse(s)) / 864e5, hours: type === 'زمنية' ? 2 : null, status: st, created_at: s + 'T08:00:00Z', ...extra });
+const leaves = [
+  L(1, 'E5', 'اعتيادية', today, today, 'موافق عليها'), L(2, 'E8', 'مرضية', today, today, 'موافق عليها'),
+  L(3, 'E6', 'اعتيادية', today, today, 'معلّقة', { reason: 'مراجعة دائرة' }), L(4, 'E7', 'زمنية', today, today, 'معلّقة', { lead_status: 'موافق', lead_name: 'محمد سعيد', mgr_status: 'موافق', mgr_name: 'علي ناصر' }),
+  L(5, 'E9', 'وفاة', today, today, 'معلّقة', { deceased_name: 'جاسم محمد', relation: 'جد', lead_status: 'موافق', mgr_status: 'موافق', lead_name: 'أحمد خالد', mgr_name: 'علي ناصر' }),
+  L(6, 'E4', 'اعتيادية', month + '-02', month + '-04', 'موافق عليها'), L(7, 'E4', 'زمنية', month + '-05', month + '-05', 'موافق عليها', { hours: 5 }), L(8, 'E4', 'زمنية', month + '-09', month + '-09', 'موافق عليها', { hours: 3 }),
+  L(9, 'E11', 'اعتيادية', month + '-10', month + '-11', 'مرفوضة')
+];
+const evals = [];
+const kinds = { leader: 'E0', manager: 'E10', hr: null };
+['E4', 'E5', 'E6', 'E7', 'E8'].forEach((e, i) => {
+  [0, 1, 2, 3, 4, 5].forEach(back => {
+    const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 1 - back, 1)).toISOString().slice(0, 7);
+    evals.push({ id: e + d + 'l', employee_id: e, period: d, evaluator_id: 'E0', evaluator_name: 'أحمد خالد', evaluator_role: 'leader', scores: { _kind: 'leader' }, total: 62 + ((i * 7 + back * 5) % 35), notes: '' });
+    if (back < 3) evals.push({ id: e + d + 'h', employee_id: e, period: d, evaluator_id: 'HR', evaluator_name: 'الموارد البشرية', evaluator_role: 'hr', scores: { _kind: 'hr' }, total: 70 + ((i * 3 + back * 4) % 28), notes: 'ملتزم' });
+  });
+});
+const settings = [{ org_name: 'قسم بي أونلاين', hours_per_day: 6, shift_morning: '08:00', shift_evening: '16:00', monthly_leave_days: 2, hrm_final: true, emp_can_submit: true, force_pw_change: true, dev_approval: true }];
+const vehicles = [{ employee_id: 'E0', plate_number: '12345', plate_letter_ar: 'أ', governorate_ar: 'نينوى', car_class: 'خصوصي', model_year: 2015, registration_expiry: today, license_expiry: '2027-08-01' }];
+const roleOf = { hr: { id: 'P1', username: 'hr', role: 'hr', full_name: 'علي (تجريبي)', employee_id: 'HR' }, leader: { id: 'P2', username: 'lead', role: 'leader', full_name: 'أحمد خالد', employee_id: 'E0' } };
+let who = 'hr';
+const saved = [];
+
+function rpc(name, body) {
+  if (name === 'hr_login') {
+    if (body.p_password === 'otp' && !body.p_otp) return { need_otp: true, method: 'mail', hint: 'a***@gmail.com' };
+    if (body.p_password === 'bad') return { error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' };
+    return { token: 'tok-' + who, profile: roleOf[who], trust: 'trust1' };
+  }
+  if (name === 'hr_me') return roleOf[who];
+  if (name === 'hr_data') return { settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
+  if (name === 'hr_eval_list') return evals;
+  if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
+  if (name === 'hr_logout') return null;
+  return null;
+}
+
+const browser = await puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+const errors = [];
+async function page(w, hgt) {
+  const p = await browser.newPage();
+  await p.setViewport({ width: w, height: hgt, deviceScaleFactor: 1.5 });
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', e => errors.push(String(e)));
+  await p.setRequestInterception(true);
+  p.on('request', r => {
+    const u = r.url();
+    const m = u.match(/supabase\.co\/rest\/v1\/rpc\/(\w+)/);
+    if (m) return r.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(rpc(m[1], JSON.parse(r.postData() || '{}'))) });
+    if (u.startsWith('http://localhost:' + port)) return r.continue();
+    errors.push('blocked external request: ' + u); return r.abort();
+  });
+  return p;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const shot = async (p, name) => { await sleep(350); await p.screenshot({ path: path.join(OUT, name + '.png') }); };
+const clickText = async (p, sel, text) => { const ok = await p.evaluate((sel, text) => { const el = [...document.querySelectorAll(sel)].find(x => x.textContent.trim().includes(text)); if (el) { el.click(); return true; } return false; }, sel, text); if (!ok) throw new Error('not found: ' + text); await sleep(300); };
+
+// 1) الدخول
+let p = await page(1280, 800);
+await p.goto(`http://localhost:${port}/`);
+await p.waitForSelector('.login-card');
+await shot(p, '01-login');
+await p.type('input[autocomplete=username]', 'hr'); await p.type('input[type=password]', 'bad');
+await clickText(p, 'button', 'دخول'); await sleep(300);
+const errTxt = await p.$eval('.form-msg', x => x.textContent);
+if (!errTxt.includes('غير صحيحة')) throw new Error('error message missing');
+await p.$eval('input[type=password]', x => x.value = ''); await p.type('input[type=password]', 'otp');
+await clickText(p, 'button', 'دخول'); await p.waitForSelector('input[autocomplete=one-time-code]');
+await p.type('input[autocomplete=one-time-code]', '123456'); await clickText(p, 'button', 'تأكيد الرمز');
+await p.waitForSelector('.shell');
+await shot(p, '02-home-hr');
+await clickText(p, '.nav-btn', 'بانتظار الاعتماد'); await shot(p, '03-approvals');
+const approveLabels = await p.$$eval('.leave-card .btn.primary', b => b.map(x => x.textContent));
+await clickText(p, '.nav-btn', 'تقديم إجازة'); await p.select('form select', 'E4');
+await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'زمنية'; s.dispatchEvent(new Event('input')); });
+await sleep(200); await shot(p, '04-submit-hourly');
+await clickText(p, '.nav-btn', 'الموظفون'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
+await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
+await sleep(200);
+const greyed = await p.$$eval('.field.greyed', x => x.length);
+// اسم ثلاثي لموظف «يوسف» يجب أن يُرفض
+await clickText(p, '.btn.ghost', 'رجوع'); await clickText(p, '.emp-row', 'يوسف');
+await clickText(p, 'button', 'حفظ'); await sleep(200);
+const nameErr = await p.$eval('.field.has-err .field-err', x => x.textContent).catch(() => '');
+await shot(p, '05-employee-form');
+// اقتراح إملائي
+await p.evaluate(() => { const inp = [...document.querySelectorAll('input[list=dl-uni]')][0]; });
+await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(400);
+await p.select('.card.section select', 'E4'); await sleep(200);
+for (let i = 0; i < 5; i++) await p.evaluate(i => { const segs = document.querySelectorAll('.seg'); const b = segs[i] && segs[i].children[3 + (i % 2)]; if (b && !segs[i].querySelector('.on')) b.click(); }, i);
+await sleep(200); await shot(p, '06-eval-form');
+await clickText(p, 'button', 'حفظ التقييم'); await sleep(500);
+await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '07-eval-results');
+await clickText(p, 'button', 'السجل'); await shot(p, '08-eval-history');
+await clickText(p, '.nav-btn', 'المركبات'); await shot(p, '09-vehicles');
+await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
+await p.close();
+
+// 2) قائد فريق على الهاتف
+who = 'leader';
+p = await page(390, 844);
+await p.goto(`http://localhost:${port}/`);
+await p.waitForSelector('.login-card');
+await p.type('input[autocomplete=username]', 'lead'); await p.type('input[type=password]', 'x'); await clickText(p, 'button', 'دخول');
+await p.waitForSelector('.shell'); await clickText(p, '.nav-btn', 'بانتظار'); await shot(p, '11-mobile-leader-approvals');
+const leaderPending = await p.$$eval('.leave-card', x => x.length);
+await p.close();
+
+await browser.close(); server.close();
+const xss = saved.some(s => JSON.stringify(s).includes('<script'));
+console.log(JSON.stringify({ errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));
