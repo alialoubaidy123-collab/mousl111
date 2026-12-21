@@ -286,6 +286,31 @@
     return { count: n, score: n === 0 ? 5 : n <= 1 ? 4 : n <= 2 ? 3 : n <= 3 ? 2 : 1 };
   }
 
+
+  // ===================== فحص متانة السيارة =====================
+  var INSPECT_ITEMS = [
+    { k: 'tyres', t: 'الإطارات' }, { k: 'brakes', t: 'الفرامل' }, { k: 'oil', t: 'الزيت والسوائل' }, { k: 'lights', t: 'الأضواء والإشارات' },
+    { k: 'body', t: 'الهيكل والزجاج' }, { k: 'clean', t: 'النظافة' }, { k: 'ac', t: 'التبريد والتدفئة' }
+  ];
+  var INSPECT_LEVELS = [{ v: 3, t: 'سليم' }, { v: 2, t: 'يحتاج متابعة' }, { v: 1, t: 'سيئ' }];
+  function inspectScore(items) {
+    var sum = 0, n = 0, bad = false;
+    INSPECT_ITEMS.forEach(function (it) { var v = Number(items && items[it.k]); if (v >= 1 && v <= 3) { sum += v === 3 ? 100 : v === 2 ? 60 : 20; n++; if (v === 1 && (it.k === 'brakes' || it.k === 'tyres')) bad = true; } });
+    if (!n) return null;
+    var s = Math.round(sum / n);
+    return bad ? Math.min(s, 45) : s; // فرامل أو إطارات سيئة تجعل السيارة غير صالحة مهما كان الباقي
+  }
+  function conditionLabel(score) { return score == null ? 'لم تُفحص' : score >= 80 ? 'جيدة' : score >= 50 ? 'تحتاج صيانة' : 'غير صالحة للطلعات'; }
+  // تنبيه الصيانة: بالتاريخ أو بعدّاد الكيلومترات
+  function maintenanceDue(v, today) {
+    var out = [];
+    if (v.next_service_date && v.next_service_date <= today) out.push('موعد الصيانة حلّ');
+    if (Number(v.next_service_km) > 0 && Number(v.odometer) >= Number(v.next_service_km)) out.push('تجاوز عدّاد الصيانة');
+    if (v.registration_expiry && v.registration_expiry < today) out.push('السنوية منتهية');
+    return out;
+  }
+  function carUsableForTrip(v) { return !(Number(v && v.condition_score) < 50); }
+
   var R = {
     EDU_LEVELS: EDU_LEVELS, LEAVE_TYPES: LEAVE_TYPES, STATUS: STATUS, NOT_DEDUCTED: NOT_DEDUCTED,
     ANNUAL_DAYS: ANNUAL_DAYS, HOURLY_FREE_PER_MONTH: HOURLY_FREE_PER_MONTH, HOURS_PER_DAY: HOURS_PER_DAY,
@@ -294,7 +319,8 @@
     validateEmployee: validateEmployee, prepareEmployee: prepareEmployee,
     daysBetween: daysBetween, fmtDate: fmtDate, parseDate: parseDate,
     leaveBalance: leaveBalance, hourlyLeftThisMonth: hourlyLeftThisMonth, validateLeave: validateLeave, leaveStage: leaveStage, approvalChain: approvalChain, STEP_LABEL: STEP_LABEL,
-    EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, autoUnplannedScore: autoUnplannedScore
+    EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, autoUnplannedScore: autoUnplannedScore,
+    INSPECT_ITEMS: INSPECT_ITEMS, INSPECT_LEVELS: INSPECT_LEVELS, inspectScore: inspectScore, conditionLabel: conditionLabel, maintenanceDue: maintenanceDue, carUsableForTrip: carUsableForTrip
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = R;
   else { root.HR = root.HR || {}; root.HR.rules = R; }

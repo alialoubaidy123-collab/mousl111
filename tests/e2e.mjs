@@ -122,6 +122,8 @@ await clickText(p, 'button', 'حفظ التقييم'); await sleep(500);
 await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '07-eval-results');
 await clickText(p, 'button', 'السجل'); await shot(p, '08-eval-history');
 await clickText(p, '.nav-btn', 'المركبات'); await shot(p, '09-vehicles');
+await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.evaluate(i => { const s = document.querySelectorAll('.seg')[i]; s.children[i === 1 ? 2 : 0].click(); }, i); await sleep(200); await shot(p, '09b-inspect');
+await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 await p.close();
 

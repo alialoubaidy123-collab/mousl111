@@ -57,3 +57,10 @@ test('مسار الموافقة', () => {
   assert.deepStrictEqual(R.approvalChain({ id: 'b', direct_manager_id: 'M' }), ['mgr', 'hr']);
   assert.deepStrictEqual(R.approvalChain({ id: 'b', approver_route: 'manager', team_leader_id: 'L', direct_manager_id: 'M' }), ['mgr', 'hr']);
 });
+test('متانة السيارة', () => {
+  const all = { tyres: 3, brakes: 3, oil: 3, lights: 3, body: 3, clean: 3, ac: 3 };
+  assert.strictEqual(R.inspectScore(all), 100);
+  assert.ok(R.inspectScore({ ...all, brakes: 1 }) < 50);
+  assert.strictEqual(R.carUsableForTrip({ condition_score: 40 }), false);
+  assert.deepStrictEqual(R.maintenanceDue({ odometer: 120000, next_service_km: 110000 }, '2026-12-21'), ['تجاوز عدّاد الصيانة']);
+});

@@ -790,12 +790,72 @@
       reqs.length ? h('div', { class: 'section' }, h('h2', null, 'طلبات إضافة سيارة (' + reqs.length + ')'), h('div', { class: 'cards' }, reqs.map(carRequestCard))) : null,
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
       h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'))),
+        h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'), h('th', null, 'المتانة'), h('th', null, ''))),
         h('tbody', null, withCar.map(function (e) {
           var v = vs.filter(function (x) { return x.employee_id === e.id; })[0];
-          if (!v) return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 5 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
-          return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)));
+          if (!v) return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
+          return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
+            h('td', null, conditionPill(v), R.maintenanceDue(v, t).map(function (m) { return h('div', { class: 'warn small' }, m); })),
+            h('td', null, isStaff() ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null));
         })))));
+  }
+
+  function conditionPill(v) {
+    var sc = v.condition_score == null ? null : Number(v.condition_score);
+    return h('span', { class: 'pill ' + (sc == null ? '' : sc >= 80 ? 'ok' : sc >= 50 ? 'wait' : 'bad') }, (sc == null ? '' : sc + '% ') + R.conditionLabel(sc));
+  }
+
+  function inspectForm(v, e) {
+    var items = {}, segs = R.INSPECT_ITEMS.map(function (it) {
+      var seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': it.t });
+      R.INSPECT_LEVELS.forEach(function (lv) {
+        seg.appendChild(h('button', { type: 'button', class: 'seg-btn wide-seg', role: 'radio', 'aria-checked': 'false', onclick: function (ev) {
+          items[it.k] = lv.v; Array.prototype.forEach.call(seg.children, function (c) { c.classList.remove('on'); c.setAttribute('aria-checked', 'false'); });
+          ev.currentTarget.classList.add('on'); ev.currentTarget.setAttribute('aria-checked', 'true'); live();
+        } }, lv.t));
+      });
+      return h('div', { class: 'kpi' }, h('div', null, it.t), seg);
+    });
+    var odo = h('input', { type: 'number', min: 0, value: v.odometer || '' });
+    var nextDate = h('input', { type: 'date', value: v.next_service_date || '' });
+    var nextKm = h('input', { type: 'number', min: 0, value: v.next_service_km || '' });
+    var notes = h('textarea', { rows: 2, maxlength: 300 });
+    var photos = h('input', { type: 'file', accept: 'image/*', multiple: true, capture: 'environment' }), shots = [], thumbs = h('div', { class: 'thumbs' });
+    photos.addEventListener('change', function () {
+      shots = []; ui.clear(thumbs);
+      Promise.all(Array.prototype.slice.call(photos.files, 0, 2).map(function (f) { return ui.compressImage(f, 120000); }))
+        .then(function (a) { shots = a; a.forEach(function (d) { thumbs.appendChild(h('img', { src: d, alt: 'صورة الفحص' })); }); }, function (er) { ui.toast(errMsg(er), 'err'); });
+    });
+    var scoreBox = h('div', { class: 'score-live' });
+    function live() { var sc = R.inspectScore(items); ui.mount(scoreBox, sc == null ? h('span', { class: 'muted' }, 'اختر حالة كل بند') : [h('strong', null, sc + '%'), ' ', h('span', { class: 'pill ' + (sc >= 80 ? 'ok' : sc >= 50 ? 'wait' : 'bad') }, R.conditionLabel(sc))]); }
+    live();
+    var hist = (v.inspections || []).slice().reverse();
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'حفظ الفحص');
+    return h('div', null,
+      h('form', { class: 'card section editing-soft', onsubmit: function (ev) {
+        ev.preventDefault(); msg.textContent = '';
+        if (Object.keys(items).length < R.INSPECT_ITEMS.length) { msg.textContent = 'اختر حالة كل البنود.'; return; }
+        var sc = R.inspectScore(items), now = new Date().toISOString();
+        var rec = { at: now, date: today(), by: S.profile.full_name, items: items, score: sc, odometer: Number(odo.value) || null, notes: R.cleanText(notes.value), photos: shots };
+        var list = (v.inspections || []).concat([rec]).slice(-24);
+        var row = { inspections: list, condition_score: sc, condition: R.conditionLabel(sc), last_inspection_at: now, odometer: Number(odo.value) || v.odometer || null,
+          next_service_date: nextDate.value || null, next_service_km: Number(nextKm.value) || null };
+        ui.busy(btn, true, 'جارٍ الحفظ...');
+        api.op('vehicles', 'update', row, v.id).then(function () { ui.toast('حُفظ فحص السيارة.', 'ok'); return loadData(); })
+          .then(function () { renderShell('vehicles'); }).catch(function (er) { ui.busy(btn, false); msg.textContent = errMsg(er); });
+      } },
+        h('div', { class: 'row-between' }, h('h2', null, 'فحص سيارة ' + R.cleanText(e.full_name)), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('vehicles'); } }, 'رجوع')),
+        h('p', { class: 'muted' }, [v.model || v.car_class, v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' · ')),
+        h('div', { class: 'row-between' }, h('span', null, 'نتيجة الفحص'), scoreBox),
+        h('div', { class: 'kpi-list' }, segs),
+        h('div', { class: 'form-grid' }, ui.field('عدّاد الكيلومترات', odo), ui.field('الصيانة القادمة بالتاريخ', nextDate), ui.field('الصيانة القادمة عند كم', nextKm),
+          ui.field('صور (حتى 2)', photos), h('div', { class: 'wide' }, thumbs), ui.field('ملاحظات', notes, { wide: true })),
+        h('p', { class: 'muted small' }, 'الفرامل أو الإطارات بحالة «سيئ» تجعل السيارة غير صالحة للطلعات حتى تُصلح.'),
+        msg, btn),
+      h('h2', null, 'سجل الفحوصات'),
+      hist.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'التاريخ'), h('th', null, 'الفاحص'), h('th', null, 'النتيجة'), h('th', null, 'العدّاد'), h('th', null, 'ملاحظات'))),
+        h('tbody', null, hist.map(function (r) { return h('tr', null, h('td', null, ui.fmtDateAr(r.date)), h('td', null, r.by || ''), h('td', null, r.score + '% ' + R.conditionLabel(r.score)), h('td', null, r.odometer || '—'), h('td', null, r.notes || '')); }))))
+        : h('p', { class: 'muted' }, 'لا توجد فحوصات سابقة.'));
   }
 
   function viewSettings() {
