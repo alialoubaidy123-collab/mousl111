@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org; worker-src 'self' blob:; media-src 'self' blob: mediastream:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>جدول العمل اليومي</title>
+<style>
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ar400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ar600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:700 900;src:url(fonts/ar700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:400 500;src:url(fonts/la400.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Plex;font-weight:600 900;src:url(fonts/la600.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+</style>
+<style>
+:root{color-scheme:light;--bg:#eef3fa;--card:#fff;--ink:#10213a;--mut:#5a6b82;--line:#d3deec;--blue:#2e6db4;--acc:#e0702a;--ok:#1f8a4c;--bad:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Plex,Tahoma,sans-serif;overflow-x:clip}
+input,select,button,textarea{font:inherit;font-size:16px;color:var(--ink)}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{min-height:44px;border:0;border-radius:8px;padding:8px 16px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.box h2{margin:0 0 10px;font-size:18px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:16px 16px 0}
+header .in{max-width:1240px;margin:auto}
+.back{display:inline-block;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:6px 12px;border:1px solid rgba(255,255,255,.5);border-radius:8px;margin-bottom:8px}.back:hover{background:rgba(255,255,255,.15)}
+h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.1}
+header p{margin:4px 0 12px;opacity:.9}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{background:transparent;color:#fff;border-radius:10px 10px 0 0;opacity:.85;flex:none;position:relative}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+nav .cnt[hidden]{display:none}nav .cnt{display:inline-block;background:var(--acc);color:#fff;border-radius:99px;font-size:12px;padding:0 7px;margin-inline-start:6px}
+main{max-width:1240px;margin:auto;padding:16px}
+section[data-tab]{display:none}section[data-tab].on{display:block}
+.sync{margin:-6px 0 10px;font-size:13px;font-weight:700;color:#d9f5e3}.sync.bad{color:#ffd2c9}
+body.noapp .b-ok,body.noapp .b-no{display:none}
+body.ro section[data-tab=plan] .set,body.ro section[data-tab=teams] #rows,body.ro section[data-tab=teams] .acts{pointer-events:none;opacity:.65}
+#loginGate{position:fixed;inset:0;z-index:50;background:rgba(14,26,43,.92);display:grid;place-items:center;padding:16px}
+#loginGate[hidden]{display:none}
+#loginGate div{background:#fff;color:#10213a;border-radius:14px;padding:22px;max-width:420px;text-align:center}
+#loginGate a{display:inline-block;margin-top:12px;background:#2e6db4;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700}
+</style>
+<div id="loginGate" hidden><div><h2 style="margin:0 0 8px">تسجيل الدخول مطلوب</h2><p id="gateMsg"></p><a href="index.html">الذهاب إلى تسجيل الدخول</a></div></div>
+<header><div class="in"><a class="back" href="index.html">→ رجوع إلى نظام الموارد البشرية</a><h1>جدول العمل اليومي</h1><p>جدول اليوم، الفرق، الاستراحات، الطلعات خارج الموصل، وتقييم الأداء في مكان واحد.</p>
+<p class="sync" id="syncSt" role="status">جارٍ الاتصال بالنظام…</p>
+<nav role="tablist"><button data-t="plan">جدول اليوم</button><button data-t="teams">الفرق</button><button data-t="rest">الاستراحات<span class="cnt" id="pendCnt" hidden></span></button><button data-t="trip">الطلعات خارج الموصل<span class="cnt" id="tripCnt" hidden></span></button><button data-t="eval">تقييم الأداء<span class="cnt" id="evalCnt" hidden></span></button></nav></div></header>
+<main>
+
+<section data-tab="plan">
+<style>
+.prev{background:var(--card);border-radius:12px;padding:12px;border:1px solid var(--line)}
+canvas{width:100%;height:auto;display:block}
+#outImg{margin-top:12px;display:none}
+#outImg img{width:100%;border:1px solid var(--line);border-radius:8px}
+#msg{font-size:14px;color:var(--acc);font-weight:700;min-height:1.5em;margin-top:6px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:16px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg button{flex:1;background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:6px 8px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--ink);margin-bottom:10px;min-height:44px}.chk input{width:22px;min-height:22px;height:22px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:transparent;color:var(--ink);border:1px solid var(--line);padding:4px 10px;min-height:40px;font-size:14px}
+.chips button[aria-pressed=true]{background:#c0392b;border-color:#c0392b;color:#fff}
+</style>
+<div class="set">
+<div class="box"><h2>١. التاريخ والمروج</h2>
+<label for="date">تاريخ الجدول</label><input id="date" type="date">
+<label for="promo" style="margin-top:10px">المروج</label><input id="promo" placeholder="اسم المروج">
+</div>
+<div class="box"><h2>٢. منطقة العمل</h2>
+<div class="seg" id="areaSeg"><button data-v="one">منطقة واحدة</button><button data-v="mixed">متفرقة</button><button data-v="team">لكل تيم منطقة</button></div>
+<div id="areaOneBox"><label for="area">اسم المنطقة</label><input id="area" placeholder="مثال: حي العربي"></div>
+<p class="hint" id="areaHint"></p>
+</div>
+<div class="box"><h2>٣. العرض</h2>
+<div class="seg" id="offSeg"><button data-v="one">عرض موحّد</button><button data-v="team">عرض لكل تيم</button></div>
+<div id="offOneBox"><div class="row2">
+<div><label for="months">عدد الأشهر</label><select id="months"></select></div>
+<div><label for="price">السعر (دينار)</label><input id="price" inputmode="numeric" placeholder="35000"></div>
+</div></div>
+<label for="extra" style="margin-top:10px">إضافة مع العرض (اختياري)</label><input id="extra" placeholder="مثال: محولة">
+<p class="hint">يظهر في الجدول: <b id="offPrev"></b></p>
+</div>
+<div class="box"><h2>٤. العطلة وتيمات الخفر</h2>
+<label class="chk"><input type="checkbox" id="isHol"> هذا اليوم عطلة رسمية</label>
+<div id="holBox" hidden><label for="holName">اسم العطلة</label><input id="holName" placeholder="مثال: عيد الميلاد / رأس السنة"></div>
+<p class="hint" style="margin:0 0 8px">اضغط على التيم لاختياره خفر، واضغط مرة ثانية لإلغائه.</p>
+<div class="chips" id="dutyChips"></div>
+<div id="friBox" hidden><p class="hint" id="friMsg"></p><button id="bFriReq" style="margin-top:6px">تسجيل طلبات استراحة لأفراد الخفر</button></div>
+</div>
+</div>
+<div class="prev">
+<canvas id="cv" width="2000" height="1000" aria-label="معاينة جدول العمل"></canvas>
+<p class="hint">الاستراحات الموافق عليها لتاريخ الجدول تظهر تلقائياً أسفل الجدول.</p>
+<div class="acts"><button id="bImg">حفظ كصورة</button><button id="bCopyImg" class="ghost">مشاركة / نسخ الصورة</button><button id="bTxt" class="ghost">نسخ كنص للواتساب</button></div>
+<div id="waBox" hidden class="row2" style="margin-top:10px;align-items:end"><div><label for="waTo">رقم واتساب للإرسال المباشر</label><input id="waTo" inputmode="tel" placeholder="07xxxxxxxxx"></div><button id="bWa">إرسال النص بالواتساب</button></div>
+<div id="msg" role="status"></div>
+<div id="outImg"><p>تم حفظ الصورة. هذه معاينتها:</p><img id="png" alt="جدول العمل كصورة"></div>
+</div>
+</section>
+
+<section data-tab="teams">
+<style>
+.tr{display:grid;grid-template-columns:76px repeat(auto-fit,minmax(min(150px,100%),1fr)) 64px 44px;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.tr .tn{font-weight:800;color:var(--blue);align-self:center}
+.tr .del{background:transparent;color:var(--bad);border:1px solid var(--line);padding:0;width:44px}
+.tr.restday{border-color:var(--acc)}
+.tr.duty{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
+.tr .dut{background:transparent;color:var(--bad);border:1px solid var(--bad);padding:0 8px;font-size:14px}
+.tr .dut[aria-pressed=true]{background:var(--bad);color:#fff}
+.tr .rtag{grid-column:1/-1;font-size:13px;color:var(--acc);font-weight:700;margin:-4px 0 0}
+@media(max-width:600px){.tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tr .tn{grid-column:1/-1}}
+</style>
+<p class="hint" style="margin:0 0 10px">اكتب المفعل والسائق لكل تيم. إذا كانت المنطقة أو العرض «لكل تيم» تظهر حقولها هنا أيضاً.</p>
+<div id="rows"></div>
+<div class="acts"><button id="bAdd">+ إضافة تيم</button><button id="bReset" class="ghost">تفريغ الأسماء</button></div>
+<p class="hint">كل تعديل يُحفظ في النظام تلقائياً ويظهر على الحاسبة والموبايل والموقع.</p>
+</section>
+
+<section data-tab="rest">
+<style>
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;align-items:start}
+.err{color:var(--bad);font-weight:700;font-size:14px;min-height:1.4em;margin:6px 0 0}
+.filt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.filt button{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:4px 12px;min-height:40px}
+.filt button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.req{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;border-inline-start:6px solid var(--acc)}
+.req.ok{border-inline-start-color:var(--ok)}.req.no{border-inline-start-color:var(--bad)}
+.req .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-weight:800}
+.st{font-size:13px;border-radius:99px;padding:0 10px;color:#fff;background:var(--acc)}
+.ok .st{background:var(--ok)}.no .st{background:var(--bad)}
+.req .meta{font-size:14px;color:var(--mut)}
+.req .acts{margin-top:8px}
+.req .acts button{min-height:40px;padding:4px 12px;font-size:14px}
+.b-ok{background:var(--ok)}.b-no{background:var(--bad)}
+.sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sum span{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:14px}
+</style>
+<div class="rgrid">
+<form class="box" id="rForm" novalidate><h2>تقديم طلب استراحة</h2>
+<label for="rKind">نوع الاستراحة</label><select id="rKind" style="margin-bottom:10px"><option value="fri">استراحة بدل جمعة</option><option value="hol">استراحة بدل عطلة رسمية</option></select>
+<label for="rName">اسم الموظف</label><input id="rName" list="names" autocomplete="off" placeholder="اختر أو اكتب الاسم"><datalist id="names"></datalist>
+<div class="row2" style="margin-top:10px">
+<div><label for="rTeam">التيم</label><select id="rTeam"></select></div>
+<div><label for="rBy">مقدّم الطلب</label><input id="rBy" placeholder="قائد الفريق"></div>
+</div>
+<div class="row2" style="margin-top:10px">
+<div><label for="rFri" id="rFriL">يوم الجمعة الذي عمل فيه</label><input id="rFri" type="date"></div>
+<div><label for="rDay">تاريخ الاستراحة المطلوب</label><input id="rDay" type="date"></div>
+</div>
+<div id="rHolBox" hidden style="margin-top:10px"><label for="rHol">اسم العطلة</label><input id="rHol" placeholder="مثال: عيد الميلاد"></div>
+<label for="rNote" style="margin-top:10px">ملاحظة (اختياري)</label><input id="rNote" placeholder="مثال: خفارة / عمل ميداني">
+<p class="err" id="rErr" role="alert"></p>
+<div class="acts" style="margin-top:4px"><button type="submit">تقديم الطلب</button></div>
+<p class="hint">عند التقديم يُنسخ الطلب تلقائياً. أرسله للموافقة عبر الواتساب، ثم سجّل القرار هنا. الطلبات تُحفظ في النظام وتظهر للمسؤولين على كل الأجهزة.</p>
+</form>
+<div class="box"><h2>الطلبات</h2>
+<div class="filt" id="rFilt"><button data-f="pend">بانتظار الموافقة</button><button data-f="ok">موافق عليها</button><button data-f="no">مرفوضة</button><button data-f="all">الكل</button></div>
+<div id="rList"></div>
+<h2 style="margin-top:14px">عدد الاستراحات الموافق عليها لكل موظف</h2>
+<div class="sum" id="rSum"></div>
+</div>
+</div>
+</section>
+<section data-tab="trip">
+<div class="rgrid">
+<form class="box" id="tForm" novalidate><h2>طلب طلعة خارج حدود الموصل</h2>
+<div class="row2"><div><label for="tDate">تاريخ الطلعة</label><input id="tDate" type="date"></div>
+<div><label for="tTeam">التيم</label><select id="tTeam"></select></div></div>
+<label for="tDest" style="margin-top:10px">المكان (قضاء / ناحية)</label><input id="tDest" list="dests" autocomplete="off" placeholder="اختر أو اكتب المكان"><datalist id="dests"></datalist>
+<label for="tPeople" style="margin-top:10px">الأشخاص</label><input id="tPeople" placeholder="أسماء المفعل والسائق ومن معهم">
+<div class="row2" style="margin-top:10px"><div><label for="tFrom">وقت الخروج</label><input id="tFrom" type="time"></div><div><label for="tTo">وقت الرجوع المتوقع</label><input id="tTo" type="time"></div></div>
+<label for="tCar" style="margin-top:10px">السيارة (الرقم أو صاحبها)</label><input id="tCar" placeholder="مثال: 12345 ب نينوى / سيارة علي غانم">
+<label for="tWhy" style="margin-top:10px">سبب الطلعة</label><input id="tWhy" placeholder="مثال: تفعيل اشتراكات / صيانة برج">
+<p class="err" id="tErr" role="alert"></p>
+<div class="acts" style="margin-top:4px"><button type="submit">تقديم الطلب</button></div>
+<p class="hint">مسار الموافقة: قائد الفريق يقدّم ← المسؤول المباشر يوافق ← الموارد البشرية تعتمد نهائياً. الطلبات تُحفظ في النظام وتظهر على كل الأجهزة.</p>
+</form>
+<div class="box"><h2>طلبات الطلعات</h2>
+<div class="filt" id="tFilt"><button data-f="pend">بانتظار الموافقة</button><button data-f="ok">معتمدة</button><button data-f="no">مرفوضة</button><button data-f="all">الكل</button></div>
+<div id="tList"></div>
+</div>
+</div>
+</section>
+<section data-tab="eval">
+<style>
+.evtop{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+.evtop>div{min-width:160px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.stats span{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px}
+.stats b{font-size:18px;display:block}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
+.pp{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:start;color:var(--ink);font-weight:600;min-height:52px}
+.pp:hover{border-color:var(--blue)}
+.pp small{font-weight:700;border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.g-none{background:#eef1f5;color:#4a5b72}.g-pend{background:#fff0e3;color:#a04d0f}.g-ok{background:#e1f3e7;color:#1d6b39}.g-no{background:#fbe3e0;color:#a5281b}
+.crit{display:grid;gap:10px;margin:10px 0}
+.crit .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.crit .sc{display:flex;gap:4px}
+.crit .sc button{width:44px;padding:0;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.crit .sc button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+@media(max-width:600px){.crit .row{grid-template-columns:1fr}}
+.big{font-size:28px;font-weight:800;color:var(--blue)}
+#evForm[hidden]{display:none}
+table.ev{width:100%;border-collapse:collapse;background:var(--card);font-size:14px}
+table.ev th,table.ev td{border-bottom:1px solid var(--line);padding:8px;text-align:start}
+table.ev th{background:#eef3fa}
+</style>
+<div class="evtop">
+<div><label for="evMonth">شهر التقييم</label><input id="evMonth" type="month"></div>
+<div id="evSearchBox"><label for="evSearch">بحث عن موظف</label><input id="evSearch" placeholder="اكتب جزءاً من الاسم"></div>
+<div class="filt" id="evFilt" style="margin:0"><button data-f="all">الكل</button><button data-f="none">لم يُقيَّم</button><button data-f="pend">بانتظار المراجعة</button><button data-f="ok">معتمد</button></div>
+</div>
+<div class="stats" id="evStats"></div>
+<form class="box" id="evForm" hidden novalidate>
+<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 id="evWho" style="margin:0">تقييم</h2><span class="big" id="evPct">—</span></div>
+<p class="hint" id="evState" style="margin:4px 0 0"></p>
+<div class="crit" id="evCrit"></div>
+<label for="evNote">ملاحظات قائد الفريق</label><input id="evNote" placeholder="نقاط القوة وما يحتاج تحسيناً">
+<p class="err" id="evErr" role="alert"></p>
+<div class="acts"><button type="submit" id="evSave">حفظ التقييم</button><button type="button" class="b-ok" id="evOk" hidden>موافقة</button><button type="button" class="b-no" id="evNo" hidden>رفض</button><button type="button" class="ghost" id="evClose">إغلاق</button></div>
+</form>
+<div id="evPeople" class="plist"></div>
+<div id="evStaff" hidden style="margin-top:16px"><h2 style="font-size:19px">ترتيب الموظفين لهذا الشهر</h2><div class="acts" style="margin-top:0"><button type="button" class="ghost" id="evCsv">تصدير Excel</button><button type="button" class="ghost" id="evCopy">نسخ للواتساب</button></div><div class="scroll" style="margin-top:10px"><table class="ev" id="evTable"></table></div></div>
+<div id="evMine" hidden><h2 style="font-size:19px">تقييماتي</h2><div id="evMineList"></div></div>
+<p class="hint">قائد الفريق يقيّم أفراد فريقه شهرياً ← المسؤول المباشر يراجع ← الموارد البشرية تعتمد. الموظف يرى تقييمه بعد الاعتماد فقط. الدرجة من 100: ممتاز 90+، جيد جداً 80+، جيد 70+، متوسط 50+، ضعيف أقل من 50.</p>
+</section>
+</main>
+
+<script src="plan.js"></script>
+
+</body>
+</html>

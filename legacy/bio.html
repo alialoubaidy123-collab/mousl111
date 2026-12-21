@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>الحضور بالبصمة</title>
+<style>
+
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ar400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ar600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:700 900;src:url(fonts/ar700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:400 500;src:url(fonts/la400.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Plex;font-weight:600 900;src:url(fonts/la600.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+:root{--bg:#eef3fa;--card:#fff;--ink:#10213a;--mut:#5a6b82;--line:#d3deec;--blue:#2e6db4;--acc:#e0702a;--ok:#1f8a4c;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Plex,Tahoma,sans-serif}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{min-height:44px;border:0;border-radius:8px;padding:8px 16px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+button:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:4px}
+header{background:var(--blue);color:#fff;padding:16px}
+header .in,main{max-width:1100px;margin:auto}
+.back{display:inline-block;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:6px 12px;border:1px solid rgba(255,255,255,.5);border-radius:8px;margin-bottom:8px}
+h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.15}
+header p{margin:4px 0 0;opacity:.92}
+.sync{font-size:14px;font-weight:700;color:#d9f5e3}.sync.bad{color:#ffd2c9}
+main{padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.box h2{margin:0 0 10px;font-size:19px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+nav button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+nav button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px;align-items:end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfe;text-align:right;cursor:pointer;color:var(--ink);font-weight:400;min-height:auto}
+.kpi b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mut);font-weight:600}
+.kpi[aria-pressed=true]{outline:2px solid var(--ink)}
+.kpi.ok b{color:var(--ok)}.kpi.late b{color:var(--acc)}.kpi.abs b{color:var(--bad)}.kpi.lv b{color:#6a4bb5}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid #e6edf6;text-align:right;white-space:nowrap}
+th{background:#f3f6fb;font-size:14px;color:var(--mut);position:sticky;top:0}
+td.num,th.num{text-align:center;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.t-ok{background:#e6f4ea;color:#1d5b33}.t-late{background:#fff1e6;color:#8a4210}.t-abs{background:#fdecea;color:#8e2a1f}
+.t-lv{background:#efeafb;color:#4b3290}.t-off{background:#eef1f5;color:#4a5a70}.t-un{background:#fff8d6;color:#6b5600}
+.mut{color:var(--mut);font-size:14px}
+.err{color:var(--bad);font-weight:700}
+.keybox{font:600 15px/1.5 Consolas,monospace;direction:ltr;text-align:left;background:#10213a;color:#e8f0fb;border-radius:8px;padding:10px 12px;word-break:break-all;user-select:all}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.steps{margin:6px 0 0;padding-inline-start:22px}.steps li{margin:4px 0}
+#loginGate{position:fixed;inset:0;z-index:50;background:rgba(14,26,43,.92);display:grid;place-items:center;padding:16px}
+#loginGate[hidden]{display:none}
+#loginGate div{background:#fff;border-radius:14px;padding:22px;max-width:420px;text-align:center}
+#loginGate a{display:inline-block;margin-top:12px;background:var(--blue);color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700}
+section[data-tab]{display:none}section[data-tab].on{display:block}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="loginGate" hidden><div><h2 style="margin:0 0 8px">تسجيل الدخول مطلوب</h2><p id="gateMsg">سجّل الدخول إلى نظام الموارد البشرية أولاً.</p><a href="index.html">الذهاب إلى تسجيل الدخول</a></div></div>
+<header><div class="in">
+<a class="back" href="index.html">→ رجوع إلى نظام الموارد البشرية</a>
+<h1>الحضور بالبصمة</h1>
+<p>البصمات تصل تلقائياً من جهاز البصمة (BioTime) إلى النظام كل دقيقة.</p>
+<p class="sync" id="st" role="status">جارٍ الاتصال بالنظام…</p>
+</div></header>
+<main>
+<nav>
+<button type="button" data-t="day" aria-selected="true">حضور اليوم</button>
+<button type="button" data-t="month" aria-selected="false">التقرير الشهري</button>
+<button type="button" data-t="link" aria-selected="false" id="tabLink" hidden>ربط جهاز البصمة</button>
+</nav>
+
+<section data-tab="day" class="on">
+<div class="box">
+<div class="row">
+<div><label for="day">التاريخ</label><input type="date" id="day"></div>
+<div><label for="q">بحث بالاسم</label><input type="search" id="q" placeholder="اكتب جزءاً من الاسم"></div>
+<div class="acts" style="margin:0"><button type="button" id="copyDay" class="ghost">نسخ ملخص واتساب</button><button type="button" id="csvDay" class="ghost">تصدير Excel</button></div>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="tw"><table><thead><tr><th class="num">ت</th><th>الموظف</th><th>الدوام</th><th class="num">الدخول</th><th class="num">الخروج</th><th class="num">عدد البصمات</th><th>الحالة</th></tr></thead><tbody id="dayBody"></tbody></table></div>
+<p class="mut" id="dayNote"></p>
+</div>
+</section>
+
+<section data-tab="month">
+<div class="box">
+<div class="row">
+<div><label for="mon">الشهر</label><input type="month" id="mon"></div>
+<div><label for="q2">بحث بالاسم</label><input type="search" id="q2" placeholder="اكتب جزءاً من الاسم"></div>
+<div class="acts" style="margin:0"><button type="button" id="csvMon" class="ghost">تصدير Excel</button></div>
+</div>
+<p class="mut">أيام الجمعة لا تُحسب غياباً. الإجازات المعتمدة تُستثنى من الغياب. التأخير يُحسب بعد مهلة السماح.</p>
+<div class="tw"><table><thead><tr><th class="num">ت</th><th>الموظف</th><th class="num">أيام الحضور</th><th class="num">مرات التأخير</th><th class="num">دقائق التأخير</th><th class="num">أيام الغياب</th><th class="num">أيام الإجازة</th></tr></thead><tbody id="monBody"></tbody></table></div>
+</div>
+</section>
+
+<section data-tab="link">
+<div class="box">
+<h2>حالة الربط</h2>
+<p id="linkSt" class="mut"></p>
+<h2 style="margin-top:14px">١. مفتاح الربط</h2>
+<p class="mut">المفتاح يسمح لبرنامج المزامنة على حاسبة البصمة بإرسال البصمات فقط. يظهر مرة واحدة؛ إنشاء مفتاح جديد يوقف القديم.</p>
+<div id="keyOut" hidden><div class="keybox" id="keyTxt"></div><div class="acts"><button type="button" id="copyKey">نسخ المفتاح</button></div></div>
+<div class="acts"><button type="button" id="mkKey">إنشاء مفتاح ربط جديد</button></div>
+<h2 style="margin-top:14px">٢. برنامج المزامنة على حاسبة البصمة</h2>
+<ol class="steps">
+<li>على الحاسبة التي فيها BioTime، <a href="HR-BioSync.zip" download>نزّل برنامج المزامنة (HR-BioSync.zip)</a> وفك ضغطه.</li>
+<li>شغّل <b>Setup-BioSync.bat</b> واكتب: اسم مستخدم BioTime وكلمة مروره، ثم الصق مفتاح الربط.</li>
+<li>البرنامج يعمل بالخلفية ويبدأ تلقائياً مع تشغيل الحاسبة، ويرسل البصمات كل دقيقة.</li>
+</ol>
+</div>
+<div class="box">
+<h2>٣. أوقات الدوام</h2>
+<div class="row">
+<div><label for="tMor">بداية الصباحي</label><input type="time" id="tMor"></div>
+<div><label for="tEve">بداية المسائي</label><input type="time" id="tEve"></div>
+<div><label for="tGr">مهلة السماح (دقيقة)</label><input type="number" id="tGr" min="0" max="120"></div>
+<div><button type="button" id="saveT">حفظ الأوقات</button></div>
+</div>
+</div>
+<div class="box">
+<h2>٤. ربط أرقام البصمة بالموظفين</h2>
+<p class="mut">كل رقم في جهاز البصمة يُربط بموظف واحد مرة واحدة فقط. غير المربوطين يظهرون أولاً.</p>
+<div class="row"><div><label for="q3">بحث</label><input type="search" id="q3" placeholder="رقم أو اسم"></div><div><label for="onlyUn">عرض</label><select id="onlyUn"><option value="un">غير المربوطين فقط</option><option value="all">الكل</option></select></div></div>
+<div class="tw" style="margin-top:10px"><table><thead><tr><th class="num">رقم البصمة</th><th>الاسم في الجهاز</th><th>القسم</th><th class="num">بصمات ٣٠ يوماً</th><th>الموظف في النظام</th></tr></thead><tbody id="mapBody"></tbody></table></div>
+</div>
+</section>
+</main>
+<script src="bio.js"></script>
+</body>
+</html>

@@ -11,3 +11,4 @@ shells/android/android/
 shells/android/capacitor.config.json
 
 site/
+!legacy/**/*.zip
