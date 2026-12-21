@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """تعديلات صغيرة على الموقع الحالي قبل النشر، كل تعديل يتحقق من وجود النص الأصلي وإلا يتوقف.
 1) زر «الخطط والتقييم» العائم يظهر لقائد الفريق والموارد البشرية فقط، لا للموظفين.
+2) زر «الواجهة الجديدة» يفتح /v3 للجميع بعد الدخول.
 الاستخدام: patch-old-site.py <مجلد النشر>"""
 import sys, pathlib
 root = pathlib.Path(sys.argv[1])
@@ -27,6 +28,8 @@ ROLE_FN = """
   function canPlan() { var r = myRole(); return r === 'leader' || r === 'admin' || r === 'hr' || r === 'hrmanager'; }
 """
 s = s.replace("  function logged() {", ROLE_FN + "  function logged() {", 1)
-s = s.replace(OLD_APPEND, "if (canPlan()) box.appendChild(a); box.appendChild(c);", 1)
+s = s.replace(OLD_APPEND, "if (canPlan()) box.appendChild(a); box.appendChild(c); var nv = document.createElement('a'); nv.href = 'v3/'; nv.textContent = 'الواجهة الجديدة'; nv.setAttribute('style', BTN + ';background:#0e5a6b'); box.appendChild(nv);", 1)
+if "var BTN = " not in s:
+    sys.exit('plan-link.js بلا BTN، توقفت')
 p.write_text(s, encoding='utf-8')
-print('plan-link.js: زر الخطط والتقييم لقائد الفريق والموارد البشرية فقط')
+print('plan-link.js: زر الخطط لقائد الفريق والموارد البشرية فقط + زر «الواجهة الجديدة» للجميع')
