@@ -166,6 +166,13 @@ await p.waitForSelector('.login-card');
 await p.type('input[autocomplete=username]', 'lead'); await p.type('input[type=password]', 'x'); await clickText(p, 'button', 'دخول');
 await p.waitForSelector('.shell'); await clickText(p, '.nav-btn', 'بانتظار'); await shot(p, '11-mobile-leader-approvals');
 const leaderPending = await p.$$eval('.leave-card', x => x.length);
+await clickText(p, '.nav-btn', 'الخطط'); await clickText(p, 'button', 'تصميم خطة جديدة'); await sleep(300);
+await p.evaluate(() => { const cb = [...document.querySelectorAll('label.check')].find(l => l.textContent.includes('السعر')).querySelector('input'); cb.checked = true; cb.dispatchEvent(new Event('change')); });
+await sleep(200); await p.evaluate(() => { const i = [...document.querySelectorAll('.plan-row input')]; i[0].value = 'فرقة الزهراء'; i[0].dispatchEvent(new Event('input')); });
+await sleep(300); await shot(p, '22-plan-designer'); { const el = await p.$('.plan-canvas'); if (el) await el.screenshot({ path: path.join(OUT, '23-plan-canvas.png') }); }
+const planCanvasOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); return !!c && c.width === 1080; });
+await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
+const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
 const leaderBal = await p.evaluate(() => document.body.textContent.includes('الرصيد المتبقي'));
 const leaderNav = await p.$$eval('.nav-btn', b => b.map(x => x.textContent));
 await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
@@ -179,4 +186,4 @@ await p.close();
 
 await browser.close(); server.close();
 const xss = saved.some(s => JSON.stringify(s).includes('<script'));
-console.log(JSON.stringify({ newViews, bulkLabel, askShown, reqNote, leaderBal, leaderHasBalanceTab: leaderNav.some(x => x.includes('رصيدي')), forced, errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));
+console.log(JSON.stringify({ planCanvasOk, planSaved, newViews, bulkLabel, askShown, reqNote, leaderBal, leaderHasBalanceTab: leaderNav.some(x => x.includes('رصيدي')), forced, errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));

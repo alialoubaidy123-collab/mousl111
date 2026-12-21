@@ -190,3 +190,6 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .doc-fig { margin: 0; display: grid; gap: .3rem; justify-items: center; }
 .doc-fig figcaption { font-size: .8rem; color: var(--muted); }
 .help-img { max-inline-size: 100%; border-radius: 10px; border: 1px solid var(--line, #dde3e6); margin-top: .5rem; }
+.plan-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; margin-bottom: .5rem; }
+.plan-row .field { min-inline-size: 9rem; flex: 1; }
+.plan-canvas { max-inline-size: 100%; height: auto; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
