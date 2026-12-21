@@ -139,4 +139,52 @@ grant execute on function public.hr_trip_submit(text, jsonb), public.hr_trip_dec
 -- الواجهة الجديدة لا تعرض الطلب على الموارد البشرية إلا بعد موافقة المسؤول، وإضافة الشرط في الخادم
 -- تحتاج تعديل hr_rpc نفسه (تغيير منفصل يُراجع لاحقاً).
 
+-- ===================== فحص السيارة من قائد الفريق =====================
+-- قائد الفريق يفحص سيارات فريقه، والمسؤول المباشر سيارات من تحته، والموارد البشرية الكل. النتيجة تُحسب هنا لا في الواجهة.
+create or replace function public.hr_vehicles_team(p_token text)
+returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
+declare p jsonb := hr_private.need(p_token); ids text[] := hr_private.scope_ids(p);
+begin
+  if p->>'role' not in ('admin', 'hr', 'hrmanager', 'manager', 'leader') then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg((hr_private.unseal('vehicles', data) - 'photos' - 'photo' - 'documents' - 'monthly_notes')
+      || jsonb_build_object('inspections', (select coalesce(jsonb_agg(i - 'photos'), '[]'::jsonb) from jsonb_array_elements(coalesce(hr_private.unseal('vehicles', data)->'inspections', '[]'::jsonb)) i)))
+    from hr_rows where tbl = 'vehicles' and (ids is null or data->>'employee_id' = any(ids))), '[]'::jsonb);
+end $$;
+
+create or replace function public.hr_vehicle_inspect(p_token text, p_vehicle text, p_rec jsonb)
+returns jsonb language plpgsql security definer set search_path to 'public' as $$
+declare
+  p jsonb := hr_private.need(p_token); ids text[] := hr_private.scope_ids(p); v jsonb; it jsonb := coalesce(p_rec->'items', '{}'::jsonb);
+  k text; n int := 0; tot int := 0; val int; bad boolean := false; sc int; rec jsonb; ph jsonb;
+begin
+  if p->>'role' not in ('admin', 'hr', 'hrmanager', 'manager', 'leader') then raise exception 'الفحص لقائد الفريق والمسؤول والموارد البشرية.'; end if;
+  select hr_private.unseal('vehicles', data) into v from hr_rows where tbl = 'vehicles' and id = p_vehicle;
+  if v is null then raise exception 'السيارة غير موجودة.'; end if;
+  if ids is not null and not (v->>'employee_id' = any(ids)) then raise exception 'هذه السيارة ليست ضمن فريقك.'; end if;
+  foreach k in array array['tyres', 'brakes', 'oil', 'lights', 'body', 'clean', 'ac'] loop
+    if coalesce(it->>k, '') !~ '^[1-3]$' then raise exception 'اختر حالة كل البنود.'; end if;
+    val := (it->>k)::int; n := n + 1; tot := tot + case val when 3 then 100 when 2 then 60 else 20 end;
+    if val = 1 and k in ('tyres', 'brakes') then bad := true; end if;
+  end loop;
+  sc := round(tot::numeric / n); if bad then sc := least(sc, 45); end if;
+  ph := case when jsonb_typeof(p_rec->'photos') = 'array' then p_rec->'photos' else '[]'::jsonb end;
+  if jsonb_array_length(ph) > 2 or exists (select 1 from jsonb_array_elements_text(ph) x where left(x, 11) <> 'data:image/' or length(x) > 130000) then
+    raise exception 'صورتان كحد أقصى، وكل صورة صغيرة الحجم.'; end if;
+  rec := jsonb_build_object('at', now(), 'date', to_char(now() at time zone 'Asia/Baghdad', 'YYYY-MM-DD'), 'by', p->>'full_name', 'by_role', p->>'role',
+    'items', it, 'score', sc, 'odometer', nullif(p_rec->>'odometer', '')::numeric, 'notes', left(coalesce(p_rec->>'notes', ''), 300), 'photos', ph);
+  v := v || jsonb_build_object(
+    'inspections', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (select x from jsonb_array_elements(coalesce(v->'inspections', '[]'::jsonb) || jsonb_build_array(rec)) with ordinality t(x, o) order by o desc limit 24) z),
+    'condition_score', sc, 'condition', case when sc >= 80 then 'جيدة' when sc >= 50 then 'تحتاج صيانة' else 'غير صالحة للطلعات' end,
+    'last_inspection_at', now(), 'odometer', coalesce(nullif(p_rec->>'odometer', '')::numeric, (v->>'odometer')::numeric),
+    'next_service_date', coalesce(nullif(p_rec->>'next_service_date', ''), v->>'next_service_date'),
+    'next_service_km', coalesce(nullif(p_rec->>'next_service_km', '')::numeric, (v->>'next_service_km')::numeric));
+  update hr_rows set data = hr_private.seal('vehicles', v), updated_at = now() where tbl = 'vehicles' and id = p_vehicle;
+  perform hr_private.audit(p, 'vehicles', 'UPDATE', jsonb_build_object('id', p_vehicle), jsonb_build_object('id', p_vehicle, 'note', 'فحص متانة: ' || sc || '%'));
+  perform hr_private.notify('vehicles');
+  return rec - 'photos';
+end $$;
+
+revoke all on function public.hr_vehicles_team(text), public.hr_vehicle_inspect(text, text, jsonb) from public;
+grant execute on function public.hr_vehicles_team(text), public.hr_vehicle_inspect(text, text, jsonb) to anon, authenticated;
+
 commit;

@@ -183,7 +183,7 @@
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'vehicles', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'approve', 'leaves', 'submit', 'evals', 'balance', 'mycar', '-', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'approve', 'leaves', 'submit', 'evals', 'vehicles', 'balance', 'mycar', '-', 'account'];
     else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', '-', 'account'];
     else {
       t = ['leaves', 'submit', 'balance', 'mycar', '-', 'account'];
@@ -781,8 +781,14 @@
   }
 
   function viewVehicles() {
-    var vs = (S.data && S.data.vehicles) || [];
-    var withCar = employees().filter(function (e) { return e.status !== 'منفك' && e.has_car === true; });
+    if (!isStaff() && !S.teamVehicles) {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ تحميل سيارات الفريق...'));
+      api.rpcRaw('hr_vehicles_team', {}).then(function (x) { S.teamVehicles = x || []; ui.mount(box, viewVehicles()); },
+        function () { ui.mount(box, h('div', { class: 'card' }, h('p', null, 'فحص سيارات الفريق يعمل بعد أن يوافق علي على تعديل القاعدة الخاص به.'))); });
+      return box;
+    }
+    var vs = isStaff() ? ((S.data && S.data.vehicles) || []) : S.teamVehicles;
+    var withCar = employees().filter(function (e) { return e.status !== 'منفك' && (isStaff() ? e.has_car === true : vs.some(function (x) { return x.employee_id === e.id; })); });
     var t = today(), soon = R.fmtDate(new Date(Date.now() + 30 * 86400000));
     function exp(d) { if (!d) return h('span', { class: 'muted' }, '—'); return h('span', { class: 'pill ' + (d < t ? 'bad' : d <= soon ? 'wait' : 'ok') }, ui.fmtDateAr(d)); }
     var reqs = isStaff() ? carRequests() : [];
@@ -796,7 +802,7 @@
           if (!v) return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
           return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
             h('td', null, conditionPill(v), R.maintenanceDue(v, t).map(function (m) { return h('div', { class: 'warn small' }, m); })),
-            h('td', null, isStaff() ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null));
+            h('td', null, isStaff() || /^(leader|manager)$/.test(role()) ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null));
         })))));
   }
 
@@ -841,7 +847,9 @@
         var row = { inspections: list, condition_score: sc, condition: R.conditionLabel(sc), last_inspection_at: now, odometer: Number(odo.value) || v.odometer || null,
           next_service_date: nextDate.value || null, next_service_km: Number(nextKm.value) || null };
         ui.busy(btn, true, 'جارٍ الحفظ...');
-        api.op('vehicles', 'update', row, v.id).then(function () { ui.toast('حُفظ فحص السيارة.', 'ok'); return loadData(); })
+        var save = isStaff() ? api.op('vehicles', 'update', row, v.id)
+          : api.rpcRaw('hr_vehicle_inspect', { p_vehicle: v.id, p_rec: { items: items, odometer: rec.odometer, notes: rec.notes, photos: shots, next_service_date: row.next_service_date, next_service_km: row.next_service_km } }).then(function () { S.teamVehicles = null; });
+        save.then(function () { ui.toast('حُفظ فحص السيارة.', 'ok'); return loadData(); })
           .then(function () { renderShell('vehicles'); }).catch(function (er) { ui.busy(btn, false); msg.textContent = errMsg(er); });
       } },
         h('div', { class: 'row-between' }, h('h2', null, 'فحص سيارة ' + R.cleanText(e.full_name)), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('vehicles'); } }, 'رجوع')),
