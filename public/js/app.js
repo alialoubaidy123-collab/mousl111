@@ -16,6 +16,7 @@
   function empName(id) { var e = empById(id); return e ? R.cleanText(e.full_name) : '—'; }
   function today() { return R.fmtDate(new Date(Date.now() + 3 * 3600000)); } // توقيت بغداد
   function uuid() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
+  function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
   function errMsg(e) { return (e && e.message) || 'حدث خطأ غير متوقع.'; }
 
   // ===================== الدخول =====================
@@ -94,7 +95,11 @@
   function afterLogin() {
     var p = S.profile || {};
     if (p.must_change || p.weak || (settings().pw_strong_all && p.weak)) return changePasswordScreen(true);
-    loadData().then(function () { renderShell(defaultView()); });
+    ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', null, 'جارٍ تحميل البيانات...'))));
+    loadData().then(function () { renderShell(defaultView()); }, function (e) {
+      ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', { class: 'form-msg' }, errMsg(e)),
+        h('button', { type: 'button', class: 'btn primary', onclick: afterLogin }, 'إعادة المحاولة'), h('button', { type: 'button', class: 'btn ghost', onclick: logout }, 'خروج'))));
+    });
   }
 
   // ===================== تغيير كلمة المرور =====================
@@ -134,8 +139,17 @@
   }
 
   // ===================== البيانات =====================
+  var inflight = null;
+  function fetchDataRetry(tries) {
+    return api.data().catch(function (e) {
+      if (tries > 0 && (e.status === 0 || e.status >= 500)) return new Promise(function (r) { setTimeout(r, 1500 * (3 - tries)); }).then(function () { return fetchDataRetry(tries - 1); });
+      throw e;
+    });
+  }
   function loadData() {
-    return api.data().then(function (d) {
+    if (inflight) return inflight;
+    inflight = fetchDataRetry(2).then(function (d) { inflight = null; S.lastLoad = Date.now(); return d; }, function (e) { inflight = null; throw e; });
+    return inflight.then(function (d) {
       S.data = d || {};
       if (S.data.profiles && S.data.profiles.length && S.profile) {
         for (var i = 0; i < S.data.profiles.length; i++) if (S.data.profiles[i].id === S.profile.id) { S.profile = Object.assign({}, S.profile, S.data.profiles[i]); break; }
@@ -149,6 +163,14 @@
       loadData().then(function () { renderView(); }, function () {});
     }, HR.config.refreshSeconds * 1000);
   }
+  function refreshNow() {
+    if (!api.getToken() || !S.profile || document.querySelector('.editing, .editing-soft')) return;
+    if (S.lastLoad && Date.now() - S.lastLoad < 15000) return;
+    loadData().then(function () { renderView(); }, function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNow(); });
+  window.addEventListener('online', function () { ui.toast('عاد الاتصال.', 'ok'); refreshNow(); });
+  window.addEventListener('offline', function () { ui.toast('انقطع الإنترنت. ستُحدَّث البيانات عند عودته.', 'err'); });
   function stopTimers() { clearInterval(S.timer); clearTimeout(S.pollTimer); }
 
   function logout() { stopTimers(); api.logout().then(function () { S.profile = null; S.data = null; loginScreen(); }); }
@@ -357,7 +379,7 @@
       var shown = list.slice(0, 200);
       ui.mount(out, [h('p', { class: 'muted small' }, list.length > 200 ? 'عرض أحدث 200 من ' + list.length : list.length + ' طلب'), shown.length ? leaveTable(shown, !mine) : h('p', { class: 'muted empty' }, 'لا توجد إجازات.')]);
     }
-    [q, type, st].forEach(function (x) { x.addEventListener('input', draw); });
+    q.addEventListener('input', debounce(draw, 200)); [type, st].forEach(function (x) { x.addEventListener('input', draw); });
     draw();
     return h('div', null, h('div', { class: 'filters' }, mine ? null : q, type, st), out);
   }
@@ -487,7 +509,7 @@
           issues ? h('span', { class: 'pill wait' }, 'بيانات ناقصة') : null);
       })]);
     }
-    q.addEventListener('input', draw); stSel.addEventListener('change', draw); draw();
+    q.addEventListener('input', debounce(draw, 200)); stSel.addEventListener('change', draw); draw();
     return h('div', null, h('div', { class: 'filters' }, q, stSel), out);
   }
 
@@ -1164,6 +1186,20 @@
   }
 
   // ===================== البدء =====================
+  // تحديث النسخة: إن نُشرت نسخة أحدث يظهر شريط لإعادة التحميل
+  function checkUpdate() {
+    if (location.protocol !== 'https:') return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.version || j.version === HR.config.version || document.getElementById('upd-bar')) return;
+      document.body.appendChild(h('div', { id: 'upd-bar', class: 'upd-bar', role: 'status' }, 'يوجد إصدار أحدث من النظام. ',
+        h('button', { type: 'button', class: 'btn small primary', onclick: function () { location.reload(); } }, 'تحديث الآن')));
+    }, function () {});
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
+  }
+  setInterval(checkUpdate, 10 * 60 * 1000); document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+
   function boot() {
     if (!api.getToken()) return loginScreen();
     api.me().then(function (me) { S.profile = me; afterLogin(); }, function () { api.clearToken(); loginScreen(); });
