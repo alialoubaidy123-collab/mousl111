@@ -200,3 +200,7 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .chat-msg.mine { background: #e1f1f4; justify-self: end; }
 .chat-send { display: flex; gap: .5rem; align-items: end; } .chat-send textarea { flex: 1; }
 @media (max-width: 700px) { .chat { grid-template-columns: 1fr; } }
+/* 3.12.2 التعاميم والشكاوى */
+.pre { white-space: pre-wrap; }
+.circ.unread { border-inline-start: 4px solid var(--accent, #1f6feb); }
+.badge-line { font-weight: 600; }

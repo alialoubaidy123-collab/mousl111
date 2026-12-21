@@ -48,6 +48,10 @@ const vehicles = [{ employee_id: 'E0', plate_number: '12345', plate_letter_ar: '
 emps[4].upd_pending = { data: { phone: '07800000000' }, at: today }; emps[0].upd = { open: true, scope: ['info', 'car'], note: 'حدّث هاتفك' };
 const roleOf = { hr: { id: 'P1', username: 'hr', role: 'hr', full_name: 'علي (تجريبي)', employee_id: 'HR' }, leader: { id: 'P2', username: 'lead', role: 'leader', full_name: 'أحمد خالد', employee_id: 'E0' } };
 let who = 'hr';
+const circs = [{ id: 'C0', title: 'تعميم الدوام الشتوي', body: 'يبدأ الدوام الساعة 8:30.\nمع التقدير.', date: today, by: 'علي', readBy: [] }];
+const swaps = [{ id: 'S0', employee_id: 'E1', with_id: 'E2', date: today, date2: null, note: 'ظرف عائلي', leader_id: 'E0', status: 'معلّق' }];
+const fb = [{ id: 'F0', kind: 'شكوى', text: 'نقص في المعدات', date: today, name: null, status: 'جديد' }];
+let signed = false;
 const saved = [];
 
 function rpc(name, body) {
@@ -60,6 +64,22 @@ function rpc(name, body) {
   if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
   if (name === 'hr_eval_list') return evals;
   if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
+  if (name === 'hr_x') {
+    const a = body.p_args || {}; saved.push({ name: 'hr_x', body: { p_name: body.p_name } });
+    if (body.p_name === 'circular_list') return circs.map(c => ({ ...c, read: who !== 'hr' && c.readBy.includes(who), reads: c.readBy.length }));
+    if (body.p_name === 'circular_post') { circs.unshift({ id: 'C' + circs.length, title: a.p_title, body: a.p_body, date: today, by: 'علي', readBy: [] }); return { ok: true }; }
+    if (body.p_name === 'circular_read') { circs.find(c => c.id === a.p_id).readBy.push(who); return { ok: true }; }
+    if (body.p_name === 'circular_readers') return circs.find(c => c.id === a.p_id).readBy.map(w => ({ employee_id: roleOf[w].employee_id, name: roleOf[w].full_name }));
+    if (body.p_name === 'swap_list') return swaps;
+    if (body.p_name === 'swap_decide') { swaps.find(x => x.id === a.p_id).status = a.p_ok ? 'موافق' : 'مرفوض'; return { ok: true }; }
+    if (body.p_name === 'feedback_list') return fb;
+    if (body.p_name === 'feedback_submit') { fb.unshift({ id: 'F' + fb.length, kind: a.p_kind, text: a.p_text, date: today, name: a.p_anon ? null : roleOf[who].full_name, status: 'جديد' }); return { ok: true }; }
+    if (body.p_name === 'orders_to_sign') return [{ id: 'O1', employee_id: 'E1', category: 'أمر إداري', order: { no: today.slice(0, 4) + '/001', subject: 'شكر وتقدير', date: today, body: 'نص الأمر', signer: 'أحمد خالد', signed_on: signed ? today : null } }];
+    if (body.p_name === 'order_sign') { signed = true; return { ok: true }; }
+    if (body.p_name === 'chat_channels') return ['hr:E0'];
+    if (body.p_name === 'chat_list') return [];
+    return { ok: true };
+  }
   if (name === 'hr_logout') return null;
   return null;
 }
@@ -141,7 +161,7 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
@@ -175,6 +195,17 @@ await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
 const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
 const leaderBal = await p.evaluate(() => document.body.textContent.includes('الرصيد المتبقي'));
 const leaderNav = await p.$$eval('.nav-btn', b => b.map(x => x.textContent));
+await clickText(p, '.nav-btn', 'التعاميم'); await clickText(p, 'button', 'اطّلعت عليه'); await sleep(300); await shot(p, '24-mobile-circular');
+const circRead = circs[0].readBy.includes('leader');
+await clickText(p, '.nav-btn', 'تبديل الدوام'); await clickText(p, 'button', 'موافقة'); await sleep(300); await shot(p, '25-mobile-swaps');
+const swapOk = swaps[0].status === 'موافق';
+await p.evaluate(() => { window.confirm = () => true; });
+await clickText(p, '.nav-btn', 'أوامر للتوقيع'); await clickText(p, 'td .btn.primary', 'توقيع'); await sleep(400); await shot(p, '26-mobile-sign');
+const signOk = signed && await p.evaluate(() => document.getElementById('view').textContent.includes('وُقّع'));
+await clickText(p, '.nav-btn', 'الشكاوى'); await p.evaluate(() => { document.querySelector('textarea').value = 'اقتراح تجريبي'; document.querySelector('label.check input').checked = true; });
+await clickText(p, 'button', 'إرسال للموارد البشرية'); await sleep(300);
+const anonOk = fb[0].text === 'اقتراح تجريبي' && fb[0].name === null;
+errors.push('circRead:' + circRead + ' swapOk:' + swapOk + ' signOk:' + signOk + ' anonOk:' + anonOk);
 await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
 // تحديث إجباري: القائد يُحوَّل إلى «معلوماتي» ولا يفتح غيرها
 emps[0].upd = { open: true, scope: ['info'], note: 'إجباري: حدّث رقم هاتفك' };

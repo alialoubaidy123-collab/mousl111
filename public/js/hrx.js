@@ -496,7 +496,7 @@
           v.addEventListener('click', function () { ui.mount(preview, orderSheet(d.order, c.empById(d.employee_id))); window.scrollTo(0, 0); });
           return h('tr', null, h('td', { dir: 'ltr' }, d.order.no), h('td', null, d.order.subject), h('td', null, name(c.empById(d.employee_id))), h('td', null, ui.fmtDateAr(d.order.date)), h('td', null, v));
         }))) : h('p', { class: 'muted no-print' }, 'لا أوامر بعد.'),
-        h('p', { class: 'muted small no-print' }, 'الرقم التسلسلي يزيد تلقائياً لكل سنة. توقيع المسؤول المباشر الآن على الورقة المطبوعة؛ التوقيع الإلكتروني من حسابه يحتاج تعديل القاعدة بعد موافقتك.'));
+        h('p', { class: 'muted small no-print' }, 'الرقم التسلسلي يزيد تلقائياً لكل سنة. يوقّع المسؤول المباشر الأمر من حسابه في «أوامر للتوقيع»، فيظهر اسمه وتاريخ التوقيع على الأمر.'));
     }
 
     // ===================== 15) تدقيق المعلومات =====================
@@ -955,7 +955,147 @@
         h('p', { class: 'muted small' }, 'طلبات الشراء تسجّلها وتتابعها الموارد البشرية فقط، ولا تظهر لبقية الموظفين.'));
     }
 
+    // ===================== 25) التعاميم مع إشعار القراءة =====================
+    function fmtAt(x) { return x ? new Date(x).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''; }
+    function viewCirculars() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
+      if (c.isStaff()) {
+        var title = h('input', { type: 'text', maxlength: 150, placeholder: 'عنوان التعميم' }), body = h('textarea', { rows: 4, maxlength: 4000, placeholder: 'نص التعميم' }),
+          msg = h('div', { class: 'form-msg', role: 'alert' }), post = h('button', { type: 'button', class: 'btn primary' }, 'نشر التعميم لكل الموظفين');
+        post.addEventListener('click', function () {
+          var t = R.cleanText(title.value), b = String(body.value || '').trim();
+          if (!t || !b) { msg.textContent = 'اكتب عنوان التعميم ونصه.'; return; }
+          ui.busy(post, true);
+          api.x('circular_post', { p_title: t, p_body: b }).then(function () { ui.toast('نُشر التعميم.', 'ok'); c.renderShell('circulars'); }, function (e) { ui.busy(post, false); msg.textContent = c.errMsg(e); });
+        });
+        form = h('div', { class: 'card form-grid' }, ui.field('العنوان', title, { wide: true }), ui.field('النص', body, { wide: true }), h('div', { class: 'wide' }, msg, post));
+      }
+      api.x('circular_list', {}).then(function (list) {
+        list = list || [];
+        var unread = list.filter(function (x) { return !x.read; }).length;
+        ui.mount(box, [!c.isStaff() && unread ? h('p', { class: 'badge-line' }, 'لديك ' + unread + ' تعميم غير مقروء.') : null,
+          list.length ? h('div', { class: 'cards' }, list.map(function (x) {
+            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') }), foot = h('div', { class: 'row-between small' });
+            if (c.isStaff()) {
+              var who = h('button', { type: 'button', class: 'btn small' }, 'من قرأه (' + (x.reads || 0) + ')'), out = h('div');
+              who.addEventListener('click', function () {
+                api.x('circular_readers', { p_id: x.id }).then(function (rs) {
+                  var got = {}; (rs || []).forEach(function (r) { if (r.employee_id) got[r.employee_id] = r.at; });
+                  var notYet = act().filter(function (e) { return !got[e.id]; });
+                  ui.mount(out, [h('p', { class: 'small' }, 'قرأه ' + (rs || []).length + '، ولم يقرأه بعد ' + notYet.length + ':'), h('p', { class: 'small muted' }, notYet.map(name).join('، ') || '—')]);
+                }, function (e) { ui.toast(c.errMsg(e), 'err'); });
+              });
+              ui.mount(foot, [h('span', { class: 'muted' }, (x.by || '') + ' · ' + ui.fmtDateAr(x.date)), who]);
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), foot, out));
+            } else {
+              var ok = h('button', { type: 'button', class: 'btn small' + (x.read ? '' : ' primary'), disabled: !!x.read }, x.read ? 'تم الاطلاع' : 'اطّلعت عليه');
+              ok.addEventListener('click', function () {
+                ui.busy(ok, true);
+                api.x('circular_read', { p_id: x.id }).then(function () { ok.textContent = 'تم الاطلاع'; ok.disabled = true; ok.classList.remove('primary'); card.classList.remove('unread'); }, function (e) { ui.busy(ok, false); ui.toast(c.errMsg(e), 'err'); });
+              });
+              ui.mount(foot, [h('span', { class: 'muted' }, (x.by || 'الموارد البشرية') + ' · ' + ui.fmtDateAr(x.date)), ok]);
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), foot));
+            }
+            return card;
+          })) : h('p', { class: 'muted' }, 'لا تعاميم خلال آخر 6 أشهر.')]);
+      }, function () { needsDb(box, 'التعاميم'); });
+      return h('div', null, form, box, h('p', { class: 'muted small' }, c.isStaff() ? 'كل موظف يضغط «اطّلعت عليه»، وتظهر لك أسماء من قرأ ومن لم يقرأ.' : 'اضغط «اطّلعت عليه» بعد قراءة التعميم ليصل إشعار القراءة للموارد البشرية.'));
+    }
+
+    // ===================== 26) تبديل الدوام بين موظفين =====================
+    function viewSwaps() {
+      var me = S.profile.employee_id, mine = c.empById(me), r = c.role(), box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
+      if (mine && !c.isStaff()) {
+        var mates = act().filter(function (e) { return e.id !== me && mine.team_leader_id && e.team_leader_id === mine.team_leader_id; }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+        var withSel = h('select', null, h('option', { value: '' }, 'اختر زميلاً من فريقك'), mates.map(function (e) { return h('option', { value: e.id }, name(e)); })),
+          d1 = h('input', { type: 'date', min: c.today(), value: c.today() }), d2 = h('input', { type: 'date', min: c.today() }), note = h('input', { type: 'text', maxlength: 300, placeholder: 'السبب (اختياري)' }),
+          msg = h('div', { class: 'form-msg', role: 'alert' }), send = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب لقائد الفريق');
+        send.addEventListener('click', function () {
+          if (!withSel.value) { msg.textContent = 'اختر الزميل.'; return; }
+          if (!d1.value) { msg.textContent = 'حدّد اليوم.'; return; }
+          ui.busy(send, true);
+          api.x('swap_request', { p_with: withSel.value, p_date: d1.value, p_date2: d2.value || null, p_note: R.cleanText(note.value) })
+            .then(function () { ui.toast('أُرسل الطلب لقائد الفريق.', 'ok'); c.renderShell('swaps'); }, function (e) { ui.busy(send, false); msg.textContent = c.errMsg(e); });
+        });
+        form = h('div', { class: 'card form-grid' }, ui.field('أبدّل مع', withSel), ui.field('يومي الذي يداومه زميلي', d1), ui.field('يوم زميلي الذي أداومه أنا (اختياري)', d2), ui.field('ملاحظة', note), h('div', { class: 'wide' }, msg, send),
+          mates.length ? null : h('p', { class: 'muted small wide' }, 'لا يظهر زملاء فريقك؛ تأكد أن قائد الفريق مسجّل في معلوماتك.'));
+      }
+      api.x('swap_list', {}).then(function (list) {
+        list = list || [];
+        ui.mount(box, list.length ? table(['اليوم', 'الطالب', 'يبدّل مع', 'المقابل', 'ملاحظة', 'الحالة', ''], list.map(function (x) {
+          var cell = h('td');
+          if (x.status === 'معلّق' && (c.isStaff() || x.leader_id === me)) {
+            [['موافقة', true, 'primary'], ['رفض', false, '']].forEach(function (b) {
+              var btn = h('button', { type: 'button', class: 'btn small ' + b[2] }, b[0]);
+              btn.addEventListener('click', function () { ui.busy(btn, true); api.x('swap_decide', { p_id: x.id, p_ok: b[1] }).then(function () { ui.toast(b[1] ? 'تمت الموافقة.' : 'رُفض الطلب.', 'ok'); c.renderShell('swaps'); }, function (e) { ui.busy(btn, false); ui.toast(c.errMsg(e), 'err'); }); });
+              cell.appendChild(btn);
+            });
+          } else if (x.decided_by) cell.appendChild(h('span', { class: 'small muted' }, x.decided_by));
+          return h('tr', null, h('td', null, ui.fmtDateAr(x.date)), h('td', null, name(c.empById(x.employee_id))), h('td', null, name(c.empById(x.with_id))), h('td', null, x.date2 ? ui.fmtDateAr(x.date2) : '—'), h('td', null, x.note || ''),
+            h('td', null, h('span', { class: 'pill ' + (x.status === 'موافق' ? 'ok' : x.status === 'مرفوض' ? 'bad' : 'wait') }, x.status)), cell);
+        }), 'report') : h('p', { class: 'muted' }, 'لا طلبات تبديل خلال آخر 60 يوماً.'));
+      }, function () { needsDb(box, 'تبديل الدوام'); });
+      return h('div', null, form, box, h('p', { class: 'muted small' }, 'التبديل مع زميل من نفس الفريق فقط، ويوافق عليه قائد الفريق' + (r === 'leader' ? ' (أنت)' : '') + '.'));
+    }
+
+    // ===================== 27) الشكاوى والمقترحات =====================
+    function viewFeedback() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
+      if (!c.isStaff()) {
+        var kind = ui.select(['مقترح', 'شكوى'], 'مقترح'), text = h('textarea', { rows: 4, maxlength: 2000, placeholder: 'اكتب شكواك أو مقترحك' }),
+          anon = h('input', { type: 'checkbox' }), msg = h('div', { class: 'form-msg', role: 'alert' }), send = h('button', { type: 'button', class: 'btn primary' }, 'إرسال للموارد البشرية');
+        send.addEventListener('click', function () {
+          var t = String(text.value || '').trim(); if (!t) { msg.textContent = 'اكتب الشكوى أو المقترح.'; return; }
+          ui.busy(send, true);
+          api.x('feedback_submit', { p_kind: kind.value, p_text: t, p_anon: anon.checked })
+            .then(function () { ui.toast(anon.checked ? 'أُرسل بدون اسم.' : 'أُرسل للموارد البشرية.', 'ok'); c.renderShell('feedback'); }, function (e) { ui.busy(send, false); msg.textContent = c.errMsg(e); });
+        });
+        form = h('div', { class: 'card form-grid' }, ui.field('النوع', kind), h('label', { class: 'field check' }, anon, h('span', null, 'إرسال بدون اسم')), ui.field('النص', text, { wide: true }), h('div', { class: 'wide' }, msg, send),
+          h('p', { class: 'muted small wide' }, 'عند اختيار «بدون اسم» لا يُحفظ اسمك ولا رقمك مع الرسالة، ولا تستطيع الموارد البشرية معرفة من أرسلها، ولن تظهر في قائمتك هنا.'));
+      }
+      api.x('feedback_list', {}).then(function (list) {
+        list = list || [];
+        ui.mount(box, list.length ? h('div', { class: 'cards' }, list.map(function (x) {
+          var card = h('div', { class: 'card' }, h('div', { class: 'row-between small' }, h('span', { class: 'pill ' + (x.kind === 'شكوى' ? 'wait' : 'ok') }, x.kind), h('span', { class: 'muted' }, (x.name || 'بدون اسم') + ' · ' + ui.fmtDateAr(x.date))),
+            h('p', { class: 'pre' }, x.text), x.reply ? h('p', { class: 'small' }, h('strong', null, 'رد الموارد البشرية: '), x.reply) : null, h('div', { class: 'small muted' }, 'الحالة: ' + (x.status || 'جديد')));
+          if (c.isStaff()) {
+            var rep = h('input', { type: 'text', maxlength: 1000, placeholder: 'الرد أو الإجراء المتخذ', value: x.reply || '' }), st = ui.select(['جديد', 'قيد المعالجة', 'تمت المعالجة'], x.status || 'جديد'), save = h('button', { type: 'button', class: 'btn small' }, 'حفظ');
+            save.addEventListener('click', function () { ui.busy(save, true); api.x('feedback_reply', { p_id: x.id, p_reply: R.cleanText(rep.value), p_status: st.value }).then(function () { ui.toast('حُفظ.', 'ok'); c.renderShell('feedback'); }, function (e) { ui.busy(save, false); ui.toast(c.errMsg(e), 'err'); }); });
+            card.appendChild(h('div', { class: 'filters' }, rep, st, save));
+          }
+          return card;
+        })) : h('p', { class: 'muted' }, c.isStaff() ? 'لا شكاوى أو مقترحات بعد.' : 'لم ترسل شكوى أو مقترحاً باسمك بعد.'));
+      }, function () { needsDb(box, 'الشكاوى والمقترحات'); });
+      return h('div', null, form, box);
+    }
+
+    // ===================== 28) توقيع الأوامر الإدارية من حساب المسؤول المباشر =====================
+    function viewToSign() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), preview = h('div');
+      api.x('orders_to_sign', {}).then(function (list) {
+        list = (list || []).filter(function (d) { return d.order; }).sort(function (a, b) { return String(b.order.no).localeCompare(String(a.order.no)); });
+        var waiting = list.filter(function (d) { return !d.order.signed_on; });
+        ui.mount(box, list.length ? [h('div', { class: 'stats' }, c.stat('بانتظار توقيعك', waiting.length), c.stat('موقّعة', list.length - waiting.length)),
+          table(['العدد', 'الموضوع', 'الموظف', 'التاريخ', ''], list.map(function (d) {
+            var cell = h('td'), view = h('button', { type: 'button', class: 'btn small' }, 'عرض');
+            view.addEventListener('click', function () { ui.mount(preview, orderSheet(d.order, c.empById(d.employee_id))); preview.scrollIntoView(); });
+            cell.appendChild(view);
+            if (!d.order.signed_on) {
+              var sign = h('button', { type: 'button', class: 'btn small primary' }, 'توقيع');
+              sign.addEventListener('click', function () {
+                if (!window.confirm('توقيع الأمر الإداري ' + d.order.no + ' باسمك؟ يُسجَّل تاريخ التوقيع ولا يمكن التراجع عنه من هنا.')) return;
+                ui.busy(sign, true);
+                api.x('order_sign', { p_id: d.id }).then(function () { ui.toast('وُقّع الأمر ' + d.order.no + '.', 'ok'); c.renderShell('tosign'); }, function (e) { ui.busy(sign, false); ui.toast(c.errMsg(e), 'err'); });
+              });
+              cell.appendChild(sign);
+            } else cell.appendChild(h('span', { class: 'small muted' }, ' وُقّع ' + ui.fmtDateAr(d.order.signed_on)));
+            return h('tr', null, h('td', { dir: 'ltr' }, d.order.no), h('td', null, d.order.subject), h('td', null, name(c.empById(d.employee_id))), h('td', null, ui.fmtDateAr(d.order.date)), cell);
+          }), 'report')] : h('p', { class: 'muted' }, 'لا أوامر إدارية لموظفين أنت مسؤولهم المباشر.'));
+      }, function () { needsDb(box, 'توقيع الأوامر'); });
+      return h('div', null, box, h('div', { class: 'section' }, preview), h('p', { class: 'muted small' }, 'تظهر هنا الأوامر الإدارية للموظفين الذين أنت مسؤولهم المباشر. التوقيع يسجّل اسمك وتاريخ اليوم على الأمر.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign };
   };
 })();
