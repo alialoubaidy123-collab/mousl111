@@ -9,3 +9,5 @@ shells/android/node_modules/
 shells/android/www/
 shells/android/android/
 shells/android/capacitor.config.json
+
+site/

@@ -1,0 +1,6 @@
+# نشر mousl111 من هذا المستودع:
+# legacy/ = الموقع الحالي 3.9.20 كما هو تماماً (من Download deploy)، public/ = الواجهة الجديدة تحت /v3.
+# يُجمعان عند كل نشر؛ إن نقص شيء يتوقف البناء ويبقى النشر السابق كما هو.
+[build]
+  command = "rm -rf site && sh scripts/assemble-mousl111.sh legacy site"
+  publish = "site"
