@@ -1,11 +1,9 @@
 # يبني نسخة ويندوز (مثبّت) ونسخة أندرويد (apk) وينشرهما في صفحة Releases للمستودع.
 # يعمل عند كل دفع إلى main يغيّر الواجهة أو الأغلفة، أو يدوياً.
 name: build-apps
+# لا يعمل تلقائياً: علي يعتمد التطبيق القديم الذي يتحدث من mousl111. يُشغَّل يدوياً عند الحاجة فقط.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['public/**', 'shells/**', '.github/workflows/build-apps.yml']
 permissions:
   contents: write
 concurrency: { group: build-apps, cancel-in-progress: true }
