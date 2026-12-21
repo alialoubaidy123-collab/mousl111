@@ -51,6 +51,13 @@ if cp.exists():
       "  const err = miss.length ? 'معلومات السيارة إجبارية لمن لديه سيارة. أكمل: ' + miss.join('، ') + '.' : !/^[0-9٠-٩]{1,8}$/.test(car.plate_number) ? 'اكتب رقم السيارة بالأرقام.' : !shots.length ? 'التقط صورة واحدة للسيارة على الأقل.' : '';")
     cp.write_text(cs.replace(OLD_ERR, NEW_ERR), encoding='utf-8')
     print('car.js: حقول السيارة إجبارية لمن لديه سيارة')
+# 6) رقم إصدار الموقع: أعلى من آخر نسخة حيّة حتى تأخذه التطبيقات المثبتة
+import os, json
+SITE_V = os.environ.get('SITE_VERSION', '3.9.22')
+vp = root / 'version.json'
+if vp.exists():
+    vp.write_text(json.dumps({'version': SITE_V}, separators=(',', ':')), encoding='utf-8')
+    print('version.json: ' + SITE_V)
 # 3) السماح بتشغيل WebAssembly فقط (لقراءة المستمسكات في /v3)؛ بلا eval
 hp = root / '_headers'
 if hp.exists():

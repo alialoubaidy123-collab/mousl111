@@ -194,7 +194,19 @@
     plans: 'M4 5h16M4 12h16M4 19h10',
     myinfo: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5',
     mycar: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2',
-    account: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z'
+    account: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
+    alerts: 'M12 3l9 16H3zM12 10v4M12 17h.01',
+    uniform: 'M8 3l-5 4 3 3 2-1v12h8V9l2 1 3-3-5-4a4 4 0 01-8 0z',
+    payroll: 'M3 6h18v12H3zM3 10h18M7 15h4',
+    coverage: 'M4 5h16v15H4zM4 10h16M9 5v15M15 5v15',
+    dashboard: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 8h6V4h-6z',
+    probation: 'M12 8v4l2 2M12 3a9 9 0 100 18 9 9 0 000-18zM18 3l3 3',
+    exits: 'M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l-5-5 5-5M5 12h12',
+    training: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
+    eom: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+    orders: 'M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4',
+    audit: 'M9 12l2 2 4-4M4 4h16v16H4z',
+    empdb: 'M4 5h16v14H4zM8 9a2 2 0 104 0 2 2 0 00-4 0M6 16c1-2 5-2 6 0M14 9h4M14 13h4'
   };
   function icon(name) {
     var NS = 'http://www.w3.org/2000/svg';
@@ -203,15 +215,15 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['mycar', 'myinfo', '-', 'account']);
-    else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', 'map', 'reports', '-', 'account'];
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'audit', 'empdb', 'alerts', 'orders', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'settings', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['plans'] : []).concat(['mycar', 'myinfo', '-', 'account']);
+    else if (r === 'management') t = ['home', 'dashboard', '-', 'account'];
     else {
       t = ['attendance', 'leaves', 'submit', 'mycar', 'myinfo', '-', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
@@ -220,6 +232,20 @@
     return t;
   }
   var REQ = 'إجباري: ';
+  var _X = null;
+  function X() {
+    if (!_X) _X = HR.extras({ S: S, employees: employees, empById: empById, leaves: leaves, settings: settings, today: today, isStaff: isStaff, role: role, loadData: loadData, renderShell: renderShell,
+      errMsg: errMsg, stat: stat, waLink: waLink, monthNow: monthNow, monthsBack: monthsBack, uuid: uuid, openEmployee: openEmployee });
+    return _X;
+  }
+  function openEmployee(e) {
+    if (S.view !== 'employees') renderShell('employees');
+    window.scrollTo(0, 0); ui.mount(document.getElementById('view'), employeeView(e));
+  }
+  function employeeView(e) {
+    var fresh = empById(e.id) || e;
+    return h('div', { class: 'emp-view' }, employeeForm(fresh), X().employeePanels(fresh, function () { openEmployee(fresh); }));
+  }
   function isRequired(u) { return !!(u && u.open && String(u.note || '').indexOf(REQ) === 0); }
   function noteText(u) { var n = String((u && u.note) || ''); return n.indexOf(REQ) === 0 ? n.slice(REQ.length) : n; }
   function mustUpdate() { var me = S.profile && !isStaff() && empById(S.profile.employee_id); return !!(me && isRequired(me.upd) && !me.upd_pending); }
@@ -256,12 +282,12 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
       !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
-    ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), askBar, fn()]);
+    ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), askBar, /^(home|attendance)$/.test(S.view) ? X().eomBanner() : null, fn()]);
   }
 
   // ===================== الرئيسية =====================
@@ -274,8 +300,9 @@
       h('div', { class: 'stats' },
         stat('الموظفون المستمرون', act.length), stat('في إجازة اليوم', onLeave.length), stat('طلبات معلّقة', pend.length)),
       (function () { var open = employees().filter(function (e) { return e.clearance && e.clearance.status !== 'مكتملة'; }); return open.length && isStaff() ? h('div', { class: 'section' }, h('h2', null, 'براءات ذمة مفتوحة'), h('div', { class: 'cards' }, open.map(function (e) { return h('button', { type: 'button', class: 'card emp-row', onclick: function () { ui.mount(document.getElementById('view'), clearanceView(e)); } }, h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, e.clearance.reason + ' · ' + ui.fmtDateAr(e.clearance.resign_date))); }))) : null; })(),
-      h('h2', null, 'في إجازة اليوم'),
-      onLeave.length ? leaveTable(onLeave) : h('p', { class: 'muted' }, 'لا أحد في إجازة اليوم.'));
+      isStaff() ? X().expiryCard(6) : null,
+      role() === 'management' ? null : h('h2', null, 'في إجازة اليوم'),
+      role() === 'management' ? null : onLeave.length ? leaveTable(onLeave) : h('p', { class: 'muted' }, 'لا أحد في إجازة اليوم.'));
   }
   function stat(label, n) { return h('div', { class: 'stat card' }, h('div', { class: 'stat-n' }, String(n)), h('div', { class: 'muted' }, label)); }
 
@@ -518,7 +545,7 @@
       }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
       ui.mount(out, [h('p', { class: 'muted small' }, list.length + ' موظف'), list.map(function (e) {
         var issues = Object.keys(R.validateEmployee(e)).length + (e.gender ? 0 : 1) + (e.edu_level ? 0 : 1);
-        return h('button', { type: 'button', class: 'card emp-row', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), employeeForm(e)); } },
+        return h('button', { type: 'button', class: 'card emp-row', onclick: function () { openEmployee(e); } },
           h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, [e.job_title, e.department].filter(Boolean).join(' — ')),
           issues ? h('span', { class: 'pill wait' }, 'بيانات ناقصة') : null);
       })]);
@@ -688,7 +715,7 @@
     return h('div', { class: 'table-wrap' }, h('table', null,
       h('thead', null, h('tr', null, h('th', null, 'الموظف'), kinds.map(function (k) { return h('th', null, R.EVAL_TEMPLATES[k].label); }), h('th', null, 'المجموع'), h('th', null, 'التقدير'), h('th', null, ''))),
       h('tbody', null, rows.map(function (r) {
-        return h('tr', null, h('td', null, empName(r.id)), kinds.map(function (k) { return h('td', null, r.c.parts[k] != null ? r.c.parts[k] + '%' : '—'); }),
+        return h('tr', null, h('td', null, empName(r.id), isStaff() ? X().warnNote(r.id, month) : null), kinds.map(function (k) { return h('td', null, r.c.parts[k] != null ? r.c.parts[k] + '%' : '—'); }),
           h('td', null, h('strong', null, r.c.total + '%')), h('td', null, h('span', { class: 'pill ' + (r.c.total >= 80 ? 'ok' : r.c.total >= 50 ? 'wait' : 'bad') }, R.evalGrade(r.c.total))),
           h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), evalHistory(r.id)); } }, 'السجل')));
       }))));
@@ -1302,7 +1329,7 @@
   function clearanceDone(c) { return c && c.items && c.items.every(function (i) { return i.ok; }) && c.warehouse_ok; }
 
   function clearanceView(e) {
-    var c = JSON.parse(JSON.stringify(e.clearance || { reason: 'استقالة', items: CUSTODY.map(function (n) { return { name: n, has: false, ok: false }; }), deductions: [], status: 'مفتوحة' }));
+    var c = JSON.parse(JSON.stringify(e.clearance || { reason: 'استقالة', items: X().custodyForClearance(e).map(function (n) { return { name: n, has: true, ok: false }; }).concat(CUSTODY.map(function (n) { return { name: n, has: false, ok: false }; })), deductions: [], status: 'مفتوحة' }));
     var reason = ui.select(['استقالة', 'إنهاء خدمات'], c.reason), resign = h('input', { type: 'date', value: c.resign_date || today() }), last = h('input', { type: 'date', value: c.last_day || '' });
     var itemsBox = h('div', { class: 'kpi-list' });
     function drawItems() {

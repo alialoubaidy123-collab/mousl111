@@ -22,7 +22,7 @@ const first = ['أحمد', 'محمد', 'عمر', 'يوسف', 'زيد', 'مصطف
 const mids = ['خالد', 'سعيد', 'جاسم', 'محمود', 'عادل', 'ناصر'];
 const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const month = today.slice(0, 7);
-const emps = first.map((n, i) => ({ id: 'E' + i, full_name: i === 3 ? n + ' ' + mids[i % 6] + ' جاسم' : n + ' ' + mids[i % 6] + ' ' + mids[(i + 2) % 6] + ' الحسن', status: i === 17 ? 'منفك' : 'مستمر',
+const emps = first.map((n, i) => ({ id: 'E' + i, full_name: i === 3 ? n + ' ' + mids[i % 6] + ' جاسم' : n + ' ' + mids[i % 6] + ' ' + mids[(i + 2) % 6] + ' الحسن', status: i === 17 ? 'منفك' : 'مستمر', left_on: i === 17 ? today : undefined, start_date: i === 9 ? today : '2024-01-01', shift_start: i % 2 ? '15:00' : '09:00',
   job_title: i < 2 ? 'قائد فريق' : i < 4 ? 'باك أوفيس' : 'فني ميداني', department: 'بي اون لاين', employment_type: i % 7 === 6 ? 'أجر يومي' : 'ملاك',
   team_leader_id: i >= 4 ? (i % 2 ? 'E1' : 'E0') : null, direct_manager_id: 'E10', has_car: i % 3 === 0, gender: i < 6 ? 'ذكر' : undefined, edu_level: i < 5 ? 'بكالوريوس' : undefined,
   university: i < 5 ? 'جامعة الموصل' : undefined, univ_dept: i < 5 ? 'علوم الحاسوب' : undefined, specialization: i < 5 ? 'شبكات' : undefined, qualification: 'دبلوم معهد تقني', phone: '0770000000' + (i % 10) }));
@@ -57,7 +57,7 @@ function rpc(name, body) {
     return { token: 'tok-' + who, profile: roleOf[who], trust: 'trust1' };
   }
   if (name === 'hr_me') return roleOf[who];
-  if (name === 'hr_data') return { settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
+  if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
   if (name === 'hr_eval_list') return evals;
   if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
   if (name === 'hr_logout') return null;
@@ -140,6 +140,14 @@ const reqNote = (saved.filter(s => s.body.p_name === 'info_open').pop() || { bod
 await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.evaluate(i => { const s = document.querySelectorAll('.seg')[i]; s.children[i === 1 ? 2 : 0].click(); }, i); await sleep(200); await shot(p, '09b-inspect');
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
+const newViews = {};
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل'].entries()) {
+  await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
+  newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
+}
+await clickText(p, '.nav-btn', 'الموظفون'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
+newViews.panels = await p.evaluate(() => [...document.querySelectorAll('.emp-view h3')].map(x => x.textContent));
+await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '21-employee-panels');
 await clickText(p, '.nav-btn', 'الحضور'); await shot(p, '12-attendance');
 await clickText(p, '.nav-btn', 'التقارير'); await sleep(400); await shot(p, '13-reports');
 await clickText(p, '.nav-btn', 'الطلعات'); await shot(p, '14-trips');
@@ -171,4 +179,4 @@ await p.close();
 
 await browser.close(); server.close();
 const xss = saved.some(s => JSON.stringify(s).includes('<script'));
-console.log(JSON.stringify({ bulkLabel, askShown, reqNote, leaderBal, leaderHasBalanceTab: leaderNav.some(x => x.includes('رصيدي')), forced, errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));
+console.log(JSON.stringify({ newViews, bulkLabel, askShown, reqNote, leaderBal, leaderHasBalanceTab: leaderNav.some(x => x.includes('رصيدي')), forced, errors, approveLabels, greyed, nameErr, leaderPending, saved: saved.map(s => s.name + ':' + (s.body.p_name || (s.body.p_op && s.body.p_op.table) || 'eval')), xss }, null, 1));

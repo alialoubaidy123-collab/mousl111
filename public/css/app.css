@@ -170,3 +170,22 @@ details.card[open] > summary { margin-bottom: 1rem; }
 details.card > * + * { margin-top: .6rem; }
 .auto-filled { background: #fff8e1; border-color: var(--accent); }
 img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; background: #fff; }
+/* 3.11: مخططات أفقية، موظف الشهر، الأمر الإداري */
+.bars { display: grid; gap: .45rem; margin: .4rem 0 1rem; }
+.bar-row { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr 2.5rem; gap: .6rem; align-items: center; }
+.bar-row .bar { display: block; height: .8rem; border-radius: 99px; background: var(--primary, #0e5a6b); min-inline-size: 4px; }
+.bar-row .bar-n { font-weight: 700; text-align: end; }
+.eom { background: linear-gradient(90deg, #fff8e1, #fff); border-color: #f1dca6; }
+.order-sheet { max-width: 720px; margin-inline: auto; line-height: 2; }
+.order-sheet .center { text-align: center; }
+.order-body { text-indent: 2em; font-size: 1.05rem; }
+@media print { body.print-order * { visibility: hidden; } body.print-order .order-sheet, body.print-order .order-sheet * { visibility: visible; } body.print-order .order-sheet { position: absolute; inset-inline: 0; top: 0; box-shadow: none; border: 0; } }
+.emp-form-page { margin-bottom: 1rem; }
+.form-photo { inline-size: 110px; block-size: 140px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line, #dde3e6); }
+.form-photo.empty { display: grid; place-items: center; color: var(--muted); font-size: .85rem; }
+.form-dl { display: grid; grid-template-columns: 9rem 1fr 9rem 1fr; gap: .25rem .8rem; margin: .8rem 0; }
+.form-dl dt { color: var(--muted); } .form-dl dd { margin: 0; font-weight: 600; }
+@media (max-width: 700px) { .form-dl { grid-template-columns: 8rem 1fr; } }
+@media print { .emp-form-page { break-after: page; box-shadow: none; border: 1px solid #ccc; } }
+.doc-fig { margin: 0; display: grid; gap: .3rem; justify-items: center; }
+.doc-fig figcaption { font-size: .8rem; color: var(--muted); }

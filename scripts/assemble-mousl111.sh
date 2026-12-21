@@ -14,5 +14,5 @@ rm -f "$OUT/v3/_headers"
 mv "$OUT/_headers.new" "$OUT/_headers"
 # تحقق: كل ملفات الموقع الحالي موجودة ومطابقة بايتاً ببايت ما عدا _headers و plan-link.js و car.js (المعدّلة عمداً)
 python3 scripts/patch-old-site.py "$OUT"
-( cd "$OLD" && find . -type f ! -name _headers ! -name plan-link.js ! -name car.js -print0 | sort -z | xargs -0 sha256sum ) > /tmp/old.sum
+( cd "$OLD" && find . -type f ! -name _headers ! -name plan-link.js ! -name car.js ! -name version.json -print0 | sort -z | xargs -0 sha256sum ) > /tmp/old.sum
 ( cd "$OUT" && sha256sum -c /tmp/old.sum --quiet ) && echo "الموقع الحالي محفوظ كما هو: $(wc -l < /tmp/old.sum) ملف"
