@@ -154,3 +154,12 @@ tr:last-child td { border-bottom: 0; }
 .seg-btn.wide-seg { width: auto; padding: 0 .8rem; }
 .wa-preview { white-space: pre-wrap; font: inherit; background: #e7f7ee; border: 1px solid #c4e8d2; border-radius: 12px; padding: .8rem 1rem; margin: .4rem 0 .8rem; }
 .card h3 { margin-top: 1.2rem; }
+.btn.big { font-size: 1.1rem; padding: .9em 1.6em; }
+.cam { width: 100%; max-width: 360px; border-radius: 14px; margin-top: .8rem; transform: scaleX(-1); background: #000; }
+.ok-box { background: var(--ok-soft); color: var(--ok); border-radius: 12px; padding: .8rem 1rem; margin-top: .8rem; }
+.bad-box { background: var(--bad-soft); color: var(--bad); border-radius: 12px; padding: .8rem 1rem; margin-top: .8rem; }
+.map { height: 520px; border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; }
+select[multiple] { min-height: 8rem; }
+a.btn { display: inline-block; text-decoration: none; }
+.print-only { display: none; }
+@media print { .side, .topbar, .preview-note, .no-print { display: none !important; } .shell { display: block; } .print-only { display: block; } .view { padding: 0; } table.report th, table.report td { white-space: normal; font-size: 11px; padding: 4px; } }

@@ -166,6 +166,10 @@
     vehicles: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2M8 13h.01M16 13h.01',
     balance: 'M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6',
     settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+    map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+    trips: 'M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',
+    reports: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+    plans: 'M4 5h16M4 12h16M4 19h10',
     mycar: 'M5 17h14M6 17V12l2-5h8l2 5v5M7 17v2M17 17v2',
     account: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z'
   };
@@ -176,19 +180,19 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'vehicles', '-', 'settings', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'approve', 'leaves', 'submit', 'evals', 'vehicles', 'balance', 'mycar', '-', 'account'];
-    else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', '-', 'account'];
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'reports', 'plans', '-', 'settings', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'approve', 'leaves', 'submit', 'evals', 'map', 'vehicles', 'plans', 'balance', 'mycar', '-', 'account'];
+    else if (r === 'management') t = ['home', 'leaves', 'employees', 'evals', 'attendance', 'map', 'reports', '-', 'account'];
     else {
-      t = ['leaves', 'submit', 'balance', 'mycar', '-', 'account'];
-      if (settings().emp_can_submit === false) t.splice(1, 1);
-      if (evalExtra()) t.splice(1, 0, 'evals');
+      t = ['attendance', 'leaves', 'submit', 'balance', 'mycar', '-', 'account'];
+      if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
+      if (evalExtra()) t.splice(2, 0, 'evals');
     }
     return t;
   }
@@ -220,7 +224,7 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, map: viewMap, trips: viewTrips, reports: viewReports, plans: viewPlans, balance: viewBalance, settings: viewSettings, account: viewAccount }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     ui.mount(v, [h('div', { class: 'preview-note' }, 'هذه نسخة تجريبية متصلة بالقاعدة الحقيقية: أي حفظ أو موافقة هنا يُسجَّل فعلاً.'), fn()]);
   }
@@ -773,12 +777,210 @@
   }
 
   // ===================== الحضور والمركبات والإعدادات =====================
+  // ===================== الحضور بالوجه والموقع =====================
+  var FACE_BASE = 'vendor/face/models';
+  function isNative() { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+  function faceReady() {
+    return ui.loadScript('vendor/face/face-api.js').then(function () {
+      var f = window.faceapi;
+      if (f.__hrLoaded) return f;
+      return Promise.all([f.nets.tinyFaceDetector.loadFromUri(FACE_BASE), f.nets.faceLandmark68Net.loadFromUri(FACE_BASE), f.nets.faceRecognitionNet.loadFromUri(FACE_BASE)])
+        .then(function () { f.__hrLoaded = true; return f; });
+    });
+  }
+  function openCamera(video) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('الكاميرا غير متاحة على هذا الجهاز.'));
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false }).then(function (st) { video.srcObject = st; return video.play().then(function () { return st; }); });
+  }
+  function stopCamera(st) { if (st) st.getTracks().forEach(function (t) { t.stop(); }); }
+  function grabFace(video) {
+    return faceReady().then(function (f) {
+      return f.detectSingleFace(video, new f.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor();
+    }).then(function (r) {
+      if (!r) throw new Error('لم يظهر وجه واضح. قرّب وجهك من الكاميرا في إضاءة جيدة.');
+      var c = document.createElement('canvas'), k = Math.min(1, 320 / video.videoWidth); c.width = Math.round(video.videoWidth * k); c.height = Math.round(video.videoHeight * k);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      return { desc: Array.prototype.map.call(r.descriptor, function (x) { return Math.round(x * 1e6) / 1e6; }), photo: c.toDataURL('image/jpeg', 0.7) };
+    });
+  }
+  function getPosition() {
+    return new Promise(function (res, rej) {
+      if (!navigator.geolocation) return rej(new Error('تحديد الموقع غير متاح.'));
+      navigator.geolocation.getCurrentPosition(function (p) { res(p.coords); }, function () { rej(new Error('تعذّر تحديد موقعك. فعّل GPS واسمح للتطبيق بالموقع.')); }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+    });
+  }
+
+  function checkInCard() {
+    var video = h('video', { playsinline: true, muted: true, class: 'cam', hidden: true }), stream = null;
+    var out = h('div', { class: 'att-out', role: 'status' });
+    var btn = h('button', { type: 'button', class: 'btn primary big' }, 'تسجيل الحضور');
+    btn.addEventListener('click', function () {
+      ui.busy(btn, true, 'جارٍ تحديد الموقع...'); ui.clear(out);
+      var coords;
+      getPosition().then(function (c) { coords = c; btn.textContent = 'انظر إلى الكاميرا...'; video.hidden = false; return openCamera(video); })
+        .then(function (st) { stream = st; return new Promise(function (r) { setTimeout(r, 900); }); })
+        .then(function () { return grabFace(video); })
+        .then(function (fc) {
+          stopCamera(stream); video.hidden = true; btn.textContent = 'جارٍ التسجيل...';
+          return api.call('attendance_check', { p_kind: 'in', p_lat: coords.latitude, p_lng: coords.longitude, p_acc: coords.accuracy, p_desc: fc.desc, p_photo: fc.photo,
+            p_native: isNative(), p_platform: isNative() ? 'android' : (/iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'web'), p_mock: false, p_device: { app: HR.config.version } });
+        })
+        .then(function (r) {
+          ui.busy(btn, false);
+          if (r && r.ok) ui.mount(out, h('div', { class: 'ok-box' }, h('strong', null, 'سُجّل حضورك الساعة ' + r.time), h('div', null, (r.status || '') + (r.late_min ? ' · تأخير ' + r.late_min + ' دقيقة' : '') + (r.site ? ' · ' + r.site : ''))));
+          else ui.mount(out, h('div', { class: 'bad-box' }, (r && r.error) || 'تعذّر التسجيل.'));
+          loadData().then(function () {}, function () {});
+        })
+        .catch(function (e) { stopCamera(stream); video.hidden = true; ui.busy(btn, false); ui.mount(out, h('div', { class: 'bad-box' }, errMsg(e))); });
+    });
+    return h('div', { class: 'card section att-card' }, h('h2', null, 'تسجيل الحضور اليومي'),
+      h('p', { class: 'muted' }, isNative() ? 'يتحقق النظام من موقعك ومن وجهك ثم يسجّل حضورك.' : 'تسجيل الحضور يعمل من تطبيق الهاتف الرسمي فقط، لأنه يتحقق من الموقع والوجه.'),
+      btn, video, out);
+  }
+
+  function faceEnrollCard() {
+    var emp = ui.select([{ value: '', label: 'اختر الموظف' }].concat(employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); }).map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; })), '');
+    var video = h('video', { playsinline: true, muted: true, class: 'cam', hidden: true }), stream = null, out = h('div', { class: 'small', role: 'status' });
+    var start = h('button', { type: 'button', class: 'btn' }, 'فتح الكاميرا');
+    var take = h('button', { type: 'button', class: 'btn primary', hidden: true }, 'التقاط عيّنة');
+    var stop = h('button', { type: 'button', class: 'btn ghost', hidden: true }, 'إغلاق');
+    start.addEventListener('click', function () {
+      if (!emp.value) { out.textContent = 'اختر الموظف أولاً.'; return; }
+      ui.busy(start, true, 'جارٍ التحميل...');
+      faceReady().then(function () { return openCamera(video); }).then(function (st) { stream = st; video.hidden = false; take.hidden = false; stop.hidden = false; start.hidden = true; ui.busy(start, false); out.textContent = 'التقط 3 عيّنات بزوايا مختلفة قليلاً.'; })
+        .catch(function (e) { ui.busy(start, false); out.textContent = errMsg(e); });
+    });
+    take.addEventListener('click', function () {
+      ui.busy(take, true, 'جارٍ...');
+      grabFace(video).then(function (fc) { return api.call('face_add', { p_emp: emp.value, p_desc: fc.desc, p_photo: fc.photo }); })
+        .then(function (r) { ui.busy(take, false); out.textContent = 'حُفظت العيّنة. عدد العيّنات: ' + ((r && r.n) || '؟'); })
+        .catch(function (e) { ui.busy(take, false); out.textContent = errMsg(e); });
+    });
+    stop.addEventListener('click', function () { stopCamera(stream); video.hidden = true; take.hidden = true; stop.hidden = true; start.hidden = false; });
+    var faces = ((S.data && S.data.face_profiles) || []).length;
+    return h('div', { class: 'card section' }, h('h3', null, 'تسجيل بصمة وجه موظف'), h('p', { class: 'muted small' }, 'المسجّلة وجوههم: ' + faces + ' موظف. الموظف بلا بصمة وجه لا يستطيع تسجيل الحضور.'),
+      ui.field('الموظف', emp), h('div', { class: 'actions' }, start, take, stop), video, out);
+  }
+
   function viewAttendance() {
     var t = today();
+    var att = ((S.data && S.data.attendance) || []).slice().sort(function (a, b) { return String(b.day || b.date).localeCompare(String(a.day || a.date)); });
+    var mine = isStaff() || role() === 'management' ? att : att.filter(function (a) { return a.employee_id === S.profile.employee_id || role() !== 'employee'; });
     var onLeave = leaves().filter(function (l) { return l.status === R.STATUS.approved && l.start_date <= t && (l.end_date || l.start_date) >= t; });
     return h('div', null,
-      h('div', { class: 'card section' }, h('h3', null, 'البصمة'), h('p', { class: 'muted' }, 'حركات البصمة من جهاز BioTime ستظهر هنا بعد ربطه بالنظام في الإصدار 3.11، ومعها التأخير والغياب تلقائياً، ويدخل التأخير في بند «الدوام» بالتقييم.')),
+      S.profile.employee_id && role() !== 'management' ? checkInCard() : null,
+      isStaff() ? faceEnrollCard() : null,
+      h('h2', null, 'سجل الحضور'),
+      mine.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'اليوم'), h('th', null, 'الوقت'), h('th', null, 'الحالة'), h('th', null, 'الموقع'))),
+        h('tbody', null, mine.slice(0, 200).map(function (a) {
+          return h('tr', null, h('td', null, empName(a.employee_id)), h('td', null, ui.fmtDateAr(a.day || a.date)), h('td', null, a.in_time || a.time_in || a.time || ''),
+            h('td', null, h('span', { class: 'pill ' + (a.late_min ? 'wait' : 'ok') }, (a.status || 'حاضر') + (a.late_min ? ' · ' + a.late_min + ' د' : ''))), h('td', null, a.site || ''));
+        })))) : h('p', { class: 'muted' }, 'لا توجد تسجيلات حضور بعد. حركات جهاز البصمة BioTime تُضاف في الإصدار 3.11.'),
       h('h2', null, 'المجازون اليوم'), onLeave.length ? leaveTable(onLeave) : h('p', { class: 'muted' }, 'لا أحد مجاز اليوم.'));
+  }
+
+  // ===================== الخريطة =====================
+  function viewMap() {
+    var box = h('div', { class: 'map', id: 'map' }), list = h('div');
+    var locs = ((S.data && S.data.loc) || []).filter(function (l) { return l && l.lat != null && l.lng != null; });
+    var sites = (settings().att_sites || []).filter(function (x) { return x.active !== false; });
+    ui.loadCss('vendor/leaflet/leaflet.css');
+    ui.loadScript('vendor/leaflet/leaflet.js').then(function () {
+      var L = window.L; L.Icon.Default.imagePath = 'vendor/leaflet/images/';
+      var c = sites[0] || { lat: 36.3548, lng: 43.1008 };
+      var m = L.map(box, { attributionControl: true }).setView([c.lat, c.lng], 11);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+      sites.forEach(function (st) { L.circle([st.lat, st.lng], { radius: st.radius || 150, color: '#0e5a6b' }).addTo(m).bindPopup(h('div', null, h('strong', null, st.name || 'موقع العمل'), h('div', null, 'نطاق ' + (st.radius || 150) + ' م'))); });
+      var pts = [];
+      locs.forEach(function (l) {
+        pts.push([l.lat, l.lng]);
+        L.marker([l.lat, l.lng]).addTo(m).bindPopup(h('div', null, h('strong', null, empName(l.employee_id)), h('div', null, (l.src || '') + (l.site ? ' · ' + l.site : '')), h('div', { class: 'muted' }, l.at ? new Date(l.at).toLocaleString('ar-IQ') : '')));
+      });
+      if (pts.length) m.fitBounds(pts.concat(sites.map(function (x) { return [x.lat, x.lng]; })), { padding: [30, 30], maxZoom: 14 });
+      setTimeout(function () { m.invalidateSize(); }, 200);
+    }, function (e) { ui.mount(box, h('p', { class: 'form-msg' }, errMsg(e))); });
+    ui.mount(list, locs.length ? h('p', { class: 'muted small' }, locs.length + ' آخر موقع مسجّل. يتحدث الموقع عند كل تسجيل حضور.') : h('p', { class: 'muted small' }, 'لا توجد مواقع مسجّلة بعد. يظهر موقع الموظف هنا بعد أول تسجيل حضور من التطبيق.'));
+    return h('div', null, box, list);
+  }
+
+  // ===================== الطلعات خارج الموصل =====================
+  var NINEVEH = ['الحمدانية', 'تلكيف', 'تلعفر', 'سنجار', 'الشيخان', 'الحضر', 'البعاج', 'مخمور', 'عقرة', 'برطلة', 'بعشيقة', 'النمرود', 'القوش', 'وانة', 'فايدة', 'زمار', 'ربيعة', 'القيارة', 'حمام العليل', 'الشورة', 'المحلبية', 'العياضية', 'القحطانية', 'الشمال', 'بادوش', 'الرشيدية', 'القيروان', 'تل عبطة', 'أخرى'];
+  function viewTrips() {
+    var trips = ((S.data && S.data.trips) || []).slice().sort(function (a, b) { return String(b.start_date).localeCompare(String(a.start_date)); });
+    var vs = (S.data && S.data.vehicles) || [];
+    var act = employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
+    var emp = ui.select([{ value: '', label: 'المسؤول عن الطلعة' }].concat(act.map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; })), '');
+    var dist = ui.select(NINEVEH, 'تلكيف'), purpose = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: تنصيب مشتركين جدد' });
+    var d1 = h('input', { type: 'date', value: today() }), d2 = h('input', { type: 'date', value: today() }), t1 = h('input', { type: 'time', value: '09:00' }), t2 = h('input', { type: 'time', value: '15:00' });
+    var veh = ui.select([{ value: '', label: 'بدون سيارة' }].concat(vs.map(function (v) {
+      var bad = !R.carUsableForTrip(v);
+      return { value: v.id, label: empName(v.employee_id) + ' · ' + [v.model || v.car_class, v.plate_number].filter(Boolean).join(' ') + (bad ? ' (غير صالحة)' : '') };
+    })), '');
+    var comp = h('select', { multiple: true, size: 5 }, act.map(function (e) { return h('option', { value: e.id }, R.cleanText(e.full_name)); }));
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'تسجيل الطلعة');
+    var form = h('form', { class: 'card form-grid section editing-soft', onsubmit: function (ev) {
+      ev.preventDefault(); msg.textContent = '';
+      var v = vs.filter(function (x) { return x.id === veh.value; })[0];
+      if (!emp.value) { msg.textContent = 'اختر المسؤول عن الطلعة.'; return; }
+      if (R.cleanText(purpose.value).length < 3) { msg.textContent = 'اكتب غرض الطلعة.'; return; }
+      if (d2.value && d2.value < d1.value) { msg.textContent = 'تاريخ العودة قبل تاريخ الذهاب.'; return; }
+      if (v && !R.carUsableForTrip(v)) { msg.textContent = 'هذه السيارة غير صالحة للطلعات حسب آخر فحص.'; return; }
+      var row = { id: uuid(), employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
+        vehicle_id: veh.value || null, companions: Array.prototype.filter.call(comp.options, function (o) { return o.selected; }).map(function (o) { return o.value; }),
+        status: R.STATUS.approved, requested_by: S.profile.id, requested_name: S.profile.full_name, created_at: new Date().toISOString() };
+      ui.busy(btn, true);
+      api.op('trips', 'insert', row).then(function () { ui.toast('سُجّلت الطلعة.', 'ok'); return loadData(); }).then(function () { renderShell('trips'); })
+        .catch(function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
+    } },
+      h('h2', { class: 'wide' }, 'طلعة جديدة خارج الموصل'), ui.field('المسؤول', emp), ui.field('الوجهة (قضاء أو ناحية)', dist), ui.field('الغرض', purpose, { wide: true }),
+      ui.field('تاريخ الذهاب', d1), ui.field('تاريخ العودة', d2), ui.field('وقت الخروج', t1), ui.field('وقت العودة', t2), ui.field('السيارة', veh), ui.field('المرافقون (اضغط Ctrl للتحديد المتعدد)', comp),
+      h('p', { class: 'muted small wide' }, 'قادة الفرق يقدّمون طلب الطلعة ويمر بالموافقات بعد أن توافق على تعديل القاعدة الخاص بالطلعات.'), h('div', { class: 'wide' }, msg, btn));
+    return h('div', null, form, h('h2', null, 'الطلعات'),
+      trips.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'التاريخ'), h('th', null, 'الوجهة'), h('th', null, 'المسؤول'), h('th', null, 'الغرض'), h('th', null, 'المرافقون'), h('th', null, 'الحالة'))),
+        h('tbody', null, trips.map(function (x) {
+          return h('tr', null, h('td', null, ui.fmtDateAr(x.start_date) + (x.end_date && x.end_date !== x.start_date ? ' ← ' + ui.fmtDateAr(x.end_date) : '')), h('td', null, x.district || x.destination || ''), h('td', null, empName(x.employee_id)),
+            h('td', null, x.purpose || ''), h('td', null, (x.companions || []).map(empName).join('، ')), h('td', null, h('span', { class: 'pill ' + (x.status === R.STATUS.rejected ? 'bad' : x.status === R.STATUS.pending ? 'wait' : 'ok') }, x.status || 'مسجّلة')));
+        })))) : h('p', { class: 'muted' }, 'لا توجد طلعات مسجلة.'));
+  }
+
+  // ===================== التقارير الشهرية =====================
+  function viewReports() {
+    var monthSel = ui.select(monthsBack(12), monthNow()), out = h('div');
+    function build() {
+      var m = monthSel.value, att = (S.data && S.data.attendance) || [], ev = S.evals || [];
+      var rows = employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); }).map(function (e) {
+        var ls = leaves().filter(function (l) { return l.employee_id === e.id && l.status === R.STATUS.approved && String(l.start_date).slice(0, 7) === m; });
+        function sum(type, key) { return ls.filter(function (l) { return l.type === type; }).reduce(function (a, l) { return a + (Number(l[key]) || 0); }, 0); }
+        var other = ls.filter(function (l) { return ['اعتيادية', 'مرضية', 'زمنية'].indexOf(l.type) < 0; }).reduce(function (a, l) { return a + (Number(l.days) || 0); }, 0);
+        var at = att.filter(function (a) { return a.employee_id === e.id && String(a.day || a.date).slice(0, 7) === m; });
+        var late = at.reduce(function (a, x) { return a + (Number(x.late_min) || 0); }, 0);
+        var c = R.evalCombined(ev.filter(function (x) { return x.employee_id === e.id && x.period === m; })).total;
+        var bal = R.leaveBalance(e, leaves().filter(function (l) { return l.employee_id === e.id; }), m.slice(0, 4));
+        return [R.cleanText(e.full_name), e.department || '', sum('اعتيادية', 'days'), sum('مرضية', 'days'), sum('زمنية', 'hours'), other, at.length, late, bal.daily ? '—' : bal.remaining, c == null ? '—' : c + '%'];
+      });
+      var head = ['الموظف', 'القسم', 'اعتيادية (يوم)', 'مرضية (يوم)', 'زمنية (ساعة)', 'أخرى (يوم)', 'أيام الحضور', 'التأخير (دقيقة)', 'الرصيد المتبقي', 'التقييم'];
+      ui.mount(out, [
+        h('div', { class: 'actions section no-print' },
+          h('button', { type: 'button', class: 'btn', onclick: function () { ui.downloadText('تقرير-' + m + '.csv', [head].concat(rows).map(function (r) { return r.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n')); } }, 'تنزيل Excel (CSV)'),
+          h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة')),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'report' }, h('thead', null, h('tr', null, head.map(function (x) { return h('th', null, x); }))), h('tbody', null, rows.map(function (r) { return h('tr', null, r.map(function (x) { return h('td', null, String(x)); })); }))))]);
+    }
+    monthSel.addEventListener('change', build);
+    if (!S.evals) loadEvals().then(build, build); else build();
+    return h('div', null, h('div', { class: 'filters no-print' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الشهر'), monthSel)), h('h2', { class: 'print-only' }, 'التقرير الشهري'), out);
+  }
+
+  // ===================== الخطط اليومية =====================
+  function viewPlans() {
+    var plans = ((S.data && S.data.plans) || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    return h('div', null,
+      h('div', { class: 'card section' }, h('p', null, 'صفحة الخطط اليومية الكاملة (المجموعات والإجازات والطلعات اليومية لكل فريق) ما زالت في النظام الحالي، وتعمل كما هي.'),
+        h('a', { class: 'btn primary', href: 'https://mousl111.netlify.app/plan.html', target: '_blank', rel: 'noopener' }, 'فتح صفحة الخطط')),
+      h('h2', null, 'آخر الخطط'),
+      plans.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'التاريخ'), h('th', null, 'قائد الفريق'), h('th', null, 'المجموعات'), h('th', null, 'آخر تعديل'))),
+        h('tbody', null, plans.slice(0, 30).map(function (pl) {
+          return h('tr', null, h('td', null, ui.fmtDateAr(pl.date)), h('td', null, empName(pl.leader_id)), h('td', null, String((pl.groups || []).length)), h('td', null, pl.updated_by_name || ''));
+        })))) : h('p', { class: 'muted' }, 'لا توجد خطط.'));
   }
 
   function viewVehicles() {

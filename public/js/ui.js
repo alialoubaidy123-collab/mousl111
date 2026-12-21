@@ -101,11 +101,31 @@
     });
   }
 
+  // تحميل مكتبة محلية عند الحاجة فقط (الوجه والخريطة)
+  var loaded = {};
+  function loadScript(src) {
+    if (loaded[src]) return loaded[src];
+    loaded[src] = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { delete loaded[src]; rej(new Error('تعذّر تحميل المكتبة.')); };
+      document.head.appendChild(s);
+    });
+    return loaded[src];
+  }
+  function loadCss(href) {
+    if (document.querySelector('link[href="' + href + '"]')) return;
+    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
+  }
+  function downloadText(name, text, type) {
+    var blob = new Blob(['\ufeff' + text], { type: type || 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
   function fmtDateAr(s) {
     if (!s) return '';
     var d = String(s).slice(0, 10).split('-');
     return d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : String(s);
   }
 
-  HR.ui = { h: h, append: append, clear: clear, mount: mount, toast: toast, field: field, select: select, busy: busy, readFileAsDataUrl: readFileAsDataUrl, compressImage: compressImage, fmtDateAr: fmtDateAr };
+  HR.ui = { h: h, append: append, clear: clear, mount: mount, toast: toast, field: field, select: select, busy: busy, readFileAsDataUrl: readFileAsDataUrl, compressImage: compressImage, loadScript: loadScript, loadCss: loadCss, downloadText: downloadText, fmtDateAr: fmtDateAr };
 })();

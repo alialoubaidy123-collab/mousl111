@@ -129,6 +129,14 @@ await clickText(p, '.nav-btn', 'المركبات'); await shot(p, '09-vehicles')
 await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.evaluate(i => { const s = document.querySelectorAll('.seg')[i]; s.children[i === 1 ? 2 : 0].click(); }, i); await sleep(200); await shot(p, '09b-inspect');
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
+await clickText(p, '.nav-btn', 'الحضور'); await shot(p, '12-attendance');
+await clickText(p, '.nav-btn', 'التقارير'); await sleep(400); await shot(p, '13-reports');
+await clickText(p, '.nav-btn', 'الطلعات'); await shot(p, '14-trips');
+await clickText(p, '.nav-btn', 'الخطط'); await shot(p, '15-plans');
+await clickText(p, '.nav-btn', 'الخريطة'); await sleep(1200); await shot(p, '16-map');
+const leafletOk = await p.evaluate(() => !!window.L && !!document.querySelector('.leaflet-container'));
+const faceOk = await p.evaluate(() => new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/face/face-api.js'; s.onload = () => faceapi.nets.tinyFaceDetector.loadFromUri('vendor/face/models').then(() => r(true), e => r(String(e))); s.onerror = () => r('script error'); document.head.appendChild(s); }));
+errors.push('leaflet:' + leafletOk + ' face:' + faceOk);
 await p.close();
 
 // 2) قائد فريق على الهاتف
