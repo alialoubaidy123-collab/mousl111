@@ -175,7 +175,7 @@
   }
   function startRefresh() {
     clearInterval(S.timer);
-    liveStart(); X().advWatch(); X().probeTrips(); X().trkStart(); notifCheck('chat'); setTimeout(apprCheck, 1500);
+    liveStart(); X().advWatch(); X().absStart(); X().probeTrips(); X().trkStart(); notifCheck('chat'); setTimeout(apprCheck, 1500);
     S.timer = setInterval(function () {
       X().advWatch();
       if (document.hidden || !api.getToken() || document.querySelector('.editing, .editing-soft')) return;
@@ -264,6 +264,14 @@
   // فيعيد كل جهاز متصل جلب بياناته عبر دواله المحمية خلال ثوانٍ. إذا انقطع الاتصال يعود للتحديث الدوري.
   var live = { ws: null, hb: null, retry: 0, due: null, ref: 1, lastType: 0 };
   document.addEventListener('input', function () { live.lastType = Date.now(); }, true);
+  // التدقيق الإملائي في حقول الكتابة العربية (النصوص فقط، لا الأرقام والرموز)
+  document.addEventListener('focusin', function (ev) {
+    var el = ev.target; if (!el || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+    if (el.tagName === 'INPUT' && !/^(text|search|)$/.test(el.type || '')) return;
+    if (el.dir === 'ltr' || el.inputMode === 'numeric' || el.getAttribute('autocomplete') === 'username') return;
+    if (!el.hasAttribute('spellcheck')) el.setAttribute('spellcheck', 'true');
+    if (!el.hasAttribute('lang')) el.setAttribute('lang', 'ar');
+  }, true);
   function liveBusy() {
     if (document.querySelector('.editing, .editing-soft')) return true;
     if (Date.now() - live.lastType < 20000) return true;
@@ -394,7 +402,7 @@
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'map', 'trips', 'triprq', 'track', 'vehicles', 'custody', 'advances', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'teambio', 'map', 'trips', 'triprq', 'track', 'vehicles', 'custody', 'advances', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
     else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans', 'triprq', 'track'] : ['plans', 'triprq']).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
     else if (r === 'management') t = ['home', 'dashboard', 'circulars', 'tosign', 'feedback', '-', 'help', 'account'];
     else {
@@ -1493,7 +1501,35 @@
         })))) : h('p', { class: 'muted' }, 'لا توجد خطط.'));
   }
 
+  // إضافة سيارة لموظف: الموارد البشرية لأي موظف، وقائد الفريق لأعضاء فريقه. معلومات السيارة تُملأ فقط لمن لديه سيارة، وتعتمدها الموارد البشرية.
+  function carAddForm(list) {
+    var emp = h('select', null, list.map(function (e) { return h('option', { value: e.id }, R.cleanText(e.full_name) + (e.has_car === true ? ' — لديه سيارة' : e.has_car === false ? ' — لا يملك' : '')); }));
+    var has = ui.select([{ value: 'yes', label: 'لديه سيارة' }, { value: 'no', label: 'لا يملك سيارة' }], 'yes'), f = carFields({}), photos = h('input', { type: 'file', accept: 'image/*', multiple: true, capture: 'environment' }), preview = h('div', { class: 'thumbs' }), shots = [];
+    photos.addEventListener('change', function () { shots = []; ui.clear(preview); Promise.all(Array.prototype.slice.call(photos.files, 0, 2).map(function (fl) { return ui.compressImage(fl, 440000); })).then(function (arr) { shots = arr; arr.forEach(function (d) { preview.appendChild(h('img', { src: d, alt: 'صورة السيارة' })); }); }, function (e) { ui.toast(errMsg(e), 'err'); }); });
+    var carBox = h('div', { class: 'form-grid wide' }, ui.field('نوع السيارة', f.model), ui.field('الصنف', f.car_class), ui.field('سنة الصنع', f.model_year), ui.field('اللون', f.color), ui.field('رقم اللوحة', f.plate_number), ui.field('حرف اللوحة', f.plate_letter_ar), ui.field('المحافظة', f.governorate_ar), ui.field('الملكية', f.ownership_type),
+      ui.field('اسم المالك في السنوية', f.owner_name_on_card), ui.field('انتهاء السنوية', f.registration_expiry), ui.field('لديه إجازة سوق', f.has_license), ui.field('انتهاء إجازة السوق', f.license_expiry), ui.field('صور السيارة (1 أو 2)', photos, { wide: true }), h('div', { class: 'wide' }, preview));
+    has.addEventListener('change', function () { carBox.hidden = has.value !== 'yes'; });
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال للموارد البشرية');
+    go.addEventListener('click', function () {
+      msg.textContent = '';
+      if (has.value === 'no') { ui.busy(go, true); api.carSubmitFor(emp.value, false).then(function () { ui.toast('سُجّل أنه لا يملك سيارة.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }, function (e) { ui.busy(go, false); msg.textContent = errMsg(e); }); return; }
+      var car = {}; Object.keys(f).forEach(function (k) { car[k] = R.cleanText(f[k].value); });
+      var miss = carMissing(car); if (miss) { msg.textContent = miss; return; }
+      if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة.'; return; }
+      ui.busy(go, true);
+      api.carSubmitFor(emp.value, true, car, shots).then(function () { ui.toast('أُرسلت معلومات السيارة إلى الموارد البشرية للاعتماد.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }, function (e) { ui.busy(go, false); msg.textContent = /hr_car_submit_for|Could not find|does not exist/i.test(String(e && e.message)) ? 'هذه الميزة تعمل بعد تحديث القاعدة.' : errMsg(e); });
+    });
+    return h('details', { class: 'card section' }, h('summary', null, 'إضافة سيارة لموظف'), h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('السيارة', has), carBox, h('div', { class: 'wide' }, msg, go)),
+      h('p', { class: 'muted small' }, 'معلومات السيارة تُملأ فقط لمن لديه سيارة. تصل للموارد البشرية وتعتمدها قبل أن تُضاف.'));
+  }
   function viewVehicles() {
+    if (role() === 'leader' && !isStaff()) {
+      var me = S.profile.employee_id, team = employees().filter(function (e) { return e.status !== 'منفك' && e.team_leader_id === me; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); });
+      return h('div', null, h('div', { class: 'stats' }, stat('أعضاء فريقك', team.length), stat('لديهم سيارة', team.filter(function (e) { return e.has_car === true; }).length), stat('غير محدد', team.filter(function (e) { return e.has_car !== true && e.has_car !== false; }).length)),
+        team.length ? carAddForm(team) : h('p', { class: 'muted' }, 'لا أعضاء في فريقك.'),
+        h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'السيارة'))),
+          h('tbody', null, team.map(function (e) { return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, e.has_car === true ? h('span', { class: 'pill ok' }, 'لديه سيارة') : e.has_car === false ? h('span', { class: 'pill' }, 'لا يملك') : h('span', { class: 'pill wait' }, 'غير محدد'))); })))));
+    }
     if (!isStaff() && !S.teamVehicles) {
       var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ تحميل سيارات الفريق...'));
       api.rpcRaw('hr_vehicles_team', {}).then(function (x) { S.teamVehicles = x || []; ui.mount(box, viewVehicles()); },
@@ -1511,6 +1547,7 @@
     function pick(v) { if (!isStaff()) return null; var c = h('input', { type: 'checkbox', 'aria-label': 'تحديد' }); c._v = v; c.addEventListener('change', function () { bulk.sync(); }); picks.push(c); return h('td', null, c); }
     return h('div', null,
       reqs.length ? h('div', { class: 'section' }, h('h2', null, 'طلبات إضافة سيارة (' + reqs.length + ')'), h('div', { class: 'cards' }, reqs.map(carRequestCard))) : null,
+      isStaff() ? carAddForm(employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); })) : null,
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
       bulk ? bulk.el : null,
       h('div', { class: 'table-wrap' }, h('table', null,
@@ -1635,7 +1672,7 @@
     var F = {
       org_name: inp('text', st.org_name, { maxlength: 80 }), hours_per_day: inp('number', st.hours_per_day, { min: 1, max: 12, step: 0.5 }),
       shift_morning: inp('time', st.shift_morning || '09:00'), shift_evening: inp('time', st.shift_evening || '15:00'), late_grace_min: inp('number', st.late_grace_min == null ? 10 : st.late_grace_min, { min: 0, max: 60 }),
-      pay_days: inp('number', st.pay_days, { min: 20, max: 31 }), default_base_salary: inp('number', st.default_base_salary, { min: 0 }), wa_hr_phone: inp('tel', st.wa_hr_phone, { dir: 'ltr', maxlength: 14 }),
+      absent_grace_min: inp('number', st.absent_grace_min == null ? 30 : st.absent_grace_min, { min: 0, max: 180 }), pay_days: inp('number', st.pay_days, { min: 20, max: 31 }), default_base_salary: inp('number', st.default_base_salary, { min: 0 }), wa_hr_phone: inp('tel', st.wa_hr_phone, { dir: 'ltr', maxlength: 14 }),
       accounts_officer_id: ui.select([{ value: '', label: 'غير محدد' }].concat(employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); }).map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; })), st.accounts_officer_id || ''),
       hrm_final: cb(st.hrm_final), emp_can_submit: cb(st.emp_can_submit !== false), force_pw_change: cb(st.force_pw_change), dev_approval: cb(st.dev_approval), tfa_staff: cb(st.tfa_staff)
     };
@@ -1644,7 +1681,7 @@
     var msg = h('div', { class: 'form-msg', role: 'alert' }), save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ الإعدادات');
     save.addEventListener('click', function () {
       var row = { org_name: R.cleanText(F.org_name.value) || st.org_name, hours_per_day: Number(F.hours_per_day.value) || st.hours_per_day, shift_morning: F.shift_morning.value, shift_evening: F.shift_evening.value,
-        late_grace_min: Number(F.late_grace_min.value) || 0, pay_days: Number(F.pay_days.value) || st.pay_days, default_base_salary: Number(F.default_base_salary.value) || 0, wa_hr_phone: String(F.wa_hr_phone.value).replace(/[^0-9]/g, ''), accounts_officer_id: F.accounts_officer_id.value,
+        late_grace_min: Number(F.late_grace_min.value) || 0, absent_grace_min: Math.max(0, Number(F.absent_grace_min.value) || 0), pay_days: Number(F.pay_days.value) || st.pay_days, default_base_salary: Number(F.default_base_salary.value) || 0, wa_hr_phone: String(F.wa_hr_phone.value).replace(/[^0-9]/g, ''), accounts_officer_id: F.accounts_officer_id.value,
         hrm_final: F.hrm_final.checked, emp_can_submit: F.emp_can_submit.checked, force_pw_change: F.force_pw_change.checked, dev_approval: F.dev_approval.checked, tfa_staff: F.tfa_staff.checked,
         weekend_days: wkBoxes.map(function (l) { var x = l.querySelector('input'); return x.checked ? Number(x.dataset.d) : null; }).filter(function (x) { return x != null; }),
         eval_evaluators: [].filter.call(evSel.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) };
@@ -1655,7 +1692,7 @@
     var old = h('a', { class: 'small' }, 'الواجهة السابقة (لإعداد المصادقة الثنائية وسجل التنبيهات الأمنية فقط)'); old.href = '../legacy.html';
     return h('div', null,
       h('div', { class: 'card form-grid' }, h('h3', { class: 'wide' }, 'العمل والدوام'), ui.field('اسم الجهة', F.org_name), ui.field('ساعات الدوام اليومية', F.hours_per_day), ui.field('بداية الدوام الصباحي', F.shift_morning), ui.field('بداية الدوام المسائي', F.shift_evening),
-        ui.field('سماح التأخير (دقيقة)', F.late_grace_min), ui.field('أيام الشهر لحساب الراتب', F.pay_days), ui.field('الراتب الأساسي الافتراضي', F.default_base_salary), ui.field('واتساب الموارد البشرية', F.wa_hr_phone), ui.field('مسؤول الحسابات (يعتمد السلف)', F.accounts_officer_id),
+        ui.field('سماح التأخير (دقيقة)', F.late_grace_min), ui.field('تنبيه «لم يحضر» بعد بداية الدوام بـ (دقيقة)', F.absent_grace_min), ui.field('أيام الشهر لحساب الراتب', F.pay_days), ui.field('الراتب الأساسي الافتراضي', F.default_base_salary), ui.field('واتساب الموارد البشرية', F.wa_hr_phone), ui.field('مسؤول الحسابات (يعتمد السلف)', F.accounts_officer_id),
         ui.field('أيام العطلة', h('div', { class: 'checks' }, wkBoxes), { wide: true }),
         h('h3', { class: 'wide' }, 'الإجازات والتقييم'), h('label', { class: 'check wide' }, F.hrm_final, h('span', null, 'الاعتماد النهائي للإجازات عند مدير الموارد البشرية')), h('label', { class: 'check wide' }, F.emp_can_submit, h('span', null, 'يقدّم الموظف إجازته بنفسه')),
         ui.field('مقيّمون إضافيون (الباك أوفيس)', evSel, { wide: true }),

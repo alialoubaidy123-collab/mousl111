@@ -296,3 +296,10 @@ html[dir="ltr"] body{direction:ltr}
 .live-stamp { margin-inline-start: 8px; }
 .duty-chip { display: inline-block; background: #d9c8f0; color: #3b2463; border-radius: 10px; padding: 2px 8px; margin: 2px; font-size: .85em; }
 .trip-car-thumb img { max-height: 44px; border-radius: 4px; }
+.abs-bar { top: 4.4rem; background: #7a2e12; max-width: min(94vw, 760px); flex-wrap: wrap; }
+.trip-car-thumb img.big { max-height: 320px; }
+/* الإعلانات: تهنئة مبهجة، وتعزية هادئة */
+.ann-greet { border-inline-start: 5px solid #e0a100; background: linear-gradient(180deg, rgba(255, 214, 102, .14), transparent); }
+.ann-condolence { border-inline-start: 5px solid #5c6670; background: rgba(92, 102, 112, .07); }
+.ann-condolence h3 { color: inherit; font-weight: 600; }
+[data-theme="dark"] .ann-condolence { background: rgba(160, 170, 180, .08); }

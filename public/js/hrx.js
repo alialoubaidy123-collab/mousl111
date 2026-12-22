@@ -1057,7 +1057,7 @@
         var cv = planCanvas(pl); cv.className = 'plan-canvas'; ui.mount(preview, cv);
         var ds = dutiesOn(pl.date).filter(function (x) { var e = c.empById(x.employee_id); return e && (staff || e.team_leader_id === pl.leader_id || e.id === pl.leader_id); });
         ui.mount(dutyBox, ds.length ? [h('strong', null, 'خفر ' + dayName(pl.date) + ' ' + dmy(pl.date) + ': '), ds.map(function (x) { return h('span', { class: 'duty-chip' }, name(c.empById(x.employee_id)) + ' ' + (x.from || '') + '–' + (x.to || '')); }), h('span', { class: 'muted' }, ' يتلوّن اسمه بالبنفسجي في الخطة.')]
-          : h('span', { class: 'muted' }, 'لا خفر محدد لهذا اليوم. حدّد أيام الخفر من «أيام الخفر» أسفل الصفحة.'));
+          : h('span', { class: 'muted' }, 'لا خفر محدد لهذا اليوم.'));
       }
       HR._planRedraw = function () { if (document.body.contains(preview)) sync(); };
       // الأعمدة الاختيارية: تظهر أو لا، ولكل تيم أو قيمة واحدة لكل الفرق
@@ -1159,9 +1159,9 @@
         h('h3', null, 'الفرق'), dutyBox, rowsBox, h('div', { class: 'actions section' }, add, fill, save, png, pdf, wa), msg,
         h('h3', null, 'المعاينة'), preview);
     }
-    // محرر أيام الخفر: القائد لأعضاء فريقه، المسؤول المباشر لفرقه، والموارد البشرية للكل
+    // أيام الخفر: يحددها المسؤول المباشر لفرقه والموارد البشرية للكل. قائد الفريق يطّلع على خفر فريقه فقط.
     function dutyEditor() {
-      var r = c.role(), staff = c.isStaff(), me = S.profile.employee_id;
+      var r = c.role(), staff = c.isStaff(), me = S.profile.employee_id, readOnly = r === 'leader' && !staff;
       var pool = act().filter(function (e) {
         if (staff) return true;
         if (e.id === me) return false;
@@ -1170,6 +1170,12 @@
         return false;
       }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
       if (!pool.length) return null;
+      if (readOnly) {
+        var mine = ((S.data && S.data.duties) || []).filter(function (x) { return x && x.date >= c.today() && pool.some(function (e) { return e.id === x.employee_id; }); }).sort(function (a, b) { return (a.date + a.from).localeCompare(b.date + b.from); });
+        return h('div', { class: 'card section' }, h('h3', null, 'خفر فريقك'),
+          mine.length ? table(['اليوم', 'الموظف', 'الوقت', 'ملاحظة'], mine.slice(0, 60).map(function (x) { return h('tr', null, h('td', null, dayName(x.date) + ' ' + dmy(x.date)), h('td', null, h('span', { class: 'duty-chip' }, name(c.empById(x.employee_id)))), h('td', null, (x.from || '') + '–' + (x.to || '')), h('td', null, x.note || '')); })) : h('p', { class: 'muted' }, 'لا خفر قادم لفريقك.'),
+          h('p', { class: 'muted small' }, 'يحدد الخفر المسؤول المباشر والموارد البشرية، ويظهر بلون بنفسجي في خطتك تلقائياً.'));
+      }
       var emp = h('select', { multiple: true, size: Math.min(8, pool.length) }, pool.map(function (e) { return h('option', { value: e.id }, name(e) + (e.team_role ? ' — ' + e.team_role : '')); }));
       var day = h('input', { type: 'date', value: c.today(), min: c.today() }), days = [], chips = h('div');
       var from = h('input', { type: 'time', value: '16:00' }), to = h('input', { type: 'time', value: '22:00' }), note = h('input', { type: 'text', maxlength: 100, placeholder: 'ملاحظة (اختياري)' });
@@ -1239,8 +1245,82 @@
     var TPL_DEF = { bday: 'كل عام وأنت بخير يا {name} 🎉 بمناسبة عيد ميلادك نتمنى لك سنة مليئة بالصحة والنجاح. — الموارد البشرية', anniv: 'مبارك يا {name} 🌟 أتممت اليوم {n} سنة معنا في القسم. شكراً لجهودك، ونتطلع لسنوات أكثر من النجاح. — الموارد البشرية' };
     function tpl(k) { return localStorage.getItem('hr311_tpl_' + k) || TPL_DEF[k]; }
     function greetText(o) { return tpl(o.kind).replace(/{name}/g, name(o.e).split(' ')[0]).replace(/{n}/g, String(o.n)); }
+    // التهنئة كإعلان لكل الموظفين: عبارات جميلة متنوعة تُختار تلقائياً ويعدّلها الموارد البشرية قبل النشر، وتُنشر تعميماً يصل للجميع بإشعار
+    var GREET = {
+      bday: ['🎂 كل عام وزميلنا {full} بألف خير. نهنئه بعيد ميلاده، ونتمنى له عاماً مليئاً بالصحة والسعادة والنجاح.',
+        '🎉 يوم ميلاد سعيد لزميلنا العزيز {full}. دامت أيامك فرحاً، وعسى عامك الجديد يحمل لك كل ما تتمنى.',
+        '🎈 تتقدم أسرة قسم بي أونلاين بأحرّ التهاني لزميلنا {full} بمناسبة عيد ميلاده، متمنين له دوام التوفيق.',
+        '🌷 في يوم ميلادك يا {name} نقول: سنة حلوة، وعمر مديد بالخير والعافية، ونجاح يكبر معك كل يوم.',
+        '✨ عيد ميلاد سعيد يا {name}. وجودك بيننا إضافة جميلة، وكل عام وأنت أقرب إلى أحلامك.'],
+      anniv: ['🌟 أتم زميلنا {full} اليوم {n} سنة من العطاء معنا. شكراً لجهودك وإخلاصك، ونتطلع لسنوات أكثر من النجاح.',
+        '🏅 {n} سنة من التميز! نبارك لزميلنا {full} ذكرى انضمامه إلى القسم، ونقدّر كل ما قدمه للفريق.',
+        '👏 تهنئة خاصة لزميلنا {full} بإكماله {n} سنة في العمل. أنت قدوة في الالتزام، وفخر للقسم.',
+        '💫 مع إتمام {name} {n} سنة معنا، نقول له: شكراً على كل يوم عمل وكل إنجاز، وإلى الأمام دائماً.']
+    };
+    var CONDOLE = ['إنا لله وإنا إليه راجعون. تتقدم أسرة قسم بي أونلاين بأحرّ التعازي وأصدق المواساة إلى زميلنا {full} بوفاة {rel}، سائلين الله أن يتغمده بواسع رحمته، وأن يلهم أهله الصبر والسلوان.',
+      'بقلوب مؤمنة بقضاء الله وقدره، ننعى إليكم وفاة {reln} زميلنا {full}. نسأل الله له الرحمة والمغفرة، ولذويه الصبر وحسن العزاء.',
+      'عظّم الله أجركم وأحسن عزاءكم. نعزي زميلنا {full} بوفاة {rel}، رحمه الله وأسكنه فسيح جناته.'];
+    var CONDOLE_SELF = 'إنا لله وإنا إليه راجعون. تنعى أسرة قسم بي أونلاين زميلها الفقيد {full}، سائلين الله أن يتغمده بواسع رحمته، وأن يلهم أهله وذويه الصبر والسلوان.';
+    // الدرجة الأولى فقط
+    var REL = [['self', 'الموظف نفسه', ''], ['father', 'والده', 'والد'], ['mother', 'والدته', 'والدة'], ['husband', 'زوجها', 'زوج'], ['wife', 'زوجته', 'زوجة'], ['son', 'ابنه', 'ابن'], ['daughter', 'ابنته', 'ابنة'], ['brother', 'أخيه', 'أخ'], ['sister', 'أخته', 'أخت']];
+    function annText(o, i) { var list = GREET[o.kind]; return list[(i == null ? Math.floor(Math.random() * list.length) : i) % list.length].replace(/{full}/g, name(o.e)).replace(/{name}/g, name(o.e).split(' ')[0]).replace(/{n}/g, String(o.n)); }
+    function annEditor(holder, title, text, onDone, extra) {
+      var body = h('textarea', { rows: 4, maxlength: 1500, spellcheck: 'true', lang: 'ar' }, text), msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'نشر الإعلان لكل الموظفين'), cancel = h('button', { type: 'button', class: 'btn ghost' }, 'إلغاء');
+      cancel.addEventListener('click', function () { ui.clear(holder); });
+      go.addEventListener('click', function () {
+        var b = String(body.value || '').trim(); if (b.length < 10) { msg.textContent = 'اكتب نص الإعلان.'; return; }
+        ui.busy(go, true);
+        api.x('circular_post', { p_title: title, p_body: b }).then(function () { ui.clear(holder); ui.toast('نُشر الإعلان لكل الموظفين.', 'ok'); if (onDone) onDone(); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
+      });
+      ui.mount(holder, h('div', { class: 'card section ann-edit' }, h('strong', null, title), extra || null, ui.field('نص الإعلان (عدّله كما تحب)', body, { wide: true }), msg, h('div', { class: 'actions' }, go, cancel)));
+      return body;
+    }
+    function announceBtn(o, holder) {
+      var key = 'hr319_ann_done_' + o.date + '_' + o.kind + '_' + o.e.id, done = localStorage.getItem(key), b = h('button', { type: 'button', class: 'btn small primary' }, done ? 'أُعلن ✓' : 'إعلان للجميع');
+      if (done) b.disabled = true;
+      b.addEventListener('click', function () {
+        var i = Math.floor(Math.random() * GREET[o.kind].length), body;
+        var other = h('button', { type: 'button', class: 'btn small' }, 'عبارة أخرى'); other.addEventListener('click', function () { i++; body.value = annText(o, i); });
+        body = annEditor(holder, o.kind === 'bday' ? '🎂 تهنئة بعيد ميلاد' : '🌟 تهنئة بسنة خدمة', annText(o, i), function () { localStorage.setItem(key, '1'); b.textContent = 'أُعلن ✓'; b.disabled = true; }, h('div', { class: 'actions' }, other));
+        holder.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      return b;
+    }
+    function mapLink(v) {
+      v = String(v || '').trim(); if (!v) return '';
+      var m = v.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);
+      return m ? 'https://maps.google.com/?q=' + m[1] + ',' + m[2] : '';
+    }
+    function condolenceForm(holder) {
+      var list = act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+      var emp = h('select', null, list.map(function (e) { return h('option', { value: e.id }, name(e)); })), rel = ui.select(REL.map(function (r) { return { value: r[0], label: r[1] }; }), 'father');
+      var place = h('input', { type: 'text', maxlength: 160, placeholder: 'مثل: جامع الحدباء — حي الزهراء' }), coords = h('input', { type: 'text', maxlength: 200, dir: 'ltr', placeholder: '36.3548, 43.1008' }),
+        when = h('input', { type: 'text', maxlength: 120, placeholder: 'مثل: ثلاثة أيام من الأحد بعد صلاة العصر' }), tplI = 0;
+      var out = h('div');
+      function text() {
+        var e = c.empById(emp.value), r = REL.filter(function (x) { return x[0] === rel.value; })[0];
+        var fem = e && e.gender === 'أنثى';
+        var t = (rel.value === 'self' ? CONDOLE_SELF : CONDOLE[tplI % CONDOLE.length]);
+        if (fem) t = t.replace(/زميلنا/g, 'زميلتنا').replace(/زميلها الفقيد/g, 'زميلتها الفقيدة').replace(/يتغمده/g, rel.value === 'self' ? 'يتغمدها' : 'يتغمده');
+        t = t.replace(/{full}/g, e ? name(e) : '').replace(/{rel}/g, r ? (fem && /ه$/.test(r[1]) ? r[1].slice(0, -1) + 'ها' : r[1]) : '').replace(/{reln}/g, r ? r[2] : '');
+        if (R.cleanText(place.value)) t += '\nمجلس العزاء: ' + R.cleanText(place.value) + (R.cleanText(when.value) ? '، ' + R.cleanText(when.value) : '') + '.';
+        else if (R.cleanText(when.value)) t += '\nموعد العزاء: ' + R.cleanText(when.value) + '.';
+        var ml = mapLink(coords.value); if (ml) t += '\n📍 الموقع على الخريطة: ' + ml;
+        return t;
+      }
+      var other = h('button', { type: 'button', class: 'btn small' }, 'عبارة أخرى'), make = h('button', { type: 'button', class: 'btn primary' }, 'تجهيز الإعلان');
+      var coordMsg = h('span', { class: 'muted small' });
+      coords.addEventListener('input', function () { coordMsg.textContent = coords.value && !mapLink(coords.value) ? 'اكتب الإحداثيات بالأرقام مثل 36.3548, 43.1008' : ''; });
+      function build() { annEditor(out, '🕊️ تعزية', text(), function () { ui.clear(holder); }); }
+      other.addEventListener('click', function () { tplI++; build(); }); make.addEventListener('click', build);
+      ui.mount(holder, h('div', { class: 'card section ann-condolence' }, h('h3', null, 'إعلان تعزية'),
+        h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('المتوفى (الدرجة الأولى فقط)', rel), ui.field('موقع مجلس العزاء (اختياري)', place, { wide: true }), ui.field('الإحداثيات على الخريطة (اختياري)', h('div', null, coords, coordMsg)), ui.field('الموعد (اختياري)', when)),
+        h('div', { class: 'actions' }, make, other), out,
+        h('p', { class: 'muted small' }, 'التعزية تصدرها الموارد البشرية يدوياً فقط، ولوفاة الموظف أو أحد أقاربه من الدرجة الأولى. تظهر لكل الموظفين بتصميم هادئ.')));
+    }
     function viewOccasions() {
-      var list = occasions(7), t = c.today();
+      var list = occasions(7), t = c.today(), annBox = h('div'), condBox = h('div'), condBtn = h('button', { type: 'button', class: 'btn' }, '🕊️ إعلان تعزية');
+      condBtn.addEventListener('click', function () { condolenceForm(condBox); });
       var tb = h('textarea', { rows: 2, maxlength: 400 }, tpl('bday')), ta = h('textarea', { rows: 2, maxlength: 400 }, tpl('anniv'));
       var save = h('button', { type: 'button', class: 'btn small' }, 'حفظ النصوص');
       save.addEventListener('click', function () { localStorage.setItem('hr311_tpl_bday', R.cleanText(tb.value) || TPL_DEF.bday); localStorage.setItem('hr311_tpl_anniv', R.cleanText(ta.value) || TPL_DEF.anniv); c.renderShell('occasions'); });
@@ -1249,10 +1329,11 @@
         list.length ? table(['اليوم', 'الموظف', 'المناسبة', ''], list.map(function (o) {
           var link = c.waLink(o.e.phone, greetText(o));
           return h('tr', null, h('td', null, o.date === t ? h('strong', null, 'اليوم') : ui.fmtDateAr(o.date)), h('td', null, name(o.e)), h('td', null, o.kind === 'bday' ? '🎂 عيد ميلاد' : '🌟 ' + o.n + ' سنة في العمل'),
-            h('td', null, link ? h('a', { class: 'btn small', href: link, target: '_blank', rel: 'noopener' }, 'تهنئة واتساب') : h('span', { class: 'muted small' }, 'لا يوجد رقم')));
+            h('td', null, link ? h('a', { class: 'btn small', href: link, target: '_blank', rel: 'noopener' }, 'تهنئة واتساب') : h('span', { class: 'muted small' }, 'لا يوجد رقم'), ' ', o.date === t ? announceBtn(o, annBox) : null));
         })) : h('p', { class: 'muted' }, 'لا مناسبات خلال الأسبوع القادم.'),
+        annBox, h('div', { class: 'actions section' }, condBtn), condBox,
         h('details', { class: 'card section' }, h('summary', null, 'نص التهنئة'), ui.field('عيد الميلاد ({name} = الاسم)', tb, { wide: true }), ui.field('ذكرى التعيين ({n} = عدد السنوات)', ta, { wide: true }), save),
-        h('p', { class: 'muted small' }, 'التهنئة لا تُرسل وحدها: زر «تهنئة واتساب» يفتح الرسالة جاهزة وترسلها أنت. ويرى الموظف تهنئة في البرنامج يوم مناسبته. ذكرى التعيين من تاريخ المباشرة، لمن أكمل سنة فأكثر.'));
+        h('p', { class: 'muted small' }, 'التهنئة لا تُرسل وحدها: «إعلان للجميع» يظهر يوم المناسبة وينشرها تعميماً يصل لكل الموظفين بإشعار بعد تأكيدك، و«تهنئة واتساب» يفتح الرسالة جاهزة وترسلها أنت. ويرى الموظف تهنئة في البرنامج يوم مناسبته. ذكرى التعيين من تاريخ المباشرة، لمن أكمل سنة فأكثر.'));
     }
     function myGreeting() {
       var me = c.empById(S.profile && S.profile.employee_id); if (!me) return null;
@@ -1374,7 +1455,13 @@
         var unread = list.filter(function (x) { return !x.read; }).length;
         ui.mount(box, [!c.isStaff() && unread ? h('p', { class: 'badge-line' }, 'لديك ' + unread + ' تعميم غير مقروء.') : null,
           list.length ? h('div', { class: 'cards' }, list.map(function (x) {
-            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') }), foot = h('div', { class: 'row-between small' });
+            var cond = /^🕊️|^تعزية/.test(x.title || ''), greet = /^🎂|^🌟|^تهنئة/.test(x.title || '');
+            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') + (cond ? ' ann-condolence' : '') + (greet ? ' ann-greet' : '') }), foot = h('div', { class: 'row-between small' });
+            // الإعلان يحمل رابط خريطة بصيغة ثابتة نبنيها نحن فقط (maps.google.com/?q=رقم,رقم)
+            var bodyTxt = String(x.body || ''), mm = bodyTxt.match(/📍 الموقع على الخريطة: (https:\/\/maps\.google\.com\/\?q=-?\d{1,2}\.\d+,-?\d{1,3}\.\d+)\s*$/);
+            if (mm) bodyTxt = bodyTxt.replace(mm[0], '').trim();
+            var mapBtn = mm ? h('a', { class: 'btn small', href: mm[1], target: '_blank', rel: 'noopener' }, '📍 موقع مجلس العزاء على الخريطة') : null;
+            x = Object.assign({}, x, { body: bodyTxt });
             if (c.isStaff()) {
               var who = h('button', { type: 'button', class: 'btn small' }, 'من قرأه (' + (x.reads || 0) + ')'), out = h('div');
               who.addEventListener('click', function () {
@@ -1385,7 +1472,7 @@
                 }, function (e) { ui.toast(c.errMsg(e), 'err'); });
               });
               ui.mount(foot, [h('span', { class: 'muted' }, (x.by || '') + ' · ' + ui.fmtDateAr(x.date)), who]);
-              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), foot, out));
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, foot, out));
             } else {
               var ok = h('button', { type: 'button', class: 'btn small' + (x.read ? '' : ' primary'), disabled: !!x.read }, x.read ? 'تم الاطلاع' : 'اطّلعت عليه');
               ok.addEventListener('click', function () {
@@ -1393,7 +1480,7 @@
                 api.x('circular_read', { p_id: x.id }).then(function () { ok.textContent = 'تم الاطلاع'; ok.disabled = true; ok.classList.remove('primary'); card.classList.remove('unread'); }, function (e) { ui.busy(ok, false); ui.toast(c.errMsg(e), 'err'); });
               });
               ui.mount(foot, [h('span', { class: 'muted' }, (x.by || 'الموارد البشرية') + ' · ' + ui.fmtDateAr(x.date)), ok]);
-              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), foot));
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, foot));
             }
             return card;
           })) : h('p', { class: 'muted' }, 'لا تعاميم خلال آخر 6 أشهر.')]);
@@ -2170,6 +2257,94 @@
     }
 
 
+
+    // ===================== تنبيه منو لم يحضر =====================
+    // بعد بداية دوام كل موظف بمهلة (الإعدادات، افتراضياً 30 دقيقة): من لم يبصم ولم يسجّل حضوره من التطبيق، وليس في إجازة أو عطلة.
+    // يصل لقائد الفريق عن فريقه، وللموارد البشرية عن الكل، ما دام النظام مفتوحاً على الجهاز. يُفحص كل 5 دقائق، والاسم ينبّه مرة واحدة باليوم.
+    var abs = { timer: null };
+    function hm(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+    function nowBaghdad() { var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':'); return +p[0] * 60 + +p[1]; }
+    function absentNow(res) {
+      var t = c.today(), st = c.settings(), grace = st.absent_grace_min == null ? 30 : Number(st.absent_grace_min) || 0, now = nowBaghdad();
+      var wk = (st.weekend_days || [5]).map(Number), dow = new Date(t + 'T12:00:00').getDay(), holiday = wk.indexOf(dow) >= 0;
+      var came = {}; pullToPunches(res).forEach(function (p) { came[String(p.code)] = 1; });
+      var appIn = {}; ((S.data && S.data.attendance) || []).forEach(function (a) { if (a && a.check_in && (a.date === t || String(a.id || '').slice(-10) === t)) appIn[a.employee_id] = 1; });
+      var onLeave = {}; (res.leaves || []).forEach(function (l) { if (l.type !== 'زمنية') onLeave[l.e] = 1; });
+      c.leaves().forEach(function (l) { if (l.status === R.STATUS.approved && l.type !== 'زمنية' && l.start_date <= t && (l.end_date || l.start_date) >= t) onLeave[l.employee_id] = 1; });
+      var duty = {}; dutiesOn(t).forEach(function (x) { duty[x.employee_id] = x; });
+      var me = S.profile.employee_id, staff = c.isStaff();
+      return (res.people || []).filter(function (x) {
+        if (!x.id || x.id === me && !staff) return false;
+        if (!staff && x.leader !== me) return false;
+        var e = c.empById(x.id); if (!e || e.status === 'منفك') return false;
+        if (onLeave[x.id] || appIn[x.id] || (x.code && came[String(x.code)])) return false;
+        if (holiday && !duty[x.id]) return false;
+        var start = hm(duty[x.id] ? duty[x.id].from : (e.shift_start || st.shift_morning || '09:00'));
+        return start != null && now >= start + grace && now < start + 8 * 60;
+      }).map(function (x) { return { id: x.id, name: x.name || name(c.empById(x.id)) }; });
+    }
+    // تنبيه الموظف نفسه إذا تأخر: بعد بداية دوامه بسماح التأخير من الإعدادات، ولا بصمة له ولا تسجيل حضور من التطبيق
+    function lateSelf(res) {
+      var me = S.profile.employee_id, e = c.empById(me), t = c.today(), st = c.settings(); if (!e || c.isStaff()) return;
+      var x = (res.people || []).filter(function (p) { return p.id === me; })[0] || { id: me, code: null };
+      var came = pullToPunches(res).some(function (p) { return x.code && String(p.code) === String(x.code); });
+      var appIn = ((S.data && S.data.attendance) || []).some(function (a) { return a && a.employee_id === me && a.check_in && (a.date === t || String(a.id || '').slice(-10) === t); });
+      var leave = c.leaves().some(function (l) { return l.employee_id === me && l.status === R.STATUS.approved && l.type !== 'زمنية' && l.start_date <= t && (l.end_date || l.start_date) >= t }) || (res.leaves || []).some(function (l) { return l.e === me && l.type !== 'زمنية'; });
+      var duty = dutiesOn(t).filter(function (d) { return d.employee_id === me; })[0], wk = (st.weekend_days || [5]).map(Number), holiday = wk.indexOf(new Date(t + 'T12:00:00').getDay()) >= 0;
+      var bar = document.getElementById('late-bar');
+      var start = hm(duty ? duty.from : (e.shift_start || st.shift_morning || '09:00')), grace = st.late_grace_min == null ? 10 : Number(st.late_grace_min) || 0, now = nowBaghdad();
+      if (came || appIn || leave || (holiday && !duty) || start == null || now < start + grace || now >= start + 8 * 60) { if (bar) bar.remove(); return; }
+      var hhmm = (duty ? duty.from : (e.shift_start || st.shift_morning || '09:00')).slice(0, 5), late = now - start;
+      if (!bar) { bar = h('div', { id: 'late-bar', class: 'upd-bar abs-bar', role: 'alert' }); document.body.appendChild(bar); }
+      var go = h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('attendance'); } }, 'تسجيل الحضور'), hide = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إخفاء', onclick: function () { bar.remove(); } }, '✕');
+      ui.mount(bar, [h('strong', null, '⏰ لم يُسجَّل حضورك اليوم بعد. '), 'بداية دوامك ' + hhmm + '، ومضى عليها ' + late + ' دقيقة. إذا بصمت للتو فقد يتأخر ظهور البصمة دقيقة. ', go, hide]);
+      var key = 'hr.late.' + t;
+      if (!localStorage.getItem(key)) {
+        try { localStorage.setItem(key, '1'); } catch (er) {}
+        if (HR.sound) HR.sound.play('note');
+        if (window.Notification && Notification.permission === 'granted') { try { new Notification('تأخرت عن الدوام', { body: 'لم يُسجَّل حضورك اليوم بعد. بداية دوامك ' + hhmm + '.', icon: 'img/mark-192.png', tag: 'hr-late' }); } catch (er) {} }
+      }
+    }
+    function absCheck() {
+      var r = c.role(); if (!S.profile || !S.profile.employee_id && !c.isStaff()) return;
+      var t = c.today(), watch = c.isStaff() || r === 'leader';
+      api.bioGet(t, t).then(function (res) {
+        if (S.profile.employee_id && !c.isStaff()) lateSelf(res || {});
+        if (!watch) return;
+        var list = absentNow(res || {}), bar = document.getElementById('abs-bar'), key = 'hr.abs.' + t, seen = {};
+        try { seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+        if (!list.length) { if (bar) bar.remove(); return; }
+        var fresh = list.filter(function (x) { return !seen[x.id]; });
+        if (!bar) { bar = h('div', { id: 'abs-bar', class: 'upd-bar abs-bar', role: 'status' }); document.body.appendChild(bar); }
+        var names = list.map(function (x) { return x.name; }), shown = names.slice(0, 6).join('، ') + (names.length > 6 ? ' و' + (names.length - 6) + ' غيرهم' : '');
+        var open = h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('teambio'); } }, 'بصمات اليوم'), hide = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إخفاء', onclick: function () { bar.remove(); } }, '✕');
+        ui.mount(bar, [h('strong', null, 'لم يحضروا بعد (' + list.length + '): '), shown, ' ', open, hide]);
+        if (fresh.length) {
+          if (HR.sound) HR.sound.play('note');
+          if (window.Notification && Notification.permission === 'granted') { try { new Notification('لم يحضروا بعد: ' + fresh.length, { body: fresh.map(function (x) { return x.name; }).slice(0, 8).join('، '), icon: 'img/mark-192.png', tag: 'hr-abs' }); } catch (e) {} }
+          fresh.forEach(function (x) { seen[x.id] = 1; }); try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
+        }
+      }, function () {});
+    }
+    // فتح الموقع فوراً عند فتح النظام في وقت الدوام (للموظف والقائد)، فيكون جاهزاً لتسجيل الحضور
+    function locPrompt() {
+      if (!S.profile || !S.profile.employee_id || c.isStaff() || !navigator.geolocation) return;
+      var e = c.empById(S.profile.employee_id), st = c.settings(), start = hm((e && e.shift_start) || st.shift_morning || '09:00'), now = nowBaghdad();
+      if (start == null || now < start - 60 || now > start + 9 * 60) return;
+      function bar(txt) {
+        var b = document.getElementById('loc-bar'); if (!txt) { if (b) b.remove(); return; }
+        if (!b) { b = h('div', { id: 'loc-bar', class: 'upd-bar abs-bar', role: 'alert' }); document.body.appendChild(b); }
+        var again = h('button', { type: 'button', class: 'btn small primary', onclick: ask }, 'تفعيل الموقع');
+        ui.mount(b, ['📍 ' + txt + ' ', again]);
+      }
+      function ask() {
+        navigator.geolocation.getCurrentPosition(function () { bar(''); }, function (er) {
+          bar(er && er.code === 1 ? 'الموقع مرفوض. اسمح للنظام بالموقع من إعدادات المتصفح أو الهاتف، فتسجيل الحضور يحتاجه.' : 'شغّل الموقع (GPS) في الهاتف، فتسجيل الحضور يحتاجه.');
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      }
+      ask();
+    }
+    function absStart() { if (abs.timer) return; setTimeout(locPrompt, 1500); setTimeout(absCheck, 4000); abs.timer = setInterval(absCheck, 5 * 60 * 1000); }
     // ===================== متابعة الدوام والطلعات بنبضات الموقع =====================
     // تعمل فقط حين تسمح القاعدة: بعد تسجيل الحضور حتى نهاية الدوام، أو أثناء طلعة معتمدة. الموظف يرى شريطاً واضحاً طوال المتابعة.
     var trk = { timer: null, ping: null, win: null };
@@ -2289,7 +2464,9 @@
         var mineCar = ((S.data && S.data.vehicles) || []).filter(function (v) { return v.employee_id === me; })[0];
         function fillMine() { var v = cowner.value === me ? mineCar : null; if (v) { cmodel.value = v.model || ''; cplate.value = v.plate_number || ''; ccolor.value = v.color || ''; } }
         cowner.addEventListener('change', fillMine); fillMine();
-        var carBox = h('div', { class: 'form-grid wide' }, ui.field('صاحب السيارة', cowner), ui.field('نوع السيارة', cmodel), ui.field('رقم السيارة', cplate), ui.field('اللون', ccolor));
+        var cphoto = null, cpf = h('input', { type: 'file', accept: 'image/*', capture: 'environment' }), cpv = h('span', { class: 'trip-car-thumb' });
+        cpf.addEventListener('change', function () { var f = cpf.files[0]; if (!f) return; ui.compressImage(f, 250000).then(function (u) { cphoto = u; var im = h('img', { alt: 'صورة السيارة' }); im.src = u; ui.mount(cpv, im); }, function (e) { ui.toast(c.errMsg(e), 'err'); }); });
+        var carBox = h('div', { class: 'form-grid wide' }, ui.field('صاحب السيارة', cowner), ui.field('نوع السيارة', cmodel), ui.field('رقم السيارة', cplate), ui.field('اللون', ccolor), ui.field('صورة السيارة (اختياري)', h('div', null, cpf, cpv)));
         ctype.addEventListener('change', function () { carBox.hidden = !ctype.value; cowner.parentNode.hidden = ctype.value !== 'personal'; });
         go.addEventListener('click', function () {
           msg.textContent = '';
@@ -2302,6 +2479,7 @@
             car = { car_type: ctype.value, car_owner_id: ctype.value === 'personal' ? cowner.value : '', car_model: model, car_plate: plate, car_color: R.cleanText(ccolor.value) };
             car.notes = (ctype.value === 'personal' ? 'سيارة شخصية: ' + name(c.empById(cowner.value)) : 'سيارة الشركة') + (model ? ' · ' + model : '') + (car.car_color ? ' ' + car.car_color : '') + (plate ? ' · رقم ' + plate : '');
             if (ctype.value === 'personal' && cowner.value === me && mineCar && mineCar.id) car.vehicle_id = mineCar.id;
+            if (cphoto) car.car_photo = cphoto;
           }
           ui.busy(go, true);
           api.tripSubmit(Object.assign({ employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
@@ -2324,7 +2502,7 @@
         var wait = list.filter(mine), rest = list.filter(function (t) { return !mine(t); });
         function row(t, act0) {
           return h('tr', null, h('td', null, ui.fmtDateAr(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' ← ' + ui.fmtDateAr(t.end_date) : '')), h('td', null, t.district || ''), h('td', null, name(c.empById(t.employee_id))),
-            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')), h('td', null, t.notes || ''),
+            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')), h('td', null, t.notes || '', t.car_photo && /^data:image\//.test(t.car_photo) ? h('span', { class: 'trip-car-thumb' }, ' ', (function () { var im = h('img', { alt: 'صورة السيارة', loading: 'lazy' }); im.src = t.car_photo; im.addEventListener('click', function () { im.classList.toggle('big'); }); return im; })()) : null),
             h('td', null, h('span', { class: 'pill ' + (t.status === R.STATUS.approved ? 'ok' : t.status === R.STATUS.rejected ? 'bad' : 'wait') }, tripStage(t))), h('td', null, act0 || null));
         }
         function decide(t) {
@@ -2349,6 +2527,6 @@
     function probeTrips() { api.tripList(c.today()).then(function () { if (!S.tripReady) { S.tripReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.tripReady = false; }); }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck };
   };
 })();

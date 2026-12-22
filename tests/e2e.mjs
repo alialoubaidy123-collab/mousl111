@@ -272,8 +272,11 @@ const sheetOk = await p.evaluate(() => { const c = document.querySelector('.plan
   return { green: d[0] === 0x92 && d[1] === 0xd0, orange: t[0] === 0xf4 && t[1] === 0xb1, teams: document.body.textContent.includes('توزيع الفرق الحالي'), fill: [...document.querySelectorAll('button')].some(b => b.textContent === 'ملء من فرق القائد'), pdf: [...document.querySelectorAll('button')].some(b => b.textContent === 'تنزيل PDF') }; });
 console.log('sheetOk', JSON.stringify(sheetOk));
 const dutyOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let purple = 0; for (let k = 0; k < d.length; k += 4) if (d[k] === 0xc9 && d[k + 1] === 0xb3 && d[k + 2] === 0xe6) purple++;
-  return { purple: purple > 500, chip: document.body.textContent.includes('خفر '), editor: document.body.textContent.includes('أيام الخفر'), date: true }; });
+  return { purple: purple > 500, chip: document.body.textContent.includes('خفر '), editor: document.body.textContent.includes('خفر فريقك') && !document.body.textContent.includes('حفظ أيام الخفر'), date: true }; });
 console.log('dutyOk', JSON.stringify(dutyOk));
+await p.evaluate(() => HR.__absTest && 0); await sleep(4500);
+const absOk = await p.evaluate(() => ({ bar: (document.getElementById('abs-bar') || {}).textContent || '' }));
+console.log('absOk', JSON.stringify(absOk));
 if (!dutyOk.purple || !dutyOk.chip || !dutyOk.editor) errors.push('duty:' + JSON.stringify(dutyOk));
 await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
 const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
@@ -290,6 +293,9 @@ console.log('advOk', JSON.stringify({ bar: advBar, decided: advs[0].status, sndR
 await clickText(p, '.nav-btn', 'طلبات الطلعات'); await sleep(400);
 await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="مثل: تنصيب"]'); i.value = 'تنصيب مشتركين'; document.querySelector('#view input[placeholder="مثل: كيا ريو"]').value = 'كيا ريو'; document.querySelector('#view input[placeholder="12345"]').value = '54321'; });
 await clickText(p, 'button', 'إرسال الطلب للمسؤول المباشر'); await sleep(500); await shot(p, '45-trip-request');
+await clickText(p, '.nav-btn', 'المركبات'); await sleep(400); await shot(p, '47-leader-cars');
+const carAddOk = await p.evaluate(() => { const d = [...document.querySelectorAll('summary')].find(x => x.textContent.includes('إضافة سيارة لموظف')); if (!d) return false; d.click(); const s = [...document.querySelectorAll('#view select')].find(x => [...x.options].some(o => o.value === 'no')); s.value = 'no'; s.dispatchEvent(new Event('change')); return !!document.querySelector('#view input[placeholder="مثل: كيا ريو"]') && document.querySelector('#view input[placeholder="مثل: كيا ريو"]').closest('[hidden]') !== null; });
+console.log('carAddOk', carAddOk); if (!carAddOk) errors.push('carAdd');
 await clickText(p, '.nav-btn', 'متابعة الفريق'); await sleep(800); await shot(p, '46-track');
 const trkOk = await p.evaluate(() => ({ bar: (document.getElementById('trk-bar') || {}).textContent || '', rows: document.querySelectorAll('#view tbody tr').length, map: !!document.querySelector('#trk-map.leaflet-container') }));
 console.log('trkOk', JSON.stringify({ trkOk, trips: tripsRq.map(t => t.status + ':' + t.district + ':' + (t.notes || '')) }));
