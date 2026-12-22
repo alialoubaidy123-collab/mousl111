@@ -567,6 +567,57 @@
     }).then(renderView).catch(function (e) { ui.busy(btn, false); ui.toast(errMsg(e), 'err'); });
   }
 
+  // ===================== تعديل إجازة مسجّلة (للموارد البشرية) =====================
+  // تعديل التاريخ أو النوع أو الساعات أو الملاحظة، أو إلغاء الإجازة. الرصيد يُعاد حسابه تلقائياً لأنه يُحسب من الإجازات المعتمدة،
+  // وكل تعديل يُسجَّل في سجل العمليات بمن عدّل ومتى. الإجازة المعروضة فترةً واحدة (أيام متتالية) تُحفظ بعد التعديل إجازةً واحدة.
+  function leaveEditor(l) {
+    var ids = l._ids && l._ids.length ? l._ids : [l.id], e = empById(l.employee_id) || {};
+    var type = ui.select(R.LEAVE_TYPES, l.type), start = h('input', { type: 'date', value: l.start_date }), end = h('input', { type: 'date', value: l.end_date || l.start_date }),
+      hours = h('input', { type: 'number', min: 1, max: 8, step: 0.5, value: l.hours || 1 }), reason = h('input', { type: 'text', maxlength: 200, value: l.reason || '' }),
+      note = h('input', { type: 'text', maxlength: 200, placeholder: 'سبب التعديل (يُحفظ في السجل)' }),
+      status = ui.select([R.STATUS.approved, R.STATUS.pending, R.STATUS.rejected], l.status),
+      info = h('p', { class: 'small' }), msg = h('div', { class: 'form-msg', role: 'alert' }),
+      save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ التعديل'), cancel = h('button', { type: 'button', class: 'btn danger' }, 'إلغاء الإجازة');
+    var endF = ui.field('إلى', end), hrsF = ui.field('عدد الساعات', hours);
+    function row() {
+      var t = type.value, r = { type: t, start_date: start.value, reason: R.cleanText(reason.value) || null, status: status.value };
+      if (t === 'زمنية') { r.end_date = start.value; r.hours = Number(hours.value); r.days = Math.round(r.hours / R.HOURS_PER_DAY * 100) / 100; }
+      else { r.end_date = end.value || start.value; r.days = R.daysBetween(r.start_date, r.end_date); r.hours = null; }
+      return r;
+    }
+    function calc() {
+      var z = type.value === 'زمنية'; endF.hidden = z; hrsF.hidden = !z;
+      var r = row(), others = leaves().filter(function (x) { return x.employee_id === l.employee_id && ids.indexOf(x.id) < 0; }), yr = String(r.start_date).slice(0, 4);
+      var after = R.leaveBalance(e, r.status === R.STATUS.approved ? others.concat([Object.assign({ employee_id: l.employee_id }, r)]) : others, yr);
+      info.textContent = 'المدة بعد التعديل: ' + (r.type === 'زمنية' ? r.hours + ' ساعة' : r.days + ' يوم') + (after.daily ? '' : ' — الرصيد الاعتيادي المتبقي بعد التعديل: ' + after.remaining + ' يوم');
+    }
+    [type, start, end, hours, status].forEach(function (x) { x.addEventListener('input', calc); x.addEventListener('change', calc); });
+    function apply(first, restNote) {
+      var now = new Date().toISOString(), n = R.cleanText(note.value);
+      var ops = [api.op('leaves', 'update', Object.assign(first, { edited_by: S.profile.full_name, edited_at: now, edit_note: n || null }), ids[0])];
+      ids.slice(1).forEach(function (id) { ops.push(api.op('leaves', 'update', { status: R.STATUS.rejected, hr_note: restNote, edited_by: S.profile.full_name, edited_at: now }, id)); });
+      return Promise.all(ops);
+    }
+    save.addEventListener('click', function () {
+      msg.textContent = ''; var r = row();
+      if (r.end_date < r.start_date) { msg.textContent = 'تاريخ النهاية قبل تاريخ البداية.'; return; }
+      var bad = R.validateLeave(Object.assign({}, l, { document: l.document || (r.type === 'مرضية' ? 'موجود' : null) }, r), '0000-01-01'); if (bad && !/الرصيد|رصيد|التقرير الطبي|تقرير طبي/.test(bad)) { msg.textContent = bad; return; }
+      ui.busy(save, true);
+      apply(r, 'دُمجت في إجازة واحدة من ' + r.start_date + ' إلى ' + r.end_date).then(function () { ui.toast('حُفظ التعديل.', 'ok'); return loadData(); }).then(function () { renderShell('leaves'); }, function (er) { ui.busy(save, false); msg.textContent = errMsg(er); });
+    });
+    cancel.addEventListener('click', function () {
+      if (!window.confirm('إلغاء هذه الإجازة؟ تعود أيامها إلى رصيد الموظف، ويبقى أثرها في سجل العمليات.')) return;
+      ui.busy(cancel, true);
+      apply({ status: R.STATUS.rejected, hr_note: 'ألغتها الموارد البشرية' + (R.cleanText(note.value) ? ': ' + R.cleanText(note.value) : '') }, 'ألغتها الموارد البشرية')
+        .then(function () { ui.toast('أُلغيت الإجازة.', 'ok'); return loadData(); }).then(function () { renderShell('leaves'); }, function (er) { ui.busy(cancel, false); msg.textContent = errMsg(er); });
+    });
+    setTimeout(calc, 0);
+    return h('div', null,
+      h('div', { class: 'row-between' }, h('h2', null, 'تعديل إجازة ' + empName(l.employee_id)), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('leaves'); } }, 'رجوع')),
+      h('div', { class: 'card form-grid' }, ui.field('النوع', type), ui.field('من', start), endF, hrsF, ui.field('الحالة', status), ui.field('السبب', reason, { wide: true }), ui.field('سبب التعديل', note, { wide: true }),
+        h('div', { class: 'wide' }, info, ids.length > 1 ? h('p', { class: 'muted small' }, 'هذه الفترة مسجّلة ' + ids.length + ' أيام منفصلة، وستُحفظ بعد التعديل إجازةً واحدة.') : null, msg, h('div', { class: 'actions' }, save, cancel))));
+  }
+
   // ===================== قائمة الإجازات =====================
   function leaveWhen(l) {
     if (l.type === 'زمنية') return ui.fmtDateAr(l.start_date) + ' — ' + (l.hours || 0) + ' ساعة';
@@ -581,20 +632,21 @@
     sorted.forEach(function (l) {
       var last = out[out.length - 1];
       if (last && l.type !== 'زمنية' && last.type === l.type && last.employee_id === l.employee_id && last.status === l.status && (last.end_date || last.start_date) < l.start_date && nextWork(last.end_date || last.start_date) >= l.start_date) {
-        last.end_date = l.end_date || l.start_date; last.days = (Number(last.days) || 1) + (Number(l.days) || 1); last._n = (last._n || 1) + 1; return;
+        last.end_date = l.end_date || l.start_date; last.days = (Number(last.days) || 1) + (Number(l.days) || 1); last._n = (last._n || 1) + 1; last._ids.push(l.id); return;
       }
-      out.push(Object.assign({}, l, { end_date: l.end_date || l.start_date, days: Number(l.days) || R.daysBetween(l.start_date, l.end_date || l.start_date) }));
+      out.push(Object.assign({}, l, { end_date: l.end_date || l.start_date, days: Number(l.days) || R.daysBetween(l.start_date, l.end_date || l.start_date), _ids: [l.id] }));
     });
     return out.sort(function (a, b) { return String(b.start_date).localeCompare(String(a.start_date)); });
   }
   function leaveTable(list, withName) {
     list = mergeRuns(list);
     return h('div', { class: 'table-wrap' }, h('table', null,
-      h('thead', null, h('tr', null, withName === false ? null : h('th', null, 'الموظف'), h('th', null, 'النوع'), h('th', null, 'المدة'), h('th', null, 'الحالة'))),
+      h('thead', null, h('tr', null, withName === false ? null : h('th', null, 'الموظف'), h('th', null, 'النوع'), h('th', null, 'المدة'), h('th', null, 'الحالة'), isStaff() ? h('th', null, '') : null)),
       h('tbody', null, list.map(function (l) {
         var st = R.leaveStage(l, empById(l.employee_id));
         return h('tr', null, withName === false ? null : h('td', null, empName(l.employee_id)), h('td', null, l.type), h('td', null, leaveWhen(l)),
-          h('td', null, h('span', { class: 'pill ' + (l.status === R.STATUS.approved ? 'ok' : l.status === R.STATUS.rejected ? 'bad' : 'wait') }, st)));
+          h('td', null, h('span', { class: 'pill ' + (l.status === R.STATUS.approved ? 'ok' : l.status === R.STATUS.rejected ? 'bad' : 'wait') }, st)),
+          isStaff() ? h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), leaveEditor(l)); } }, 'تعديل')) : null);
       }))));
   }
 

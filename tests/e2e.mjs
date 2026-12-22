@@ -171,6 +171,12 @@ await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => docum
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
 await sleep(200);
 const greyed = await p.$$eval('.field.greyed', x => x.length);
+// تعديل إجازة من الموارد البشرية
+await clickText(p, '.nav-btn', 'الإجازات'); await sleep(300);
+await p.evaluate(() => { const b = [...document.querySelectorAll('#view td button')].find(x => x.textContent === 'تعديل'); b.click(); }); await sleep(300); await shot(p, '47-leave-edit');
+{ const b0 = saved.length; await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="سبب التعديل"]'); i.value = 'تصحيح التاريخ'; }); await clickText(p, 'button', 'حفظ التعديل'); await sleep(500);
+  console.log('leaveEdit', JSON.stringify(saved.slice(b0).filter(x => x.body && x.body.p_op && x.body.p_op.table === 'leaves').map(x => ({ op: x.body.p_op.op, st: x.body.p_op.row && x.body.p_op.row.status, by: x.body.p_op.row && x.body.p_op.row.edited_by })))); }
+await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 // اسم ثلاثي لموظف «يوسف» يجب أن يُرفض
 await clickText(p, '#view .btn.ghost', 'رجوع'); await clickText(p, '.emp-row', 'يوسف');
 await clickText(p, 'button', 'حفظ'); await sleep(200);
