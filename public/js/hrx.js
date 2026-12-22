@@ -2100,7 +2100,14 @@
     }
 
     // ===================== 35) توثيق الأجهزة وإلزام تغيير الرمز =====================
-    function devName(d) { d = d || {}; return [d.name || d.model || d.kind || d.platform || 'جهاز', d.os, d.browser].filter(Boolean).join(' · '); }
+    // نوع الجهاز بكلمات واضحة: هاتف أندرويد، آيفون، كمبيوتر ويندوز...
+    function devType(d) {
+      d = d || {}; var os = String(d.os || d.platform || ''), k = String(d.kind || '');
+      var t = /iphone|ios/i.test(os) ? '📱 آيفون' : /ipad/i.test(os) ? '📱 آيباد' : /android/i.test(os) ? (/تابلت|tablet/i.test(k) ? '📱 تابلت أندرويد' : '📱 هاتف أندرويد') : /win/i.test(os) ? '💻 كمبيوتر ويندوز' : /mac/i.test(os) ? '💻 كمبيوتر ماك' : /linux/i.test(os) ? '💻 كمبيوتر لينكس' : os ? '🖥️ ' + os : 'جهاز غير معروف';
+      if (/تطبيق|app|native/i.test(k)) t += ' (التطبيق)';
+      return t;
+    }
+    function devName(d) { d = d || {}; var m = d.model && String(d.model).length > 2 ? d.model : ''; return [devType(d), d.name || m, d.browser, d.screen ? 'شاشة ' + d.screen : ''].filter(Boolean).join(' · '); }
     function fmtTs(x) { return x ? new Date(x).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''; }
     var devTimer = null;
     // إنهاء الجلسات جلسة جلسة أو كلها، وأجهزة الإشعارات لكل موظف (للموارد البشرية)
@@ -2138,8 +2145,11 @@
             var ok = h('button', { type: 'button', class: 'btn primary' }, 'توثيق الجهاز'), no = h('button', { type: 'button', class: 'btn danger' }, 'رفض');
             function ans(yes, b) { ui.busy(b, true); api.call('dev_req_answer', { p_id: r.id, p_ok: yes }).then(function () { ui.toast(yes ? 'وُثّق جهاز ' + (r.name || '') + '.' : 'رُفض الجهاز.', 'ok'); loadPend(); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); }); }
             ok.addEventListener('click', function () { ans(true, ok); }); no.addEventListener('click', function () { ans(false, no); });
-            return h('div', { class: 'card' }, h('div', { class: 'row-between' }, h('strong', null, r.name || r.username), h('span', { class: 'pill wait' }, 'الرقم ' + r.num)),
-              h('div', { class: 'small' }, devName(r.device)), h('div', { class: 'muted small' }, 'طلب في ' + fmtTs(r.at) + ' · اسم المستخدم ' + (r.username || '')),
+            var pr = ((S.data && S.data.profiles) || []).filter(function (x) { return x.id === r.pid; })[0] || {}, ee = c.empById(pr.employee_id) || {};
+            var lead = ee.team_leader_id && ee.team_leader_id !== ee.id ? c.empById(ee.team_leader_id) : null;
+            return h('div', { class: 'card' }, h('div', { class: 'row-between' }, h('strong', null, '👤 ' + (r.name || r.username)), h('span', { class: 'pill wait' }, 'الرقم ' + r.num)),
+              h('div', { class: 'small' }, [ee.job_title, lead ? 'فريق ' + name(lead) : '', ee.phone ? 'هاتفه ' + ee.phone : ''].filter(Boolean).join(' · ')),
+              h('div', null, h('strong', null, devType(r.device))), h('div', { class: 'small' }, devName(r.device)), h('div', { class: 'muted small' }, 'طلب في ' + fmtTs(r.at) + ' · اسم المستخدم ' + (r.username || '')),
               h('p', { class: 'small' }, 'اسأل الموظف عن الرقم الظاهر على شاشته، ووثّق الجهاز فقط إذا طابق ' + r.num + '.'), h('div', { class: 'actions' }, ok, no));
           })) : h('p', { class: 'muted' }, 'لا أجهزة جديدة بانتظار التوثيق.'));
         }, function (e) { ui.mount(pend, h('p', { class: 'muted' }, c.errMsg(e))); });
