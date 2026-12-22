@@ -157,6 +157,17 @@
   }
 
   // تحقق نموذج الإجازة قبل الإرسال (الخادم يتحقق أيضاً)
+  // رصيد الاستراحة بدل الجمعة: منفصل عن رصيد الإجازة. يُكسب بكل جمعة عمل فيها الموظف (خفر الجمعة أو جمعة تضيفها الموارد البشرية)،
+  // ويُستهلك بكل طلب استراحة غير مرفوض مربوط بتلك الجمعة. كل جمعة تُستخدم مرة واحدة.
+  function fridayBalance(empId, leaves, duties, credits, today) {
+    var earned = {};
+    (duties || []).forEach(function (d) { if (d && d.employee_id === empId && d.date && d.date <= today && parseDate(d.date).getUTCDay() === 5) earned[d.date] = 'خفر'; });
+    (credits || []).forEach(function (dt) { if (dt && dt <= today && parseDate(dt).getUTCDay() === 5) earned[dt] = earned[dt] || 'الموارد البشرية'; });
+    var used = {};
+    (leaves || []).forEach(function (l) { if (l && l.employee_id === empId && l.type === 'استراحة بدل الجمعة' && l.status !== STATUS.rejected && l.worked_date) used[l.worked_date] = l.status; });
+    var dates = Object.keys(earned).sort(), free = dates.filter(function (d) { return !used[d]; });
+    return { earned: dates.length, used: Object.keys(used).length, remaining: free.length, free: free, from: earned, usedOn: used };
+  }
   function validateLeave(l, today) {
     if (!l.employee_id) return 'اختر الموظف.';
     if (LEAVE_TYPES.indexOf(l.type) < 0) return 'اختر نوع الإجازة.';
@@ -350,7 +361,7 @@
     validateEmployee: validateEmployee, prepareEmployee: prepareEmployee,
     daysBetween: daysBetween, fmtDate: fmtDate, parseDate: parseDate,
     leaveBalance: leaveBalance, hourlyLeftThisMonth: hourlyLeftThisMonth, validateLeave: validateLeave, leaveStage: leaveStage, approvalChain: approvalChain, STEP_LABEL: STEP_LABEL,
-    EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, staffKind: staffKind, evalKindFor: evalKindFor, baseKind: baseKind, ev50: ev50, autoUnplannedScore: autoUnplannedScore,
+    fridayBalance: fridayBalance, EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, staffKind: staffKind, evalKindFor: evalKindFor, baseKind: baseKind, ev50: ev50, autoUnplannedScore: autoUnplannedScore,
     INSPECT_ITEMS: INSPECT_ITEMS, INSPECT_LEVELS: INSPECT_LEVELS, inspectScore: inspectScore, conditionLabel: conditionLabel, maintenanceDue: maintenanceDue, carUsableForTrip: carUsableForTrip
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = R;

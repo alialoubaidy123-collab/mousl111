@@ -410,7 +410,7 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', store: 'ذمم المخزن', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفرق', triprq: 'طلبات الطلعات', overtime: 'الأوفر تايم' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', store: 'ذمم المخزن', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفرق', triprq: 'طلبات الطلعات', overtime: 'الأوفر تايم', rest: 'الاستراحة بدل الجمعة' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
@@ -427,6 +427,7 @@
     }
     if (!S.advReady) t = t.filter(function (k) { return k !== 'advances'; });
     if (!S.tripReady) t = t.filter(function (k) { return k !== 'triprq'; });
+    if (t.indexOf('submit') >= 0 && t.indexOf('rest') < 0) t.splice(t.indexOf('submit') + 1, 0, 'rest');
     var meX = S.profile && empById(S.profile.employee_id);
     if ((isStaff() || r === 'manager' || X().isBackOffice(meX)) && t.indexOf('overtime') < 0) t.splice(Math.max(0, t.indexOf('-')), 0, 'overtime');
     if (S.storeReady && !isStaff() && t.indexOf('store') < 0) t.splice(Math.max(0, t.indexOf('-')), 0, 'store');
@@ -502,7 +503,7 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests, store: X().viewStore, overtime: X().viewOvertime }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests, store: X().viewStore, overtime: X().viewOvertime, rest: viewRest }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
@@ -800,11 +801,49 @@
     }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
   }
 
+  // الاستراحة بدل الجمعة: شاشة مستقلة ورصيد مستقل، وتمر بنفس مسار الموافقة
+  function viewRest() {
+    var targets = submitTargets();
+    if (!targets.length) return h('p', { class: 'muted empty' }, 'لا يوجد موظفون يمكنك تقديم استراحة لهم.');
+    var mineFirst = targets.some(function (e) { return e.id === S.profile.employee_id; }) ? S.profile.employee_id : targets[0].id;
+    var emp = ui.select(targets.map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; }), mineFirst);
+    var fri = h('select'), manual = h('input', { type: 'date' }), day = h('input', { type: 'date', value: today() }), reason = h('input', { type: 'text', maxlength: 200, placeholder: 'ملاحظة (اختيارية)' });
+    var info = h('div', { class: 'info card' }), msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'button', class: 'btn primary' }, 'تقديم الاستراحة');
+    var grant = isStaff() ? h('input', { type: 'checkbox', checked: true }) : null;
+    function refresh() {
+      var e = empById(emp.value) || { id: emp.value }, fb = friBal(e);
+      ui.mount(fri, [h('option', { value: '' }, fb.free.length ? 'اختر الجمعة اللي عمل فيها' : 'لا جُمع في رصيده — اكتب التاريخ يدوياً')].concat(fb.free.map(function (d) { return h('option', { value: d }, ui.fmtDateAr(d) + ' (' + fb.from[d] + ')'); })));
+      if (fb.free.length) fri.value = fb.free[0];
+      ui.mount(info, isStaff() ? [h('div', null, 'رصيد الاستراحة: ', h('strong', null, String(fb.remaining)), ' (عمل ' + fb.earned + ' جمعة، استُخدم ' + fb.used + ')'), h('div', { class: 'small' }, 'مسار الموافقة: ', R.approvalChain(e).map(function (k) { return R.STEP_LABEL[k]; }).join(' ← '))]
+        : h('div', { class: 'small' }, 'مسار الموافقة: ', R.approvalChain(e).map(function (k) { return R.STEP_LABEL[k]; }).join(' ← ')));
+    }
+    emp.addEventListener('change', refresh); refresh();
+    btn.addEventListener('click', function () {
+      msg.textContent = '';
+      var wd = fri.value || manual.value, row = { id: uuid(), employee_id: emp.value, type: 'استراحة بدل الجمعة', start_date: day.value, end_date: day.value, days: 1, hours: null, worked_date: wd, reason: R.cleanText(reason.value) || null };
+      var bad = R.validateLeave(row); if (!bad && friBal(empById(emp.value) || { id: emp.value }).usedOn[wd]) bad = 'هذه الجمعة استُخدمت في استراحة سابقة.';
+      if (bad) { msg.textContent = bad; return; }
+      ui.busy(btn, true);
+      api.op('leaves', 'insert', row).then(function () {
+        if (!grant || !grant.checked) return;
+        var now = new Date().toISOString(), by = S.profile.full_name + ' (منح مباشر من الموارد البشرية)', ee = empById(row.employee_id) || {};
+        var up = { status: R.STATUS.approved, decided_by: S.profile.id, decided_at: now, mgr_status: 'موافق', mgr_name: by, mgr_at: now, granted_by_hr: S.profile.full_name, hr_note: 'منح مباشر' };
+        if (ee.team_leader_id) Object.assign(up, { lead_status: 'موافق', lead_name: by, lead_at: now });
+        return api.op('leaves', 'update', up, row.id);
+      }).then(function () { ui.toast(grant && grant.checked ? 'مُنحت الاستراحة.' : 'قُدّمت الاستراحة.', 'ok'); return loadData(); }).then(function () { renderView(); }, function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
+    });
+    var mine = leaves().filter(function (l) { return l.type === 'استراحة بدل الجمعة' && (isStaff() || l.employee_id === S.profile.employee_id || targets.some(function (t) { return t.id === l.employee_id; })); })
+      .sort(function (a, b) { return String(b.start_date).localeCompare(String(a.start_date)); }).slice(0, 60);
+    return h('div', null, h('div', { class: 'card form-grid' }, h('h3', { class: 'wide' }, 'طلب استراحة بدل الجمعة'), ui.field('الموظف', emp, { wide: true }), ui.field('الجمعة اللي عمل فيها', fri), ui.field('أو اكتب تاريخ الجمعة', manual), ui.field('يوم الاستراحة', day), ui.field('ملاحظة', reason),
+      h('div', { class: 'wide' }, info), grant ? h('label', { class: 'check wide' }, grant, ' منح مباشر من الموارد البشرية: تُعتمد فوراً') : null, h('div', { class: 'wide' }, msg, btn)),
+      h('h2', null, 'الاستراحات'), mine.length ? leaveTable(mine) : h('p', { class: 'muted' }, 'لا استراحات بعد.'),
+      h('p', { class: 'muted small' }, 'رصيد الاستراحة منفصل عن الإجازات: يُكسب بكل جمعة عمل فيها الموظف (خفر الجمعة، أو جمعة تضيفها الموارد البشرية من صفحة رصيده)، وكل جمعة تُستخدم مرة واحدة.'));
+  }
   function viewSubmit() {
     var targets = submitTargets();
     if (!targets.length) return h('p', { class: 'muted empty' }, 'لا يوجد موظفون يمكنك تقديم إجازة لهم.');
     var emp = ui.select(targets.map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; }), targets.length === 1 ? targets[0].id : (targets.some(function (e) { return e.id === S.profile.employee_id; }) && role() === 'employee' ? S.profile.employee_id : targets[0].id));
-    var type = ui.select(R.LEAVE_TYPES, 'اعتيادية');
+    var type = ui.select(R.LEAVE_TYPES.filter(function (t) { return t !== 'استراحة بدل الجمعة'; }), 'اعتيادية'); // الاستراحة بدل الجمعة لها شاشتها
     var start = h('input', { type: 'date', value: today() });
     var end = h('input', { type: 'date', value: today() });
     var hours = h('input', { type: 'number', min: 1, max: R.HOURS_PER_DAY, step: 1, value: 1 });
@@ -832,6 +871,13 @@
       var lines = [], seeBal = isStaff();
       if (!seeBal) {} else if (bal.daily) lines.push(h('div', { class: 'warn' }, 'هذا الموظف بأجر يومي، وليس له رصيد إجازة اعتيادية.'));
       else lines.push(h('div', null, 'الرصيد المتبقي: ', h('strong', null, String(bal.remaining)), ' من ' + bal.entitled + ' يوم'));
+      if (t === 'استراحة بدل الجمعة' && e.id) {
+        var fb = friBal(e);
+        if (seeBal) lines.push(h('div', null, 'رصيد الاستراحة بدل الجمعة: ', h('strong', null, String(fb.remaining)), ' (عمل ' + fb.earned + ' جمعة، استُخدم ' + fb.used + ')'));
+        if (fb.free.length && !worked.value) worked.value = fb.free[0];
+        if (worked.value && fb.usedOn[worked.value]) lines.push(h('div', { class: 'warn' }, 'هذه الجمعة استُخدمت في طلب استراحة سابق.'));
+        else if (worked.value && !fb.from[worked.value]) lines.push(h('div', { class: 'warn small' }, 'هذه الجمعة غير محسوبة في رصيده (لا خفر مسجّل فيها). تقدر الموارد البشرية تضيفها من رصيده.'));
+      }
       if (t === 'زمنية') {
         var left = R.hourlyLeftThisMonth(ls, (start.value || today()).slice(0, 7));
         if (seeBal) lines.push(h('div', null, 'الساعات الزمنية المتبقية هذا الشهر بلا خصم: ', h('strong', null, String(left))));
@@ -846,7 +892,7 @@
       lines.push(h('div', { class: 'small' }, 'مسار الموافقة: ', R.approvalChain(e).map(function (k) { return R.STEP_LABEL[k]; }).join(' ← ')));
       ui.mount(info, lines);
     }
-    [emp, type, start, end, hours].forEach(function (x) { x.addEventListener('input', refresh); x.addEventListener('change', refresh); });
+    [emp, type, start, end, hours, worked].forEach(function (x) { x.addEventListener('input', refresh); x.addEventListener('change', refresh); });
     refresh();
 
     var form = h('form', { class: 'card form-grid', onsubmit: function (ev) {
@@ -861,6 +907,7 @@
       ui.readFileAsDataUrl(t === 'مرضية' ? docInput.files[0] : null, 3 * 1024 * 1024).then(function (doc) {
         if (doc) row.document = doc;
         var bad = R.validateLeave(row);
+        if (!bad && t === 'استراحة بدل الجمعة') { var fb2 = friBal(empById(row.employee_id) || { id: row.employee_id }); if (fb2.usedOn[row.worked_date]) bad = 'هذه الجمعة استُخدمت في طلب استراحة سابق. اختر جمعة أخرى.'; }
         if (bad) throw new Error(bad);
         return api.op('leaves', 'insert', row).then(function () {
           if (!grant || !grant.checked) return;
@@ -885,9 +932,25 @@
     var ls = leaves().filter(function (l) { return l.employee_id === e.id; });
     var y = today().slice(0, 4), b = R.leaveBalance(e, ls, y);
     if (b.daily) return h('p', { class: 'warn' }, 'العقد بأجر يومي، فلا يوجد رصيد إجازة اعتيادية.');
-    return h('div', { class: 'stats' },
+    return h('div', null, h('div', { class: 'stats' },
       stat('المتبقي من ' + b.entitled + ' يوم', b.remaining), stat('اعتيادية مستخدمة', b.regularUsed), stat('خصم من الساعات الزائدة', b.hourlyOverflowDays),
-      stat('ساعات زمنية متبقية هذا الشهر', R.hourlyLeftThisMonth(ls, today().slice(0, 7))));
+      stat('ساعات زمنية متبقية هذا الشهر', R.hourlyLeftThisMonth(ls, today().slice(0, 7)))), fridayBlock(e));
+  }
+  function friBal(e) { return R.fridayBalance(e.id, leaves(), (S.data && S.data.duties) || [], e.friday_credits || [], today()); }
+  // رصيد الاستراحة بدل الجمعة: منفصل، والموارد البشرية تضيف جمعة عمل فيها الموظف
+  function fridayBlock(e) {
+    var fb = friBal(e), dt = h('input', { type: 'date' }), add = h('button', { type: 'button', class: 'btn small' }, '+ إضافة جمعة عمل فيها'), msg = h('div', { class: 'form-msg', role: 'alert' });
+    add.addEventListener('click', function () {
+      msg.textContent = ''; if (!dt.value || R.parseDate(dt.value).getUTCDay() !== 5) { msg.textContent = 'اختر يوم جمعة.'; return; }
+      var cr = (e.friday_credits || []).slice(); if (cr.indexOf(dt.value) >= 0 || fb.from[dt.value]) { msg.textContent = 'هذه الجمعة محسوبة.'; return; }
+      cr.push(dt.value); ui.busy(add, true);
+      api.op('employees', 'update', { friday_credits: cr }, e.id).then(function () { ui.toast('أُضيفت جمعة إلى رصيده.', 'ok'); return loadData(); }).then(function () { renderView(); }, function (er) { ui.busy(add, false); msg.textContent = errMsg(er); });
+    });
+    return h('div', { class: 'card section' }, h('h4', null, 'رصيد الاستراحة بدل الجمعة (منفصل عن الإجازات)'),
+      h('div', { class: 'stats' }, stat('جُمع عمل فيها', fb.earned), stat('استراحات مستخدمة أو مطلوبة', fb.used), stat('المتبقي', fb.remaining)),
+      fb.free.length ? h('p', { class: 'small' }, 'جُمع لم يُستَرح عنها: ' + fb.free.map(function (d) { return ui.fmtDateAr(d) + ' (' + fb.from[d] + ')'; }).join('، ')) : null,
+      isStaff() ? h('div', { class: 'actions' }, dt, add) : null, msg,
+      h('p', { class: 'muted small' }, 'تُحسب الجمعة تلقائياً من خفر يوم الجمعة، أو تضيفها الموارد البشرية. طلب الاستراحة يمر بنفس مسار موافقة الإجازة ولا يُخصم من رصيد الإجازة.'));
   }
   function viewBalance() {
     if (!isStaff()) return h('p', { class: 'muted empty' }, 'أرصدة الإجازات تطّلع عليها الموارد البشرية فقط.');

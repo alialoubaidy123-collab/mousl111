@@ -64,3 +64,11 @@ test('متانة السيارة', () => {
   assert.strictEqual(R.carUsableForTrip({ condition_score: 40 }), false);
   assert.deepStrictEqual(R.maintenanceDue({ odometer: 120000, next_service_km: 110000 }, '2026-12-21'), ['تجاوز عدّاد الصيانة']);
 });
+test('رصيد الاستراحة بدل الجمعة منفصل', () => {
+  const duties = [{ employee_id: 'E1', date: '2026-12-18' }, { employee_id: 'E1', date: '2026-12-17' }, { employee_id: 'E2', date: '2026-12-11' }];
+  const leaves = [{ employee_id: 'E1', type: 'استراحة بدل الجمعة', worked_date: '2026-12-18', status: 'معلّقة' }, { employee_id: 'E1', type: 'استراحة بدل الجمعة', worked_date: '2026-12-04', status: 'مرفوضة' }];
+  const b = R.fridayBalance('E1', leaves, duties, ['2026-12-04', '2026-12-05'], '2026-12-22');
+  assert.strictEqual(b.earned, 2); // 18 من الخفر، و4 من الموارد البشرية؛ 17 و5 ليسا جمعة
+  assert.strictEqual(b.used, 1);
+  assert.deepStrictEqual(b.free, ['2026-12-04']);
+});
