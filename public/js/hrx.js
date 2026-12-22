@@ -1385,9 +1385,10 @@
       }
       return el;
     }
-    function bioToday(box, team) {
+    var bioTimer = null;
+    function bioToday(box, team, again) {
       var t = c.today();
-      ui.mount(box, h('p', { class: 'muted' }, 'جارٍ سحب بصمات اليوم...'));
+      if (!again) { ui.mount(box, h('p', { class: 'muted' }, 'جارٍ سحب بصمات اليوم...')); if (bioTimer) clearInterval(bioTimer); bioTimer = setInterval(function () { if (!document.body.contains(box)) { clearInterval(bioTimer); bioTimer = null; return; } bioToday(box, team, true); }, 30000); }
       api.bioGet(t, t).then(function (res) {
         var people = res.people || [], ps = pullToPunches(res), byCode = {};
         ps.forEach(function (p) { (byCode[p.code] || (byCode[p.code] = [])).push(p); });
@@ -1440,7 +1441,7 @@
           h('h3', null, 'ربط حاسبة البصمة بالنظام'),
           h('p', null, 'الحالة: ', cfg.last_sync ? h('span', { class: 'pill ok' }, 'متصل، آخر سحب ' + new Date(cfg.last_sync).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' })) : h('span', { class: 'pill wait' }, cfg.has_key ? 'المفتاح جاهز، والبرنامج لم يتصل بعد' : 'غير مربوط'), cfg.host ? ' · ' + cfg.host : '', cfg.err ? h('span', { class: 'pill bad' }, ' ' + cfg.err) : null),
           h('ol', { class: 'small' }, h('li', null, 'نزّل برنامج الربط على الحاسبة التي فيها BioTime: ', (function () { var a = h('a', { download: 'HR-BioSync-1.1.zip' }, 'HR-BioSync-1.1.zip'); a.href = 'downloads/HR-BioSync-1.1.zip'; return a; })()), h('li', null, 'أنشئ مفتاح الربط من هنا وانسخه.'), h('li', null, 'شغّل Setup-BioSync.bat، واكتب حساب مدير BioTime، والصق المفتاح، ثم «اختبار وتشغيل المزامنة».'), h('li', null, 'اربط كل رقم بصمة باسم الموظف مرة واحدة من الجدول أدناه.')),
-          h('p', { class: 'muted small' }, 'البرنامج يسحب البصمات كل دقيقة مع مكانها (اسم الجهاز أو المنطقة، وإحداثيات تطبيق BioTime على الهاتف إن بصم منه). كلمة مرور BioTime تبقى على تلك الحاسبة فقط.'),
+          h('p', { class: 'muted small' }, 'البرنامج يسحب البصمات كل 20 ثانية مع مكانها (اسم الجهاز أو المنطقة، وإحداثيات تطبيق BioTime على الهاتف إن بصم منه). كلمة مرور BioTime تبقى على تلك الحاسبة فقط.'),
           keyBtn, keyOut), h('div', { class: 'section' }, h('h3', null, 'ربط أرقام البصمة بالموظفين (' + list.length + ')'), tbl)]);
       }, function (e) { ui.mount(box, h('p', { class: 'muted' }, c.errMsg(e))); });
     }
@@ -1453,7 +1454,7 @@
     }
     function viewTeamBio() {
       var box = h('div'); bioToday(box, c.role() === 'leader' ? S.profile.employee_id : null);
-      return h('div', null, box, h('p', { class: 'muted small' }, 'يظهر وقت بصمة كل فرد من فريقك ومكانها لحظة البصمة فقط. لا يُتابَع الموقع خارج لحظة البصمة.'));
+      return h('div', null, box, h('p', { class: 'muted small' }, 'يظهر وقت بصمة كل فرد من فريقك ومكانها لحظة البصمة فقط، وتتحدث الشاشة كل 30 ثانية. لا يُتابَع الموقع خارج لحظة البصمة.'));
     }
 
     // ===================== 30) سجل العقوبات والإنذارات =====================
