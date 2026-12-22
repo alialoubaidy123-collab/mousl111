@@ -663,6 +663,7 @@
   // تعديل التاريخ أو النوع أو الساعات أو الملاحظة، أو إلغاء الإجازة. الرصيد يُعاد حسابه تلقائياً لأنه يُحسب من الإجازات المعتمدة،
   // وكل تعديل يُسجَّل في سجل العمليات بمن عدّل ومتى. الإجازة المعروضة فترةً واحدة (أيام متتالية) تُحفظ بعد التعديل إجازةً واحدة.
   function leaveEditor(l) {
+    if (!isStaff()) return h('p', { class: 'muted empty' }, 'تعديل الإجازات للموارد البشرية فقط.');
     var ids = l._ids && l._ids.length ? l._ids : [l.id], e = empById(l.employee_id) || {};
     var type = ui.select(R.LEAVE_TYPES, l.type), start = h('input', { type: 'date', value: l.start_date }), end = h('input', { type: 'date', value: l.end_date || l.start_date }),
       hours = h('input', { type: 'number', min: 1, max: 8, step: 0.5, value: l.hours || 1 }), reason = h('input', { type: 'text', maxlength: 200, value: l.reason || '' }),
@@ -737,7 +738,8 @@
       h('tbody', null, list.map(function (l) {
         var st = R.leaveStage(l, empById(l.employee_id));
         return h('tr', null, withName === false ? null : h('td', null, empName(l.employee_id)), h('td', null, l.type), h('td', null, leaveWhen(l)),
-          h('td', null, h('span', { class: 'pill ' + (l.status === R.STATUS.approved ? 'ok' : l.status === R.STATUS.rejected ? 'bad' : 'wait') }, st)),
+          h('td', null, h('span', { class: 'pill ' + (l.status === R.STATUS.approved ? 'ok' : l.status === R.STATUS.rejected ? 'bad' : 'wait') }, st),
+            l.granted_by_hr ? h('div', { class: 'muted small', title: 'منحتها الموارد البشرية مباشرة، والتعديل عليها للموارد البشرية فقط' }, '🔒 منح مباشر — التعديل للموارد البشرية فقط') : null),
           isStaff() ? h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), leaveEditor(l)); } }, 'تعديل')) : null);
       }))));
   }
