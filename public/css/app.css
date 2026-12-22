@@ -251,3 +251,6 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .org-node.org-logo .print-logo { width: 120px; height: 120px; }
 .org-node.org-co { background: #1f2a44; }
 .login-logo, .print-logo, .brand-logo { mix-blend-mode: multiply; }
+
+.loc-state{padding:6px 10px;border-radius:8px;background:var(--surface-2,#f3f4f6)}.loc-state.ok{color:#1b7a3a}.loc-state.bad{color:#b3261e}
+.circ-pay{border-inline-start:4px solid #2e7d32}.circ-pay h3::before{content:'💰 ';}

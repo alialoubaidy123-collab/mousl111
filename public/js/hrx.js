@@ -1211,20 +1211,34 @@
       if (c.isStaff()) {
         var title = h('input', { type: 'text', maxlength: 150, placeholder: 'عنوان التعميم' }), body = h('textarea', { rows: 4, maxlength: 4000, placeholder: 'نص التعميم' }),
           msg = h('div', { class: 'form-msg', role: 'alert' }), post = h('button', { type: 'button', class: 'btn primary' }, 'نشر التعميم لكل الموظفين');
+        // تعميم الرواتب: موعد الصرف والشهر والملاحظات (استقطاعات أو تغييرات) بنص جاهز يُعدَّل قبل النشر.
+        var kind = ui.select([{ value: 'عام', label: 'تعميم عام' }, { value: 'رواتب', label: 'تعميم الرواتب' }], 'عام'),
+          pMonth = h('input', { type: 'month', value: c.today().slice(0, 7) }), pDate = h('input', { type: 'date' }),
+          pNote = h('input', { type: 'text', maxlength: 300, placeholder: 'استقطاعات أو تغييرات أو مكان الاستلام (اختياري)' }),
+          payBox = h('div', { class: 'wide form-grid', hidden: true }, ui.field('رواتب شهر', pMonth), ui.field('موعد الصرف', pDate), ui.field('ملاحظة', pNote, { wide: true }));
+        function payFill() {
+          if (kind.value !== 'رواتب') return;
+          var MN = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'], mm = /^\d{4}-\d{2}$/.test(pMonth.value) ? 'شهر ' + MN[+pMonth.value.slice(5) - 1] + ' ' + pMonth.value.slice(0, 4) : '';
+          title.value = 'الرواتب: صرف رواتب ' + (mm || 'الشهر');
+          body.value = 'تعلن الموارد البشرية أن صرف رواتب ' + (mm || 'الشهر') + (pDate.value ? ' سيكون يوم ' + ui.fmtDateAr(pDate.value) : ' سيُعلن موعده لاحقاً') + '.' + (R.cleanText(pNote.value) ? '\n' + R.cleanText(pNote.value) : '') + '\nلأي استفسار عن الراتب راجع الموارد البشرية أو مسؤول الحسابات.';
+        }
+        kind.addEventListener('change', function () { payBox.hidden = kind.value !== 'رواتب'; if (kind.value === 'رواتب') payFill(); });
+        [pMonth, pDate, pNote].forEach(function (x) { x.addEventListener('input', payFill); x.addEventListener('change', payFill); });
         post.addEventListener('click', function () {
           var t = R.cleanText(title.value), b = String(body.value || '').trim();
+          if (kind.value === 'رواتب' && t.indexOf('الرواتب:') !== 0) t = 'الرواتب: ' + t;
           if (!t || !b) { msg.textContent = 'اكتب عنوان التعميم ونصه.'; return; }
           ui.busy(post, true);
           api.x('circular_post', { p_title: t, p_body: b }).then(function () { ui.toast('نُشر التعميم.', 'ok'); c.renderShell('circulars'); }, function (e) { ui.busy(post, false); msg.textContent = c.errMsg(e); });
         });
-        form = h('div', { class: 'card form-grid' }, ui.field('العنوان', title, { wide: true }), ui.field('النص', body, { wide: true }), h('div', { class: 'wide' }, msg, post));
+        form = h('div', { class: 'card form-grid' }, ui.field('نوع التعميم', kind), payBox, ui.field('العنوان', title, { wide: true }), ui.field('النص', body, { wide: true }), h('div', { class: 'wide' }, msg, post));
       }
       api.x('circular_list', {}).then(function (list) {
         list = list || [];
         var unread = list.filter(function (x) { return !x.read; }).length;
         ui.mount(box, [!c.isStaff() && unread ? h('p', { class: 'badge-line' }, 'لديك ' + unread + ' تعميم غير مقروء.') : null,
           list.length ? h('div', { class: 'cards' }, list.map(function (x) {
-            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') }), foot = h('div', { class: 'row-between small' });
+            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') }), foot = h('div', { class: 'row-between small' });
             if (c.isStaff()) {
               var who = h('button', { type: 'button', class: 'btn small' }, 'من قرأه (' + (x.reads || 0) + ')'), out = h('div');
               who.addEventListener('click', function () {

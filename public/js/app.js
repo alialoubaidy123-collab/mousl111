@@ -167,11 +167,53 @@
   }
   function startRefresh() {
     clearInterval(S.timer);
+    liveStart();
     S.timer = setInterval(function () {
       if (document.hidden || !api.getToken() || document.querySelector('.editing, .editing-soft')) return;
       loadData().then(function () { renderView(); }, function () {});
     }, HR.config.refreshSeconds * 1000);
   }
+  // تحديث فوري أثناء الاتصال: القاعدة تبث إشارة «تغيّر جدول كذا» على قناة hr-sync (بلا أي بيانات)،
+  // فيعيد كل جهاز متصل جلب بياناته عبر دواله المحمية خلال ثوانٍ. إذا انقطع الاتصال يعود للتحديث الدوري.
+  var live = { ws: null, hb: null, retry: 0, due: null, ref: 1, lastType: 0 };
+  document.addEventListener('input', function () { live.lastType = Date.now(); }, true);
+  function liveBusy() {
+    if (document.querySelector('.editing, .editing-soft')) return true;
+    if (Date.now() - live.lastType < 20000) return true;
+    var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'checkbox');
+  }
+  function liveKick() {
+    clearTimeout(live.due);
+    live.due = setTimeout(function () {
+      if (!api.getToken() || !S.profile) return;
+      if (liveBusy()) { live.due = setTimeout(liveKick, 5000); return; }
+      loadData().then(function () { if (!liveBusy()) renderView(); }, function () {});
+    }, 1200);
+  }
+  function liveStart() {
+    if (live.ws || !window.WebSocket || !HR.config.supabaseUrl) return;
+    var u = HR.config.supabaseUrl.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(HR.config.anonKey) + '&vsn=1.0.0', ws;
+    try { ws = new WebSocket(u); } catch (e) { return; }
+    live.ws = ws;
+    function send(topic, event, payload) { if (ws.readyState === 1) ws.send(JSON.stringify({ topic: topic, event: event, payload: payload || {}, ref: String(live.ref++) })); }
+    ws.onopen = function () {
+      live.retry = 0;
+      send('realtime:hr-sync', 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false }, access_token: HR.config.anonKey });
+      clearInterval(live.hb); live.hb = setInterval(function () { send('phoenix', 'heartbeat'); }, 25000);
+    };
+    ws.onmessage = function (m) {
+      var j; try { j = JSON.parse(m.data); } catch (e) { return; }
+      if (j && j.event === 'broadcast' && j.payload && j.payload.event === 'changed') liveKick();
+    };
+    ws.onclose = function () {
+      clearInterval(live.hb); live.ws = null;
+      if (!api.getToken()) return;
+      live.retry = Math.min(live.retry + 1, 6); setTimeout(liveStart, 1000 * Math.pow(2, live.retry));
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  function liveStop() { clearInterval(live.hb); if (live.ws) { var w = live.ws; live.ws = null; w.onclose = null; try { w.close(); } catch (e) {} } }
+  HR.live = { start: liveStart, stop: liveStop, _state: live };
   function refreshNow() {
     if (!api.getToken() || !S.profile || document.querySelector('.editing, .editing-soft')) return;
     if (S.lastLoad && Date.now() - S.lastLoad < 15000) return;
@@ -180,7 +222,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNow(); });
   window.addEventListener('online', function () { ui.toast('عاد الاتصال.', 'ok'); refreshNow(); });
   window.addEventListener('offline', function () { ui.toast('انقطع الإنترنت. ستُحدَّث البيانات عند عودته.', 'err'); });
-  function stopTimers() { clearInterval(S.timer); clearTimeout(S.pollTimer); }
+  function stopTimers() { clearInterval(S.timer); clearTimeout(S.pollTimer); liveStop(); }
 
   function logout() { stopTimers(); api.logout().then(function () { S.profile = null; S.data = null; loginScreen(); }); }
   api.onAuthLost = function () { stopTimers(); api.clearToken(); S.profile = null; ui.toast('انتهت الجلسة. سجّل الدخول من جديد.', 'err'); loginScreen(); };
@@ -1033,7 +1075,11 @@
   function getPosition() {
     return new Promise(function (res, rej) {
       if (!navigator.geolocation) return rej(new Error('تحديد الموقع غير متاح.'));
-      navigator.geolocation.getCurrentPosition(function (p) { res(p.coords); }, function () { rej(new Error('تعذّر تحديد موقعك. فعّل GPS واسمح للتطبيق بالموقع.')); }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
+      navigator.geolocation.getCurrentPosition(function (p) { res(p.coords); }, function (er) {
+        rej(new Error(er && er.code === 1 ? 'الموقع غير مسموح لهذا التطبيق. افتح إعدادات الهاتف > التطبيقات > نظام الموارد البشرية > الأذونات، واسمح بالموقع، ثم اضغط «فتح الموقع».'
+          : er && er.code === 2 ? 'الموقع (GPS) مغلق في هاتفك. افتح الموقع من شريط الإعدادات السريعة أعلى الشاشة، ثم اضغط «فتح الموقع».'
+          : 'لم يُحدَّد موقعك في الوقت المحدد. تأكد أن الموقع مفتوح وأنك في مكان مكشوف، ثم أعد المحاولة.'));
+      }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
     });
   }
 
@@ -1041,6 +1087,15 @@
     var video = h('video', { playsinline: true, muted: true, class: 'cam', hidden: true }), stream = null;
     var out = h('div', { class: 'att-out', role: 'status' });
     var btn = h('button', { type: 'button', class: 'btn primary big' }, 'تسجيل الحضور');
+    // الموقع يُطلب ويُفتح عند المباشرة بتسجيل الحضور، ولا يُسجَّل الحضور بدونه. لا تتبّع بعد التسجيل.
+    var locState = h('div', { class: 'loc-state small', role: 'status' }), locBtn = h('button', { type: 'button', class: 'btn small' }, 'فتح الموقع');
+    function showLoc(ok, txt) { locState.className = 'loc-state small ' + (ok ? 'ok' : 'bad'); locState.textContent = txt; locBtn.hidden = !!ok; }
+    function askLoc() {
+      showLoc(false, 'جارٍ فتح الموقع...');
+      getPosition().then(function (c) { showLoc(true, 'الموقع مفتوح (دقة ' + Math.round(c.accuracy) + ' م). تقدر تسجّل حضورك.'); }, function (e) { showLoc(false, errMsg(e)); });
+    }
+    locBtn.addEventListener('click', askLoc);
+    if (isNative() || location.protocol === 'https:') setTimeout(askLoc, 300);
     btn.addEventListener('click', function () {
       ui.busy(btn, true, 'جارٍ تحديد الموقع...'); ui.clear(out);
       var coords;
@@ -1058,9 +1113,9 @@
           else ui.mount(out, h('div', { class: 'bad-box' }, (r && r.error) || 'تعذّر التسجيل.'));
           loadData().then(function () {}, function () {});
         })
-        .catch(function (e) { stopCamera(stream); video.hidden = true; ui.busy(btn, false); ui.mount(out, h('div', { class: 'bad-box' }, errMsg(e))); });
+        .catch(function (e) { stopCamera(stream); video.hidden = true; ui.busy(btn, false); ui.mount(out, h('div', { class: 'bad-box' }, errMsg(e))); if (!coords) showLoc(false, errMsg(e)); });
     });
-    return h('div', { class: 'card section att-card' }, h('h2', null, 'تسجيل الحضور اليومي'),
+    return h('div', { class: 'card section att-card' }, h('h2', null, 'تسجيل الحضور اليومي'), h('div', { class: 'actions' }, locState, locBtn),
       h('p', { class: 'muted' }, isNative() ? 'يتحقق النظام من موقعك ومن وجهك ثم يسجّل حضورك.' : 'تسجيل الحضور يعمل من تطبيق الهاتف الرسمي فقط، لأنه يتحقق من الموقع والوجه.'),
       btn, video, out);
   }
@@ -1116,7 +1171,7 @@
       var L = window.L; L.Icon.Default.imagePath = 'vendor/leaflet/images/';
       var c = sites[0] || { lat: 36.3548, lng: 43.1008 };
       var m = L.map(box, { attributionControl: true }).setView([c.lat, c.lng], 11);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(m);
       sites.forEach(function (st) { L.circle([st.lat, st.lng], { radius: st.radius || 150, color: '#0e5a6b' }).addTo(m).bindPopup(h('div', null, h('strong', null, st.name || 'موقع العمل'), h('div', null, 'نطاق ' + (st.radius || 150) + ' م'))); });
       var pts = [];
       locs.forEach(function (l) {
