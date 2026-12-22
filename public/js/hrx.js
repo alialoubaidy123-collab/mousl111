@@ -2353,14 +2353,24 @@
       api.bioGet(t, t).then(function (res) {
         if (S.profile.employee_id && !c.isStaff()) lateSelf(res || {});
         if (!watch) return;
-        var list = absentNow(res || {}), bar = document.getElementById('abs-bar'), key = 'hr.abs.' + t, seen = {};
+        var bar = document.getElementById('abs-bar'), cfg = (res && res.cfg) || {}, ls = cfg.last_sync ? new Date(cfg.last_sync) : null;
+        // إذا لم تصل بصمات BioTime (برنامج الربط لا يعمل) تصير القائمة كل الموظفين، فنعرض السبب بدل قائمة مضللة
+        if (!ls || Date.now() - ls.getTime() > 60 * 60 * 1000) {
+          if (!bar) { bar = h('div', { id: 'abs-bar', class: 'upd-bar abs-bar', role: 'status' }); document.body.appendChild(bar); }
+          var why = ls ? 'آخر بصمات وصلت من BioTime قبل أكثر من ساعة (' + ls.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' }) + ').' : 'لم تصل أي بصمة من BioTime بعد، لأن برنامج الربط لم يُشغَّل على حاسبة البصمة.';
+          ui.mount(bar, [h('strong', null, 'قائمة «لم يحضروا» متوقفة: '), why + ' شغّل برنامج الربط لتظهر القائمة صحيحة. ', h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('bio'); } }, 'ربط البصمة'), h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إخفاء', onclick: function () { bar.remove(); } }, '✕')]);
+          return;
+        }
+        var list = absentNow(res || {}), key = 'hr.abs.' + t, seen = {};
         try { seen = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
         if (!list.length) { if (bar) bar.remove(); return; }
         var fresh = list.filter(function (x) { return !seen[x.id]; });
         if (!bar) { bar = h('div', { id: 'abs-bar', class: 'upd-bar abs-bar', role: 'status' }); document.body.appendChild(bar); }
         var names = list.map(function (x) { return x.name; }), shown = names.slice(0, 6).join('، ') + (names.length > 6 ? ' و' + (names.length - 6) + ' غيرهم' : '');
         var open = h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('teambio'); } }, 'بصمات اليوم'), hide = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إخفاء', onclick: function () { bar.remove(); } }, '✕');
-        ui.mount(bar, [h('strong', null, 'لم يحضروا بعد (' + list.length + '): '), shown, ' ', open, hide]);
+        var now = new Date(), waTxt = 'لم يحضروا بعد — ' + dayName(t) + ' ' + dmy(t) + ' الساعة ' + now.toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit' }) + ' (' + list.length + '):\n' + list.map(function (x, i) { return (i + 1) + '. ' + x.name; }).join('\n') + '\n— الموارد البشرية';
+        var wa = h('a', { class: 'btn small', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(waTxt.slice(0, 3500)) }, 'إرسال على واتساب');
+        ui.mount(bar, [h('strong', null, 'لم يحضروا بعد (' + list.length + '): '), shown, ' ', open, wa, hide]);
         if (fresh.length) {
           if (HR.sound) HR.sound.play('note');
           if (window.Notification && Notification.permission === 'granted') { try { new Notification('لم يحضروا بعد: ' + fresh.length, { body: fresh.map(function (x) { return x.name; }).slice(0, 8).join('، '), icon: 'img/mark-192.png', tag: 'hr-abs' }); } catch (e) {} }
