@@ -798,23 +798,34 @@
   function viewEmployees() {
     var q = h('input', { type: 'search', placeholder: 'ابحث بالاسم أو القسم' });
     var stSel = ui.select([{ value: 'active', label: 'المستمرون' }, { value: 'left', label: 'المنفكّون' }, { value: '', label: 'الكل' }], 'active');
+    // التقسيم: الأجور اليومية على حدة، ثم الملاك: من لديه سيارة، ومن ليس لديه، ومن لم يُحدَّد
+    var grpSel = ui.select([{ value: 'groups', label: 'مقسّمون: سيارة / بلا سيارة / أجور يومية' }, { value: 'car', label: 'لديهم سيارة فقط' }, { value: 'nocar', label: 'ليس لديهم سيارة فقط' }, { value: 'daily', label: 'الأجور اليومية فقط' }, { value: '', label: 'قائمة واحدة' }], 'groups');
     var out = h('div', { class: 'emp-list' });
+    function grp(e) { return e.employment_type === 'أجر يومي' ? 'daily' : e.has_car === true ? 'car' : e.has_car === false ? 'nocar' : 'unknown'; }
+    var GRP = [['car', '🚗 لديهم سيارة'], ['nocar', 'ليس لديهم سيارة'], ['unknown', 'لم يُحدَّد هل لديه سيارة'], ['daily', '🧾 الأجور اليومية']];
+    function row(e) {
+      var issues = Object.keys(R.validateEmployee(e)).length + (e.gender ? 0 : 1) + (e.edu_level ? 0 : 1);
+      return h('button', { type: 'button', class: 'card emp-row', onclick: function () { openEmployee(e); } },
+        h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, [e.job_title, e.department, e.employment_type === 'أجر يومي' ? (e.has_car === true ? 'أجر يومي · لديه سيارة' : 'أجر يومي') : ''].filter(Boolean).join(' — ')),
+        issues ? h('span', { class: 'pill wait' }, 'بيانات ناقصة') : null);
+    }
     function draw() {
-      var nq = R.normalize(q.value);
+      var nq = R.normalize(q.value), g = grpSel.value;
       var list = employees().filter(function (e) {
         if (stSel.value === 'active' && e.status === 'منفك') return false;
         if (stSel.value === 'left' && e.status !== 'منفك') return false;
+        if (g && g !== 'groups' && grp(e) !== g) return false;
         return !nq || R.normalize(e.full_name).indexOf(nq) >= 0 || R.normalize(e.department).indexOf(nq) >= 0 || R.normalize(e.job_title).indexOf(nq) >= 0;
       }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
-      ui.mount(out, [h('p', { class: 'muted small' }, list.length + ' موظف'), list.map(function (e) {
-        var issues = Object.keys(R.validateEmployee(e)).length + (e.gender ? 0 : 1) + (e.edu_level ? 0 : 1);
-        return h('button', { type: 'button', class: 'card emp-row', onclick: function () { openEmployee(e); } },
-          h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, [e.job_title, e.department].filter(Boolean).join(' — ')),
-          issues ? h('span', { class: 'pill wait' }, 'بيانات ناقصة') : null);
-      })]);
+      if (g !== 'groups') { ui.mount(out, [h('p', { class: 'muted small' }, list.length + ' موظف'), list.map(row)]); return; }
+      ui.mount(out, [h('div', { class: 'stats' }, GRP.map(function (x) { return stat(x[1], list.filter(function (e) { return grp(e) === x[0]; }).length); })),
+        GRP.map(function (x) {
+          var part = list.filter(function (e) { return grp(e) === x[0]; }); if (!part.length) return null;
+          return h('details', { class: 'section emp-group', open: x[0] !== 'unknown' }, h('summary', null, h('strong', null, x[1] + ' (' + part.length + ')')), part.map(row));
+        })]);
     }
-    q.addEventListener('input', debounce(draw, 200)); stSel.addEventListener('change', draw); draw();
-    return h('div', null, isStaff() ? updateRequestCard() : null, isStaff() ? pendingInfoCards() : null, h('div', { class: 'filters' }, q, stSel), out);
+    q.addEventListener('input', debounce(draw, 200)); stSel.addEventListener('change', draw); grpSel.addEventListener('change', draw); draw();
+    return h('div', null, isStaff() ? updateRequestCard() : null, isStaff() ? pendingInfoCards() : null, h('div', { class: 'filters' }, q, stSel, grpSel), out);
   }
 
   function withSuggest(input, getKnown) {
@@ -874,14 +885,21 @@
       Object.keys(F).forEach(function (k) { F[k].setError(errs[k]); });
       if (Object.keys(errs).length) { msg.textContent = 'صحّح الحقول المؤشرة.'; return; }
       ui.busy(btn, true, 'جارٍ الحفظ...');
+      var confirmed = isStaff() && e.employment_type === 'أجر يومي' && row.employment_type === 'ملاك';
       api.op('employees', 'update', row, e.id).then(function () {
         ui.toast('تم حفظ بيانات الموظف.', 'ok');
-        return loadData().then(function () { renderShell('employees'); });
+        return loadData().then(function () {
+          if (!confirmed) { renderShell('employees'); return; }
+          // تثبيت على الملاك: نعرض إعلان التهنئة جاهزاً للتعديل، ولا يُنشر إلا بضغطك
+          var holder = h('div'); ui.mount(document.getElementById('view'), [h('div', { class: 'card section' }, h('h3', null, 'ثُبّت ' + R.cleanText(e.full_name) + ' على الملاك'), h('p', { class: 'muted small' }, 'تقدر تنشر إعلان تهنئة بتثبيته لكل الموظفين، أو ترجع بدون إعلان.'), h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع بدون إعلان')), holder]);
+          X().announceConfirm(empById(e.id) || e, holder);
+        });
       }).catch(function (er) { ui.busy(btn, false); msg.textContent = errMsg(er); });
     } },
       h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('div', { class: 'actions' }, isStaff() ? h('button', { type: 'button', class: 'btn', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), clearanceView(e)); } }, e.clearance ? 'براءة الذمة (' + e.clearance.status + ')' : 'استقالة أو إنهاء خدمات') : null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع'))),
       F.full_name, F.family_name, F.gender, F.edu_level, oldQual, F.university, F.univ_dept, F.specialization, dl,
-      ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', etype), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
+      ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', h('div', null, etype, isStaff() && e.employment_type === 'ملاك' ? h('button', { type: 'button', class: 'btn small', onclick: function () { var holder = document.getElementById('emp-ann') || h('div'); X().announceConfirm(e, holder); } }, '🎉 إعلان تثبيت') : null)), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
+      h('div', { id: 'emp-ann', class: 'wide' }),
       isStaff() ? h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)) : null,
       h('div', { class: 'wide' }, msg, btn));
     if (readOnly) Array.prototype.forEach.call(form.querySelectorAll('input,select'), function (x) { x.disabled = true; });

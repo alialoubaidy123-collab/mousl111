@@ -168,7 +168,10 @@ const approveLabels = await p.$$eval('.leave-card .btn.primary', b => b.map(x =>
 await clickText(p, '.nav-btn', 'تقديم إجازة'); await p.select('form select', 'E4');
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'زمنية'; s.dispatchEvent(new Event('input')); });
 await sleep(200); await shot(p, '04-submit-hourly');
-await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await shot(p, '17-employees-top'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
+await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await shot(p, '17-employees-top');
+const grpOk = await p.evaluate(() => [...document.querySelectorAll('.emp-group summary')].map(x => x.textContent));
+console.log('grpOk', JSON.stringify(grpOk)); if (grpOk.length < 3) errors.push('groups:' + JSON.stringify(grpOk));
+await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
 await sleep(200);
 const greyed = await p.$$eval('.field.greyed', x => x.length);

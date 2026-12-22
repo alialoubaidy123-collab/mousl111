@@ -1286,6 +1286,21 @@
       });
       return b;
     }
+    // إعلان التثبيت على الملاك: عبارات تهنئة جاهزة تُعدَّل، ويُنشر لكل الموظفين بضغطة
+    var CONFIRM = ['🎉 تهنئة: يسرّ الموارد البشرية أن تعلن تثبيت {zm} {full} على الملاك الدائم للقسم. مبارك هذا الإنجاز، ونتمنى {lh} مسيرة مليئة بالنجاح.',
+      '🎉 مبارك التثبيت! {zm} {full} {asbh} من كادر القسم الدائم، تقديراً {ljhd} والتزامه. نتمنى {lh} دوام التوفيق.',
+      '🎉 تهانينا لـ{zm} {full} بمناسبة تثبيته على الملاك. خطوة مستحقة، وإلى مزيد من التميز معاً.'];
+    function confirmText(e, i) {
+      var f = e.gender === 'أنثى', t = CONFIRM[i % CONFIRM.length];
+      if (f) t = t.replace('بمناسبة تثبيته', 'بمناسبة تثبيتها').replace('والتزامه', 'والتزامها');
+      return t.replace(/{zm}/g, f ? 'زميلتنا' : 'زميلنا').replace(/{full}/g, name(e)).replace(/{lh}/g, f ? 'لها' : 'له').replace(/{asbh}/g, f ? 'أصبحت' : 'أصبح').replace(/{ljhd}/g, f ? 'لجهودها' : 'لجهوده');
+    }
+    function announceConfirm(e, holder) {
+      var i = Math.floor(Math.random() * CONFIRM.length), body, other = h('button', { type: 'button', class: 'btn small' }, 'عبارة أخرى');
+      other.addEventListener('click', function () { i++; body.value = confirmText(e, i); });
+      body = annEditor(holder, '🎉 تهنئة بالتثبيت', confirmText(e, i), function () { c.renderShell('employees'); }, h('div', { class: 'actions' }, other));
+      if (holder.scrollIntoView) holder.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     function mapLink(v) {
       v = String(v || '').trim(); if (!v) return '';
       var m = v.match(/(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})/);
@@ -1481,7 +1496,7 @@
         var unread = list.filter(function (x) { return !x.read; }).length;
         ui.mount(box, [!c.isStaff() && unread ? h('p', { class: 'badge-line' }, 'لديك ' + unread + ' تعميم غير مقروء.') : null,
           list.length ? h('div', { class: 'cards' }, list.map(function (x) {
-            var cond = /^🕊️|^تعزية/.test(x.title || ''), greet = /^🎂|^🌟|^تهنئة/.test(x.title || '');
+            var cond = /^🕊️|^تعزية/.test(x.title || ''), greet = /^🎂|^🌟|^🎉|^تهنئة/.test(x.title || '');
             var card = h('div', { 'data-cid': x.id, 'data-kind': cond ? 'cond' : /^الرواتب:/.test(x.title || '') ? 'pay' : 'ann', class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') + (cond ? ' ann-condolence' : '') + (greet ? ' ann-greet' : '') }), foot = h('div', { class: 'row-between small' });
             // الإعلان يحمل رابط خريطة بصيغة ثابتة نبنيها نحن فقط (maps.google.com/?q=رقم,رقم)
             var bodyTxt = String(x.body || ''), mm = bodyTxt.match(/📍 الموقع على الخريطة: (https:\/\/maps\.google\.com\/\?q=-?\d{1,2}\.\d+,-?\d{1,3}\.\d+)\s*$/);
@@ -2554,6 +2569,6 @@
     function probeTrips() { api.tripList(c.today()).then(function () { if (!S.tripReady) { S.tripReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.tripReady = false; }); }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck, announceConfirm: announceConfirm };
   };
 })();
