@@ -1092,11 +1092,29 @@
     var me = S.profile.employee_id, r = role();
     return employees().filter(function (e) {
       if (e.status === 'منفك' || e.id === me) return false;
+      var pick = evalPicked(S.evalMonth || monthNow()); if (pick && pick.indexOf(e.id) < 0) return false; // الموارد البشرية تختار من يُقيَّم هذا الشهر
       if (isStaff() || evalExtra()) return true;
       if (r === 'leader') return e.team_leader_id === me;
       if (r === 'manager') return e.direct_manager_id === me || e.team_leader_id === me;
       return false;
     }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
+  }
+  function evalPicked(month) { var x = (settings().eval_pick || {})[month]; return Array.isArray(x) && x.length ? x : null; }
+  // اختيار الموظفين واحداً واحداً لتقييم الشهر (للموارد البشرية). بلا اختيار = الكل.
+  function evalPickCard(month, done) {
+    var act = employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'ar'); });
+    var cur = evalPicked(month) || [], q = h('input', { type: 'search', placeholder: 'ابحث بالاسم' }), list = h('div', { class: 'pick-list' }), boxes = {};
+    act.forEach(function (e) { var c0 = h('input', { type: 'checkbox', checked: cur.indexOf(e.id) >= 0 }); boxes[e.id] = c0; list.appendChild(h('label', { class: 'check pick-row', 'data-n': R.cleanText(e.full_name) }, c0, ' ' + R.cleanText(e.full_name) + (e.job_title ? ' · ' + e.job_title : ''))); });
+    q.addEventListener('input', function () { var t = R.cleanText(q.value); [].forEach.call(list.children, function (l) { l.hidden = !!t && l.dataset.n.indexOf(t) < 0; }); });
+    var cnt = h('strong', null, String(cur.length)); list.addEventListener('change', function () { cnt.textContent = String(Object.keys(boxes).filter(function (k) { return boxes[k].checked; }).length); });
+    var save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ الاختيار'), clear = h('button', { type: 'button', class: 'btn ghost' }, 'إلغاء الاختيار (تقييم الكل)');
+    function put(ids, b) { var all = Object.assign({}, settings().eval_pick || {}); if (ids.length) all[month] = ids; else delete all[month]; ui.busy(b, true);
+      api.op('settings', 'update', { eval_pick: all }, settings().id).then(function () { ui.toast(ids.length ? 'اختير ' + ids.length + ' موظف للتقييم.' : 'صار التقييم للكل.', 'ok'); return loadData(); }).then(function () { done(); }, function (e) { ui.busy(b, false); ui.toast(errMsg(e), 'err'); }); }
+    save.addEventListener('click', function () { put(Object.keys(boxes).filter(function (k) { return boxes[k].checked; }), save); });
+    clear.addEventListener('click', function () { put([], clear); });
+    return h('details', { class: 'card section' }, h('summary', null, h('strong', null, 'اختيار من يُقيَّم هذا الشهر'), ' ', cur.length ? h('span', { class: 'pill wait' }, cur.length + ' موظف') : h('span', { class: 'pill' }, 'الكل')),
+      q, h('p', { class: 'small' }, 'المختارون: ', cnt), list, h('div', { class: 'actions' }, save, clear),
+      h('p', { class: 'muted small' }, 'القادة والمسؤول المباشر يشوفون بس الموظفين المختارين عند التقييم.'));
   }
   function loadEvals() { return api.rpcRaw('hr_eval_list', { p_employee_id: null }).then(function (x) { S.evals = x || []; return S.evals; }); }
 
@@ -1123,7 +1141,7 @@
       if (m === 'a') { resHead.textContent = 'تدقيق ونضج الموارد البشرية ' + yearSel.value; ui.mount(formBox, null); ui.mount(resBox, hrAudit(yearSel.value)); return; }
       if (m === 'q' || m === 'h') { var n = m === 'q' ? 3 : 6, from = +partSel.value * n; resHead.textContent = partSel.options[partSel.selectedIndex].text + ' ' + yearSel.value; ui.mount(formBox, null); ui.mount(resBox, evalPeriod(yearSel.value, from, n)); return; }
       resHead.textContent = yearly ? 'التقييم السنوي ' + yearSel.value : 'نتائج الشهر';
-      ui.mount(formBox, !yearly && canEvaluate() && role() !== 'management' ? evalForm(monthSel.value, draw) : null);
+      ui.mount(formBox, [!yearly && isStaff() ? evalPickCard(monthSel.value, draw) : null, !yearly && canEvaluate() && role() !== 'management' ? evalForm(monthSel.value, draw) : null]);
       ui.mount(resBox, yearly ? evalYear(yearSel.value) : evalResults(monthSel.value));
     }
     ui.mount(resBox, h('p', { class: 'muted' }, 'جارٍ تحميل التقييمات...'));

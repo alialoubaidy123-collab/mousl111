@@ -304,3 +304,4 @@ html[dir="ltr"] body{direction:ltr}
 .org-node.guard { border-color: #8a6d3b; } .guard-p { text-align: start; }
 .notif-bar { position: fixed; inset-inline: .75rem; inset-block-end: .75rem; z-index: 60; background: var(--surface, #fff); border: 1px solid var(--line, #cfd8dc); border-radius: 12px; padding: .6rem .8rem; display: flex; gap: .6rem; align-items: center; justify-content: space-between; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
 .notif-bar[hidden] { display: none; }
+.pick-list { max-block-size: 50vh; overflow-y: auto; display: grid; gap: .25rem; margin: .5rem 0; } .pick-row[hidden] { display: none; }
