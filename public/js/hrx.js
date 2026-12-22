@@ -1265,11 +1265,12 @@
         });
       });
     }
-    function bioCompute(punches, m) {
+    function bioCompute(punches, m, codeMap) {
       var st = c.settings(), grace = Number(st.late_grace_min); if (!(grace >= 0)) grace = 10;
       var wk = (st.weekend_days || [5]).map(Number), a = m + '-01', end = monthEnd(m), lastDay = end < c.today() ? end : c.today();
       var byCode = {}, unmatched = {}, codeToEmp = {}, maxDate = '';
       act().forEach(function (e) { if (e.biotime_id) codeToEmp[String(e.biotime_id).trim()] = e; });
+      if (codeMap) Object.keys(codeMap).forEach(function (k) { var e = c.empById(codeMap[k]); if (e) codeToEmp[k] = e; });
       punches.forEach(function (p) {
         if (p.date.slice(0, 7) !== m) return;
         if (p.date > maxDate) maxDate = p.date;
@@ -1278,7 +1279,8 @@
         var d = (byCode[e.id] || (byCode[e.id] = {})); (d[p.date] || (d[p.date] = [])).push(p.time);
       });
       var until = maxDate && maxDate < lastDay ? maxDate : lastDay;
-      var rows = act().filter(function (e) { return e.biotime_id; }).map(function (e) {
+      var linked = {}; Object.keys(codeToEmp).forEach(function (k) { linked[codeToEmp[k].id] = true; });
+      var rows = act().filter(function (e) { return linked[e.id]; }).map(function (e) {
         var days = byCode[e.id] || {}, start = hm(e.shift_start) != null ? hm(e.shift_start) : (hm(st.shift_morning) != null ? hm(st.shift_morning) : 540), endT = hm(e.shift_end);
         var lv = c.leaves().filter(function (l) { return l.employee_id === e.id && l.status === R.STATUS.approved && l.type !== 'زمنية'; });
         var r = { employee_id: e.id, work: 0, present: 0, absent: 0, leave: 0, late_n: 0, late_min: 0, early_n: 0, absent_dates: [], late_dates: [] };
@@ -1299,7 +1301,7 @@
         }
         return r;
       });
-      return { month: m, rows: rows, until: until, unmatched: Object.keys(unmatched).map(function (k) { return unmatched[k]; }).sort(function (x, y) { return y.n - x.n; }), notLinked: act().filter(function (e) { return !e.biotime_id; }).length };
+      return { month: m, rows: rows, until: until, unmatched: Object.keys(unmatched).map(function (k) { return unmatched[k]; }).sort(function (x, y) { return y.n - x.n; }), notLinked: act().filter(function (e) { return !linked[e.id]; }).length };
     }
     function bioTable(res) {
       var head = ['الموظف', 'أيام الدوام', 'حضر', 'إجازة', 'غياب', 'مرات التأخير', 'دقائق التأخير', 'خروج مبكر', 'أيام الغياب'];
@@ -1312,7 +1314,7 @@
       var monthSel = ui.select(c.monthsBack(12), c.monthNow()), file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.txt' }), msg = h('div', { class: 'form-msg', role: 'alert' }), out = h('div'), punches = null, fname = '';
       function draw() {
         if (!punches) { var d = bioDoc(monthSel.value); ui.mount(out, d ? showSaved(d) : h('p', { class: 'muted' }, 'لا تقرير محفوظ لهذا الشهر. ارفع ملف BioTime.')); return; }
-        var res = bioCompute(punches, monthSel.value), t = bioTable(res);
+        var res = bioCompute(punches, monthSel.value, codeMap), t = bioTable(res);
         var link = res.unmatched.length ? h('div', { class: 'card section' }, h('h3', null, 'أرقام في الملف غير مربوطة بموظف (' + res.unmatched.length + ')'), h('p', { class: 'muted small' }, 'اربط كل رقم بالموظف مرة واحدة، ويُحفظ في سجله فلا تحتاج ربطه مرة أخرى.'),
           table(['الرقم في البصمة', 'الاسم في البصمة', 'الحركات', 'الموظف'], res.unmatched.slice(0, 80).map(function (u) {
             var sel = h('select', null, h('option', { value: '' }, 'اختر الموظف'), act().filter(function (e) { return !e.biotime_id; }).sort(function (x, y) { return name(x).localeCompare(name(y), 'ar'); }).map(function (e) { return h('option', { value: e.id }, name(e)); }));
@@ -1343,7 +1345,7 @@
       file.addEventListener('change', function () {
         var f = file.files[0]; if (!f) return; msg.textContent = 'جارٍ قراءة الملف...';
         readBioFile(f).then(function (p) {
-          punches = p; fname = f.name; msg.textContent = '';
+          punches = p; codeMap = null; fname = f.name; msg.textContent = '';
           var cnt = {}; p.forEach(function (x) { var k = x.date.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; });
           var best = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x]; })[0];
           if (best && [].some.call(monthSel.options, function (o) { return o.value === best; })) monthSel.value = best;
@@ -1351,9 +1353,107 @@
         }, function (e) { punches = null; msg.textContent = c.errMsg(e); });
       });
       monthSel.addEventListener('change', draw); draw();
-      return h('div', null, h('div', { class: 'card form-grid no-print' }, ui.field('الشهر', monthSel), ui.field('ملف BioTime (Excel أو CSV)', file), h('div', { class: 'wide' }, msg),
+      var pull = h('button', { type: 'button', class: 'btn primary' }, 'سحب الشهر تلقائياً من BioTime'), codeMap = null;
+      pull.addEventListener('click', function () {
+        ui.busy(pull, true); msg.textContent = '';
+        pullMonth(monthSel.value, function (p, map, res) {
+          ui.busy(pull, false);
+          if (!p.length) { msg.textContent = res.cfg && res.cfg.last_sync ? 'لا بصمات لهذا الشهر في النظام.' : 'لم يصل أي سحب من BioTime بعد. اربط حاسبة البصمة من قسم «ربط حاسبة البصمة» أدناه، أو ارفع ملفاً.'; return; }
+          punches = p; codeMap = map; fname = 'سحب تلقائي ' + c.today(); draw();
+        }, function (e) { ui.busy(pull, false); msg.textContent = c.errMsg(e); });
+      });
+      var todayBox = h('div'), linkBox = h('div');
+      bioToday(todayBox); bioLink(linkBox);
+      return h('div', null, h('details', { class: 'card section no-print', open: true }, h('summary', null, 'حضور اليوم من البصمة مع المكان'), todayBox),
+        h('div', { class: 'card form-grid no-print' }, ui.field('الشهر', monthSel), ui.field('ملف BioTime (Excel أو CSV)', file), h('div', { class: 'wide actions' }, pull), h('div', { class: 'wide' }, msg),
         h('p', { class: 'muted small wide' }, 'من BioTime: الحضور ← التقارير ← الحركات (Transaction)، اختر الشهر ثم صدّر Excel. الملف يُقرأ على جهازك، ولا يُحفظ في النظام إلا ملخص التقرير عند ضغط «حفظ».')),
-        h('h2', { class: 'print-only' }, 'تقرير الحضور الشهري'), out);
+        h('h2', { class: 'print-only' }, 'تقرير الحضور الشهري'), out, h('details', { class: 'section no-print' }, h('summary', null, 'ربط حاسبة البصمة وأرقام الموظفين'), linkBox));
+    }
+
+    // ===================== 29ب) السحب التلقائي من BioTime ومكان البصمة =====================
+    function bagDate(t) { var d = new Date(t); return new Date(d.getTime() + 3 * 3600e3).toISOString(); }
+    function pullToPunches(res) {
+      return (res.punches || []).map(function (p) { var s = bagDate(p.t); return { code: String(p.c), date: s.slice(0, 10), time: s.slice(11, 16), area: p.a || '', la: p.la, lo: p.lo }; });
+    }
+    function placeCell(p) {
+      if (!p) return '';
+      var parts = [p.area || ''];
+      var el = h('span', null, parts.join(''));
+      if (p.la != null && p.lo != null) {
+        var a = h('a', { href: 'https://www.openstreetmap.org/?mlat=' + p.la + '&mlon=' + p.lo + '#map=17/' + p.la + '/' + p.lo, target: '_blank', rel: 'noopener', class: 'btn small' }, 'الخريطة');
+        return h('span', null, el, ' ', a);
+      }
+      return el;
+    }
+    function bioToday(box, team) {
+      var t = c.today();
+      ui.mount(box, h('p', { class: 'muted' }, 'جارٍ سحب بصمات اليوم...'));
+      api.bioGet(t, t).then(function (res) {
+        var people = res.people || [], ps = pullToPunches(res), byCode = {};
+        ps.forEach(function (p) { (byCode[p.code] || (byCode[p.code] = [])).push(p); });
+        var onLeave = {}; (res.leaves || []).forEach(function (l) { if (l.type !== 'زمنية') onLeave[l.e] = l.type; });
+        var rows = people.filter(function (x) { return !team || x.leader === team || x.id === team; }).map(function (x) {
+          var mine = (byCode[x.code] || []).sort(function (a, b) { return a.time < b.time ? -1 : 1; }), f = mine[0], l = mine.length > 1 ? mine[mine.length - 1] : null;
+          return { x: x, f: f, l: l, n: mine.length };
+        });
+        var came = rows.filter(function (r) { return r.f; }), notYet = rows.filter(function (r) { return !r.f && !onLeave[r.x.id] && r.x.code; }), noCode = rows.filter(function (r) { return !r.x.code; });
+        var cfg = res.cfg || {}, last = cfg.last_sync ? new Date(cfg.last_sync) : null;
+        ui.mount(box, [
+          h('div', { class: 'stats' }, c.stat('بصموا اليوم', came.length), c.stat('لم يبصموا بعد', notYet.length), c.stat('في إجازة', Object.keys(onLeave).length)),
+          h('p', { class: 'muted small' }, last ? 'آخر سحب من BioTime: ' + last.toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) + (cfg.err ? ' — خطأ: ' + cfg.err : '') : 'لم يصل أي سحب من BioTime بعد. شغّل برنامج الربط على حاسبة البصمة.'),
+          came.length ? table(['الموظف', 'أول بصمة', 'مكانها', 'آخر بصمة', 'مكانها'], came.sort(function (a, b) { return a.f.time < b.f.time ? -1 : 1; }).map(function (r) {
+            return h('tr', null, h('td', null, r.x.name), h('td', { dir: 'ltr' }, r.f.time), h('td', null, placeCell(r.f)), h('td', { dir: 'ltr' }, r.l ? r.l.time : '—'), h('td', null, r.l ? placeCell(r.l) : ''));
+          }), 'report') : h('p', { class: 'muted' }, 'لا بصمات اليوم بعد.'),
+          notYet.length ? h('p', { class: 'small' }, h('strong', null, 'لم يبصموا بعد: '), notYet.map(function (r) { return r.x.name; }).join('، ')) : null,
+          noCode.length && res.me && res.me.staff ? h('p', { class: 'muted small' }, 'موظفون بلا رقم بصمة مربوط: ' + noCode.length + '. اربطهم من «ربط أرقام البصمة» أدناه.') : null]);
+      }, function (e) {
+        var m = c.errMsg(e);
+        ui.mount(box, h('div', { class: 'card' }, h('p', null, /HR_ONLY/.test(String(e && e.message)) || /الموارد البشرية فقط/.test(m) ? 'متابعة بصمات الفريق تعمل بعد أن يوافق علي على تعديل القاعدة الخاص بها.' : m)));
+      });
+    }
+    function bioLink(box) {
+      var t = c.today();
+      api.bioGet(t, t).then(function (res) {
+        var cfg = res.cfg || {}, list = res.bio || [], used = {};
+        list.forEach(function (b) { if (b.emp_id) used[b.emp_id] = b.code; });
+        var keyBtn = h('button', { type: 'button', class: 'btn' }, cfg.has_key ? 'إنشاء مفتاح ربط جديد (يوقف القديم)' : 'إنشاء مفتاح الربط'), keyOut = h('div');
+        keyBtn.addEventListener('click', function () {
+          if (cfg.has_key && !window.confirm('المفتاح الجديد يوقف برنامج الربط حتى تلصقه فيه من جديد. أكمل؟')) return;
+          ui.busy(keyBtn, true);
+          api.bioKey().then(function (k) {
+            ui.busy(keyBtn, false);
+            var code = h('code', { dir: 'ltr', class: 'keybox' }, k.key), cp = h('button', { type: 'button', class: 'btn small' }, 'نسخ المفتاح');
+            cp.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(k.key).then(function () { ui.toast('نُسخ المفتاح.', 'ok'); }); });
+            ui.mount(keyOut, h('div', { class: 'card warn' }, h('p', null, 'انسخ المفتاح الآن والصقه في برنامج الربط على حاسبة البصمة. لن يظهر مرة أخرى، ولا ترسله لأحد.'), code, ' ', cp));
+          }, function (e) { ui.busy(keyBtn, false); ui.toast(c.errMsg(e), 'err'); });
+        });
+        var empOpts = act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+        var tbl = list.length ? table(['الرقم في البصمة', 'الاسم في BioTime', 'بصمات آخر 30 يوماً', 'الموظف'], list.map(function (b) {
+          var sel = h('select', null, h('option', { value: '' }, 'غير مربوط'), empOpts.map(function (e) { var o = h('option', { value: e.id }, name(e)); if (e.id === b.emp_id) o.selected = true; return o; }));
+          sel.addEventListener('change', function () {
+            sel.disabled = true;
+            api.bioMap(b.code, sel.value).then(function () { sel.disabled = false; ui.toast(sel.value ? 'رُبط ' + b.code + '.' : 'أُلغي الربط.', 'ok'); }, function (e) { sel.disabled = false; ui.toast(c.errMsg(e), 'err'); });
+          });
+          return h('tr', null, h('td', { dir: 'ltr' }, b.code), h('td', { dir: 'ltr' }, b.name || ''), h('td', null, String(b.n || 0)), h('td', null, sel));
+        }), 'report') : h('p', { class: 'muted' }, 'تظهر أرقام البصمة هنا بعد أول سحب من BioTime.');
+        ui.mount(box, [h('div', { class: 'card' },
+          h('h3', null, 'ربط حاسبة البصمة بالنظام'),
+          h('p', null, 'الحالة: ', cfg.last_sync ? h('span', { class: 'pill ok' }, 'متصل، آخر سحب ' + new Date(cfg.last_sync).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' })) : h('span', { class: 'pill wait' }, cfg.has_key ? 'المفتاح جاهز، والبرنامج لم يتصل بعد' : 'غير مربوط'), cfg.host ? ' · ' + cfg.host : '', cfg.err ? h('span', { class: 'pill bad' }, ' ' + cfg.err) : null),
+          h('ol', { class: 'small' }, h('li', null, 'نزّل برنامج الربط على الحاسبة التي فيها BioTime: ', (function () { var a = h('a', { download: 'HR-BioSync-1.1.zip' }, 'HR-BioSync-1.1.zip'); a.href = 'downloads/HR-BioSync-1.1.zip'; return a; })()), h('li', null, 'أنشئ مفتاح الربط من هنا وانسخه.'), h('li', null, 'شغّل Setup-BioSync.bat، واكتب حساب مدير BioTime، والصق المفتاح، ثم «اختبار وتشغيل المزامنة».'), h('li', null, 'اربط كل رقم بصمة باسم الموظف مرة واحدة من الجدول أدناه.')),
+          h('p', { class: 'muted small' }, 'البرنامج يسحب البصمات كل دقيقة مع مكانها (اسم الجهاز أو المنطقة، وإحداثيات تطبيق BioTime على الهاتف إن بصم منه). كلمة مرور BioTime تبقى على تلك الحاسبة فقط.'),
+          keyBtn, keyOut), h('div', { class: 'section' }, h('h3', null, 'ربط أرقام البصمة بالموظفين (' + list.length + ')'), tbl)]);
+      }, function (e) { ui.mount(box, h('p', { class: 'muted' }, c.errMsg(e))); });
+    }
+    function pullMonth(m, done, fail) {
+      var a = m + '-01', b = monthEnd(m);
+      api.bioGet(a, b > c.today() ? c.today() : b).then(function (res) {
+        var map = {}; (res.people || []).forEach(function (x) { if (x.code) map[String(x.code)] = x.id; });
+        done(pullToPunches(res), map, res);
+      }, fail);
+    }
+    function viewTeamBio() {
+      var box = h('div'); bioToday(box, c.role() === 'leader' ? S.profile.employee_id : null);
+      return h('div', null, box, h('p', { class: 'muted small' }, 'يظهر وقت بصمة كل فرد من فريقك ومكانها لحظة البصمة فقط. لا يُتابَع الموقع خارج لحظة البصمة.'));
     }
 
     // ===================== 30) سجل العقوبات والإنذارات =====================
@@ -1505,6 +1605,6 @@
     }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio };
   };
 })();

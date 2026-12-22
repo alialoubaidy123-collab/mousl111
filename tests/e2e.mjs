@@ -89,6 +89,15 @@ function rpc(name, body) {
     if (body.p_name === 'chat_list') return [];
     return { ok: true };
   }
+  if (name === 'hr_bio_get') {
+    const ppl = emps.filter(e => e.status !== 'منفك' && (who === 'hr' || e.team_leader_id === 'E0' || e.id === 'E0')).map(e => ({ id: e.id, name: e.full_name, leader: e.team_leader_id, code: ['E4', 'E6', 'E8'].includes(e.id) ? 'B' + e.id.slice(1) : null }));
+    const z = (d, t) => d + 'T' + t + ':00+03:00';
+    const pun = [{ c: 'B4', t: z(today, '08:58'), s: 'Check In', a: 'مكتب الموصل', la: 36.34, lo: 43.13 }, { c: 'B4', t: z(today, '14:02'), s: 'Check Out', a: 'مكتب الموصل' }, { c: 'B6', t: z(today, '09:31'), s: 'Check In', a: 'تطبيق الهاتف', la: 36.2, lo: 43.3 },
+      { c: 'B4', t: z(month + '-01', '09:20'), s: 'Check In', a: 'مكتب الموصل' }];
+    return { me: { role: who, staff: who === 'hr' }, cfg: { last_sync: new Date().toISOString(), has_key: true, host: 'BIO-PC' }, people: ppl, punches: pun.filter(p => ppl.some(x => x.code === p.c)), leaves: [], bio: who === 'hr' ? [{ code: 'B4', name: 'Zaid', emp_id: 'E4', n: 40 }, { code: 'B77', name: 'New Guy', n: 3 }] : null };
+  }
+  if (name === 'hr_bio_key') return { key: 'bio_test_key_123', url: 'x' };
+  if (name === 'hr_bio_op') { saved.push({ name: 'hr_bio_op', body: {} }); return { ok: true }; }
   if (name === 'hr_logout') return null;
   return null;
 }
@@ -177,6 +186,9 @@ for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات 
 // تقرير البصمة: رفع ملف CSV
 await clickText(p, '.nav-btn', 'تقرير البصمة'); { const fi = await p.$('input[type=file]'); await fi.uploadFile('/tmp/biotime-test.csv'); } await sleep(1500); await shot(p, '30-bio');
 newViews.bio = await p.evaluate(() => { const v = document.getElementById('view'); const tr = [...v.querySelectorAll('tbody tr')].map(t => [...t.children].map(x => x.textContent)); return { unmatched: v.textContent.includes('999'), rows: tr.slice(0, 6), msg: (v.querySelector('.form-msg') || {}).textContent }; });
+newViews.bioToday = await p.evaluate(() => { const v = document.getElementById('view'); return { map: [...v.querySelectorAll('a')].filter(a => a.textContent === 'الخريطة').length, place: v.textContent.includes('مكتب الموصل'), dl: !!document.querySelector('a[href="downloads/HR-BioSync-1.1.zip"]') }; });
+await clickText(p, 'button', 'سحب الشهر تلقائياً'); await sleep(500); await shot(p, '34-bio-pull');
+newViews.bioPull = await p.evaluate(() => [...document.querySelectorAll('#view tbody tr')].map(t => t.textContent).filter(t => t.includes('زيد') || t.includes('مصطفى')).slice(0, 3));
 { const b0 = saved.length; await clickText(p, 'button', 'حفظ التقرير في النظام'); await sleep(400); newViews.bioSaved = saved.slice(b0).map(x => x.name + ':' + (x.body.p_op && x.body.p_op.table)); }
 await clickText(p, '.nav-btn', 'الرئيسية'); await sleep(300); await shot(p, '31-home-board'); newViews.board = await p.evaluate(() => document.getElementById('view').textContent.slice(0, 400));
 await clickText(p, '.nav-btn', 'أرشيف الكتب'); await p.evaluate(() => { document.querySelector('details.card').open = true; const i = [...document.querySelectorAll('details.card input[type=text]')]; i[1].value = 'طلب تزويد بأسماء المنتسبين'; i[2].value = 'شركة النبض'; });
@@ -235,6 +247,7 @@ await clickText(p, '.nav-btn', 'الشكاوى'); await p.evaluate(() => { docum
 await clickText(p, 'button', 'إرسال للموارد البشرية'); await sleep(300);
 const anonOk = fb[0].text === 'اقتراح تجريبي' && fb[0].name === null;
 errors.push('circRead:' + circRead + ' swapOk:' + swapOk + ' signOk:' + signOk + ' anonOk:' + anonOk);
+await clickText(p, '.nav-btn', 'بصمات الفريق'); await sleep(500); await shot(p, '35-mobile-teambio'); errors.push('teamBio:' + await p.evaluate(() => document.getElementById('view').textContent.includes('مكتب الموصل')));
 await clickText(p, '.nav-btn', 'ذمتي'); await shot(p, '28-mobile-mycustody'); const myCust = await p.evaluate(() => document.getElementById('view').textContent.includes('شريحة زين')); errors.push('myCust:' + myCust);
 await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
 // تحديث إجباري: القائد يُحوَّل إلى «معلوماتي» ولا يفتح غيرها

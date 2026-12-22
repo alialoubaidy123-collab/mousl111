@@ -211,3 +211,4 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .progress { height: 8px; background: var(--line, #e5e7eb); border-radius: 99px; overflow: hidden; margin: .5em 0; }
 .progress-bar { height: 100%; width: 0; background: var(--ok, #16a34a); }
 .onb .check { align-items: flex-start; }
+.keybox { display: block; word-break: break-all; padding: .5em; background: var(--surface-2, #f3f4f6); border-radius: 6px; margin: .5em 0; }
