@@ -2297,6 +2297,41 @@
     // زر مشاركة على واتساب: يفتح واتساب والنص جاهز، والمستخدم يختار لمن يرسله (لا يُرسل شيء تلقائياً)
     function waBtn(text, label) { return h('a', { class: 'btn small wa-btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(String(text || '').slice(0, 3500)) }, label || 'إرسال على واتساب'); }
 
+    // ===================== الأوفر تايم: للباك اوفيس فقط، يوافق المسؤول المباشر ثم تعتمده الموارد البشرية =====================
+    function isBackOffice(e) { return !!e && /باك|back/i.test([e.job_title, e.actual_role, e.department, e.team_role].join(' ')); }
+    function viewOvertime() {
+      var me = S.profile.employee_id, staff = c.isStaff(), mine = isBackOffice(c.empById(me)) && !staff, box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
+      if (mine) {
+        var d = h('input', { type: 'date', value: c.today() }), hrs = h('input', { type: 'number', min: 0.5, max: 12, step: 0.5, value: 2 }), why = h('input', { type: 'text', maxlength: 300, placeholder: 'مثل: إدخال عقود متأخرة' }),
+          msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال للمسؤول المباشر');
+        go.addEventListener('click', function () {
+          msg.textContent = ''; ui.busy(go, true);
+          api.ot('submit', { p_date: d.value, p_hours: hrs.value, p_reason: R.cleanText(why.value) }).then(function () { ui.toast('أُرسل طلب الأوفر تايم.', 'ok'); c.renderShell('overtime'); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
+        });
+        form = h('div', { class: 'card form-grid section' }, h('h3', { class: 'wide' }, 'طلب أوفر تايم'), ui.field('اليوم', d), ui.field('عدد الساعات', hrs), ui.field('السبب', why, { wide: true }), h('div', { class: 'wide' }, msg, go));
+      }
+      api.ot('list', {}).then(function (list) {
+        list = list || [];
+        function waiting(o) { return o.status === 'معلّق' && (staff || (o.manager_id === me && !o.mgr_status)); }
+        function act0(o) {
+          if (!waiting(o)) return null;
+          var a = h('div', { class: 'actions' });
+          [['موافقة', true], ['رفض', false]].forEach(function (x) {
+            var b = h('button', { type: 'button', class: 'btn small' + (x[1] ? ' primary' : ' ghost') }, staff && x[1] && !o.mgr_status ? 'اعتماد نيابةً' : x[0]);
+            b.addEventListener('click', function () { ui.busy(b, true); api.ot('decide', { p_id: o.id, p_ok: x[1] }).then(function () { ui.toast('تم.', 'ok'); c.renderShell('overtime'); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); }); });
+            a.appendChild(b);
+          });
+          return a;
+        }
+        var total = {}; list.filter(function (o) { return o.status === 'معتمد'; }).forEach(function (o) { var k = o.employee_id + '|' + String(o.date).slice(0, 7); total[k] = (total[k] || 0) + Number(o.hours || 0); });
+        ui.mount(box, list.length ? [table(['اليوم', 'الموظف', 'الساعات', 'السبب', 'المسؤول المباشر', 'الحالة', ''], list.map(function (o) {
+          return h('tr', null, h('td', null, ui.fmtDateAr(o.date)), h('td', null, o.name || name(c.empById(o.employee_id))), h('td', null, String(o.hours)), h('td', null, o.reason || ''),
+            h('td', null, o.mgr_status ? o.mgr_status + (o.mgr_name ? ' — ' + o.mgr_name : '') : 'بانتظاره'), h('td', null, h('span', { class: 'pill ' + (o.status === 'معتمد' ? 'ok' : o.status === 'مرفوض' ? 'bad' : 'wait') }, o.status)), h('td', null, act0(o)));
+        })), staff ? h('p', { class: 'small' }, 'مجموع الساعات المعتمدة لكل موظف في الشهر: ', Object.keys(total).map(function (k) { var p = k.split('|'); return name(c.empById(p[0])) + ' (' + p[1] + '): ' + total[k] + ' ساعة'; }).join('، ') || 'لا شيء بعد') : null]
+          : h('p', { class: 'muted empty' }, 'لا طلبات أوفر تايم.'));
+      }, function (e) { ui.mount(box, h('p', { class: 'muted' }, c.errMsg(e))); });
+      return h('div', null, form, box, h('p', { class: 'muted small' }, 'الأوفر تايم للباك اوفيس فقط. يوافق المسؤول المباشر ثم تعتمده الموارد البشرية، والموارد البشرية تقدر تعتمده نيابةً في أي مرحلة.'));
+    }
     // ===================== ذمم المخزن: حساب المخزن يضيف عهدة لأي موظف ويرى الأسماء فقط =====================
     function probeStore() {
       if (c.isStaff() || !S.profile) return;
@@ -2413,6 +2448,7 @@
     function locPrompt() {
       if (!S.profile || !S.profile.employee_id || c.isStaff() || !navigator.geolocation) return;
       var e = c.empById(S.profile.employee_id), st = c.settings(), start = hm((e && e.shift_start) || st.shift_morning || '09:00'), now = nowBaghdad();
+      if (e && e.no_location) return; // معفى من الموقع
       if (start == null || now < start - 60 || now > start + 9 * 60) return;
       function bar(txt) {
         var b = document.getElementById('loc-bar'); if (!txt) { if (b) b.remove(); return; }
@@ -2616,7 +2652,7 @@
         list = (list || []).filter(function (t) { return t.requested_by !== undefined || true; });
         function mine(t) { // هل الطلب بانتظاري الآن؟
           if (t.status !== R.STATUS.pending) return false;
-          if (staff) return t.mgr_status === 'موافق';
+          if (staff) return true; // الموارد البشرية تعتمد في أي مرحلة نيابةً عن القائد والمسؤول المباشر
           var te = c.empById(t.employee_id) || {};
           if (r === 'leader' && te.team_leader_id === me && te.id !== me) return !t.lead_status && !t.mgr_status;
           if (r === 'manager') return !t.mgr_status && (t.lead_status === 'موافق' || !te.team_leader_id || te.team_leader_id === te.id);
@@ -2650,6 +2686,6 @@
     function probeTrips() { api.tripList(c.today()).then(function () { if (!S.tripReady) { S.tripReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.tripReady = false; }); }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck, announceConfirm: announceConfirm, announceWelcome: announceWelcome, probeStore: probeStore, viewStore: viewStore, storeGrantCard: storeGrantCard, isGuard: isGuard, guardCard: guardCard, isDriver: isDriver };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck, announceConfirm: announceConfirm, announceWelcome: announceWelcome, probeStore: probeStore, viewStore: viewStore, storeGrantCard: storeGrantCard, isGuard: isGuard, guardCard: guardCard, isDriver: isDriver, isBackOffice: isBackOffice, viewOvertime: viewOvertime };
   };
 })();

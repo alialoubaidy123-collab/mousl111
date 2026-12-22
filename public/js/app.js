@@ -399,7 +399,7 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', store: 'ذمم المخزن', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفرق', triprq: 'طلبات الطلعات' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', store: 'ذمم المخزن', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفرق', triprq: 'طلبات الطلعات', overtime: 'الأوفر تايم' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
@@ -416,6 +416,8 @@
     }
     if (!S.advReady) t = t.filter(function (k) { return k !== 'advances'; });
     if (!S.tripReady) t = t.filter(function (k) { return k !== 'triprq'; });
+    var meX = S.profile && empById(S.profile.employee_id);
+    if ((isStaff() || r === 'manager' || X().isBackOffice(meX)) && t.indexOf('overtime') < 0) t.splice(Math.max(0, t.indexOf('-')), 0, 'overtime');
     if (S.storeReady && !isStaff() && t.indexOf('store') < 0) t.splice(Math.max(0, t.indexOf('-')), 0, 'store');
     if (!S.trkReady) t = t.filter(function (k) { return k !== 'track'; }); // تظهر «السلف» بعد تفعيل جدولها في القاعدة فقط
     return t;
@@ -437,6 +439,13 @@
   }
   function isRequired(u) { return !!(u && u.open && String(u.note || '').indexOf(REQ) === 0); }
   function noteText(u) { var n = String((u && u.note) || ''); return n.indexOf(REQ) === 0 ? n.slice(REQ.length) : n; }
+  // إشعار للموظف عند فتح تحديث إجباري لمعلوماته (مرة لكل طلب): صوت + إشعار الجهاز + زر واتساب
+  function updNotify() {
+    var me = S.profile && !isStaff() && empById(S.profile.employee_id); if (!me || !isRequired(me.upd) || me.upd_pending) return;
+    var key = 'hr.updn.' + (me.upd.at || me.upd.opened_at || noteText(me.upd));
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+    notify('تحديث معلوماتك إجباري', 'طلبت الموارد البشرية تحديث معلوماتك' + (noteText(me.upd) ? ': ' + noteText(me.upd) : '') + '. لا يمكنك استخدام النظام قبل الإرسال.', 'hr-upd');
+  }
   function mustUpdate() { var me = S.profile && !isStaff() && empById(S.profile.employee_id); return !!(me && isRequired(me.upd) && !me.upd_pending); }
   function defaultView() {
     if (mustUpdate()) return 'myinfo';
@@ -482,11 +491,12 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests, store: X().viewStore }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests, store: X().viewStore, overtime: X().viewOvertime }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
       !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
+    setTimeout(updNotify, 500);
     ui.mount(v, [askBar, exportBar(), /^(home|attendance)$/.test(S.view) ? [X().myGreeting(), X().eomBanner()] : null, fn()]);
   }
 
@@ -946,6 +956,7 @@
     var etype = ui.select(['ملاك', 'أجر يومي'], e.employment_type || 'ملاك');
     var phone = h('input', { type: 'tel', value: e.phone || '', maxlength: 20, dir: 'ltr' });
     var car = ui.select([{ value: '', label: 'غير محدد' }, { value: 'true', label: 'نعم' }, { value: 'false', label: 'لا' }], e.has_car === true ? 'true' : e.has_car === false ? 'false' : '');
+    var noloc = h('input', { type: 'checkbox', checked: !!e.no_location }); // إعفاء من الموقع: لا متابعة ولا تحقق من موقع العمل عند البصمة (تبقى بصمة الوجه ورفض الموقع المزيف)
     var oldQual = e.qualification ? h('p', { class: 'muted small wide' }, 'الشهادة كما سُجّلت سابقاً: ', e.qualification) : null;
 
     var F = {
@@ -972,7 +983,7 @@
         full_name: full.value, family_name: fam.value, gender: gender.value || null, edu_level: edu.value || null,
         university: uni.value, univ_dept: dept.value, specialization: spec.value,
         job_title: R.cleanText(job.value), department: R.cleanText(wdept.value), employment_type: etype.value,
-        phone: R.cleanText(phone.value), has_car: car.value === '' ? null : car.value === 'true'
+        phone: R.cleanText(phone.value), has_car: car.value === '' ? null : car.value === 'true', no_location: noloc.checked || undefined
       });
       var errs = R.validateEmployee(row, { requireNew: true });
       Object.keys(F).forEach(function (k) { F[k].setError(errs[k]); });
@@ -991,7 +1002,7 @@
     } },
       h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('div', { class: 'actions' }, isStaff() ? h('button', { type: 'button', class: 'btn', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), clearanceView(e)); } }, e.clearance ? 'براءة الذمة (' + e.clearance.status + ')' : 'استقالة أو إنهاء خدمات') : null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع'))),
       F.full_name, F.family_name, F.gender, F.edu_level, oldQual, F.university, F.univ_dept, F.specialization, dl,
-      ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', h('div', null, etype, isStaff() && e.employment_type === 'ملاك' ? h('button', { type: 'button', class: 'btn small', onclick: function () { var holder = document.getElementById('emp-ann') || h('div'); X().announceConfirm(e, holder); } }, '🎉 إعلان تثبيت') : null)), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
+      ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', h('div', null, etype, isStaff() && e.employment_type === 'ملاك' ? h('button', { type: 'button', class: 'btn small', onclick: function () { var holder = document.getElementById('emp-ann') || h('div'); X().announceConfirm(e, holder); } }, '🎉 إعلان تثبيت') : null)), ui.field('الهاتف', phone), ui.field('لديه سيارة', car), ui.field('الموقع', h('label', { class: 'check' }, noloc, ' معفى من الموقع (بلا متابعة ولا موقع عمل عند البصمة)')),
       isStaff() && e.start_date && e.start_date >= R.fmtDate(new Date(Date.now() - 60 * 86400000)) ? h('div', { class: 'wide actions' }, h('button', { type: 'button', class: 'btn small', onclick: function () { X().announceWelcome(e, document.getElementById('emp-ann')); } }, '🌷 إعلان ترحيب بالموظف الجديد')) : null,
       h('div', { id: 'emp-ann', class: 'wide' }),
       isStaff() ? h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)) : null,
@@ -1366,7 +1377,7 @@
     var note = h('input', { type: 'text', maxlength: 200, placeholder: 'ملاحظة تظهر للموظف، مثل: حدّث رقم هاتفك وصورة السيارة' });
     var msg = h('div', { class: 'form-msg', role: 'alert' }), confirmBox = h('div');
     var open = act.filter(function (e) { return e.upd && e.upd.open; }).length;
-    var must = h('input', { type: 'checkbox' });
+    var must = h('input', { type: 'checkbox', checked: true }); // إجباري افتراضياً: يصل للموظف إشعار ولا يستخدم البرنامج قبل الإرسال
     var btn = h('button', { type: 'button', class: 'btn primary' }, 'إرسال طلب التحديث');
     btn.addEventListener('click', function () {
       msg.textContent = '';
@@ -1700,13 +1711,24 @@
     return h('details', { class: 'card section' }, h('summary', null, 'إضافة سيارة لموظف'), h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('السيارة', has), carBox, h('div', { class: 'wide' }, msg, go)),
       h('p', { class: 'muted small' }, isStaff() ? 'معلومات السيارة تُملأ فقط لمن لديه سيارة، وتُضاف مباشرة.' : 'معلومات السيارة تُملأ فقط لمن لديه سيارة. تصل للموارد البشرية وتعتمدها قبل أن تُضاف.'));
   }
+  // إزالة معلومات سيارة موظف: الموارد البشرية أو قائد فريقه فقط، بعد تأكيد يذكر عدد السجلات
+  function carRemoveBtn(e) {
+    var b = h('button', { type: 'button', class: 'btn small danger' }, 'إزالة معلومات السيارة');
+    b.addEventListener('click', function () {
+      var n = ((S.data && S.data.vehicles) || []).filter(function (v) { return v.employee_id === e.id; }).length;
+      if (!window.confirm('إزالة معلومات سيارة ' + R.cleanText(e.full_name) + '؟' + (n ? ' سيُحذف ' + n + ' سجل سيارة.' : '') + ' ويصير «ليس لديه سيارة». لا يمكن التراجع.')) return;
+      ui.busy(b, true);
+      api.carRemove(e.id).then(function (r) { ui.toast('أُزيلت معلومات السيارة' + (r && r.removed ? ' (' + r.removed + ' سجل)' : '') + '.', 'ok'); return loadData(); }).then(function () { renderView(); }, function (er) { ui.busy(b, false); ui.toast(errMsg(er), 'err'); });
+    });
+    return b;
+  }
   function viewVehicles() {
     if (role() === 'leader' && !isStaff()) {
       var me = S.profile.employee_id, team = employees().filter(function (e) { return e.status !== 'منفك' && e.team_leader_id === me; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); });
       return h('div', null, h('div', { class: 'stats' }, stat('أعضاء فريقك', team.length), stat('لديهم سيارة', team.filter(function (e) { return e.has_car === true; }).length), stat('غير محدد', team.filter(function (e) { return e.has_car !== true && e.has_car !== false; }).length)),
         team.length ? carAddForm(team) : h('p', { class: 'muted' }, 'لا أعضاء في فريقك.'),
         h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'الموظف'), h('th', null, 'السيارة'))),
-          h('tbody', null, team.map(function (e) { return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, e.has_car === true ? h('span', { class: 'pill ok' }, 'لديه سيارة') : e.has_car === false ? h('span', { class: 'pill' }, 'لا يملك') : h('span', { class: 'pill wait' }, 'غير محدد'))); })))));
+          h('tbody', null, team.map(function (e) { return h('tr', null, h('td', null, R.cleanText(e.full_name)), h('td', null, e.has_car === true ? h('span', { class: 'pill ok' }, 'لديه سيارة') : e.has_car === false ? h('span', { class: 'pill' }, 'لا يملك') : h('span', { class: 'pill wait' }, 'غير محدد'), ' ', e.has_car === true ? carRemoveBtn(e) : null)); })))));
     }
     if (!isStaff() && !S.teamVehicles) {
       var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ تحميل سيارات الفريق...'));

@@ -95,6 +95,8 @@
     op: function (table, op, row, id) { return withToken('hr_op', { p_op: { table: table, op: op, row: row || {}, id: id || null } }); },
     rpcRaw: function (name, args) { if (!/^hr_(eval_(list|save)|vehicles_team|vehicle_inspect)$/.test(name)) return Promise.reject(new ApiError('دالة غير مسموحة', 0)); return withToken(name, args); },
     carGet: function () { return withToken('hr_car_get', {}); },
+    carRemove: function (emp) { return withToken('hr_car_remove', { p_emp: emp }); },
+    ot: function (name, args) { return withToken('hr_ot', { p_name: name, p_args: args || {} }); },
     custody: function (name, args) { return withToken('hr_custody', { p_name: name, p_args: args || {} }); },
     ann: function (name, args) { return withToken('hr_ann', { p_name: name, p_args: args || {} }); },
     carSubmitFor: function (emp, has, car, photos) { return withToken('hr_car_submit_for', { p_emp: emp, p_has: !!has, p_car: car || null, p_photos: photos || null }); },
