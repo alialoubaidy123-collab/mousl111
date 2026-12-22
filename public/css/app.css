@@ -282,3 +282,17 @@ html[dir="ltr"] body{direction:ltr}
 .yr-sign{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:40px;text-align:center} .yr-sign div{border-top:1px solid #000;padding-top:4px}
 .top-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.back-btn{white-space:nowrap}html[dir="ltr"] .back-btn{transform:scaleX(1)}
 .trk-bar{position:fixed;inset-inline:0;bottom:0;z-index:60;background:#0e5a6b;color:#fff;padding:8px 14px;font-size:13px;text-align:center}@media (max-width:860px){.trk-bar{bottom:64px}}
+.opt-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.opt-row select{max-width:11em}.opt-row input[type=text]{max-width:16em}.car-thumb{display:inline-flex;gap:6px;align-items:center;margin-inline-start:6px}.car-thumb img{height:44px;border-radius:6px;border:1px solid var(--line)}
+/* خريطة المتابعة: نقاط نابضة تتحرك مع كل نبضة */
+.trk-pin { position: relative; }
+.trk-pin .dot { position: absolute; inset: 4px; border-radius: 50%; background: #0e5a6b; border: 2px solid #fff; box-shadow: 0 0 0 1px #0e5a6b; }
+.trk-pin.trip .dot { background: #d9631e; box-shadow: 0 0 0 1px #d9631e; }
+.trk-pin .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(14, 90, 107, .55); animation: trkpulse 1.8s ease-out infinite; }
+.trk-pin.trip .ring { border-color: rgba(217, 99, 30, .55); }
+.trk-pin.fresh .ring { animation-duration: .8s; }
+.trk-pin b { position: absolute; top: 22px; right: 50%; transform: translateX(50%); white-space: nowrap; font: 600 11px/1.2 "IBM Plex Sans Arabic", sans-serif; background: rgba(255,255,255,.9); color: #1d2a2e; padding: 1px 5px; border-radius: 6px; }
+@keyframes trkpulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .trk-pin .ring { animation: none; } }
+.live-stamp { margin-inline-start: 8px; }
+.duty-chip { display: inline-block; background: #d9c8f0; color: #3b2463; border-radius: 10px; padding: 2px 8px; margin: 2px; font-size: .85em; }
+.trip-car-thumb img { max-height: 44px; border-radius: 4px; }

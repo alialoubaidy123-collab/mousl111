@@ -75,7 +75,7 @@ function rpc(name, body) {
     return { token: 'tok-' + who, profile: roleOf[who], trust: 'trust1' };
   }
   if (name === 'hr_me') return roleOf[who];
-  if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
+  if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, duties: [{ id: 'E4_' + today, employee_id: 'E4', date: today, from: '16:00', to: '22:00' }], profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
   if (name === 'hr_eval_list') return evals;
   if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
   if (name === 'hr_trip_list') return tripsRq;
@@ -265,12 +265,16 @@ await p.waitForSelector('.shell'); await clickText(p, '.nav-btn', 'بانتظا�
 const leaderPending = await p.$$eval('.leave-card', x => x.length);
 await clickText(p, '.nav-btn', 'الخطط'); await clickText(p, 'button', 'تصميم خطة جديدة'); await sleep(300);
 await p.evaluate(() => { const cb = [...document.querySelectorAll('label.check')].find(l => l.textContent.includes('السعر')).querySelector('input'); cb.checked = true; cb.dispatchEvent(new Event('change')); });
-await sleep(200); await p.evaluate(() => { const i = [...document.querySelectorAll('.plan-row input')]; i[0].value = 'فرقة الزهراء'; i[0].dispatchEvent(new Event('input')); });
+await sleep(200); await p.evaluate((nm) => { const i = [...document.querySelectorAll('.plan-row input[type=text]')]; i[0].value = 'فرقة الزهراء'; i[0].dispatchEvent(new Event('input')); i[1].value = nm; i[1].dispatchEvent(new Event('input')); }, emps[4].full_name);
 await sleep(300); await shot(p, '22-plan-designer'); { const el = await p.$('.plan-canvas'); if (el) await el.screenshot({ path: path.join(OUT, '23-plan-canvas.png') }); }
 const planCanvasOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); return !!c && c.width === 1080; });
 const sheetOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); const g = c.getContext('2d'); const d = g.getImageData(26, 20 + 62 + 50 + 6, 1, 1).data; const t = g.getImageData(c.width / 2, 40, 1, 1).data;
   return { green: d[0] === 0x92 && d[1] === 0xd0, orange: t[0] === 0xf4 && t[1] === 0xb1, teams: document.body.textContent.includes('توزيع الفرق الحالي'), fill: [...document.querySelectorAll('button')].some(b => b.textContent === 'ملء من فرق القائد'), pdf: [...document.querySelectorAll('button')].some(b => b.textContent === 'تنزيل PDF') }; });
 console.log('sheetOk', JSON.stringify(sheetOk));
+const dutyOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let purple = 0; for (let k = 0; k < d.length; k += 4) if (d[k] === 0xc9 && d[k + 1] === 0xb3 && d[k + 2] === 0xe6) purple++;
+  return { purple: purple > 500, chip: document.body.textContent.includes('خفر '), editor: document.body.textContent.includes('أيام الخفر'), date: true }; });
+console.log('dutyOk', JSON.stringify(dutyOk));
+if (!dutyOk.purple || !dutyOk.chip || !dutyOk.editor) errors.push('duty:' + JSON.stringify(dutyOk));
 await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
 const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
 const leaderBal = await p.evaluate(() => document.body.textContent.includes('الرصيد المتبقي'));
@@ -284,11 +288,15 @@ await clickText(p, '.nav-btn', 'حسابي'); await sleep(300); await shot(p, '4
 const sndRows = await p.$$eval('.snd-row', x => x.length);
 console.log('advOk', JSON.stringify({ bar: advBar, decided: advs[0].status, sndRows }));
 await clickText(p, '.nav-btn', 'طلبات الطلعات'); await sleep(400);
-await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="مثل: تنصيب"]'); i.value = 'تنصيب مشتركين'; });
+await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="مثل: تنصيب"]'); i.value = 'تنصيب مشتركين'; document.querySelector('#view input[placeholder="مثل: كيا ريو"]').value = 'كيا ريو'; document.querySelector('#view input[placeholder="12345"]').value = '54321'; });
 await clickText(p, 'button', 'إرسال الطلب للمسؤول المباشر'); await sleep(500); await shot(p, '45-trip-request');
 await clickText(p, '.nav-btn', 'متابعة الفريق'); await sleep(800); await shot(p, '46-track');
 const trkOk = await p.evaluate(() => ({ bar: (document.getElementById('trk-bar') || {}).textContent || '', rows: document.querySelectorAll('#view tbody tr').length, map: !!document.querySelector('#trk-map.leaflet-container') }));
-console.log('trkOk', JSON.stringify({ trkOk, trips: tripsRq.map(t => t.status + ':' + t.district) }));
+console.log('trkOk', JSON.stringify({ trkOk, trips: tripsRq.map(t => t.status + ':' + t.district + ':' + (t.notes || '')) }));
+if (!tripsRq.some(t => /سيارة شخصية/.test(t.notes || '') && t.car_plate === '54321')) errors.push('tripcar');
+const pinOk = await p.evaluate(async () => { const n = document.querySelectorAll('.trk-pin').length; window.dispatchEvent(new CustomEvent('hr-live-track')); await new Promise(r => setTimeout(r, 3600)); return { n, after: document.querySelectorAll('.trk-pin').length, stamp: (document.querySelector('.live-stamp') || {}).textContent || '' }; });
+console.log('pinOk', JSON.stringify(pinOk));
+if (!pinOk.n || !/مباشر/.test(pinOk.stamp)) errors.push('pins:' + JSON.stringify(pinOk));
 await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(400);
 await p.evaluate(() => { const s = [...document.querySelectorAll('#view select')].find(x => [...x.options].some(o => o.value === 'y')); s.value = 'y'; s.dispatchEvent(new Event('change')); }); await sleep(300); await shot(p, '44-eval-year');
 const yearOk = await p.evaluate(() => { window.print = () => { window.__printed = document.getElementById('print-doc') && document.getElementById('print-doc').textContent.includes('التقرير السنوي'); }; const b = [...document.querySelectorAll('#view button')].find(x => x.textContent === 'التقرير السنوي'); if (b) b.click(); return { rows: document.querySelectorAll('#view tbody tr').length, head: (document.querySelector('#view h2') || {}).textContent }; });

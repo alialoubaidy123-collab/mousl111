@@ -872,6 +872,15 @@
     function designs() { return ((S.data && S.data.plans) || []).filter(function (p) { return p && p.design; }); }
     function planText(pl) {
       var d = pl.design, sh = d.show || {}, lead = c.empById(pl.leader_id);
+      if (d.layout === 'sheet' || d.layout === 'daily') {
+        var mg = d.merge || {}, mv = d.mv || {}, cols = sheetCols(d), dn = dutyNames(pl.date), out = ['*' + (d.title || 'خطة العمل') + '*', dayName(pl.date) + ' ' + dmy(pl.date)];
+        cols.forEach(function (c0) { if (OPT[c0[0]] && mg[c0[0]] && (c0[0] === 'price' ? mv.price : mv[c0[0]])) out.push(c0[1] + ': ' + (c0[0] === 'price' ? cellVal('price', { price: mv.price }) : mv[c0[0]])); });
+        (pl.rows || []).forEach(function (r, i) {
+          out.push(cols.filter(function (c0) { return !(OPT[c0[0]] && mg[c0[0]]); }).map(function (c0) { var v = cellVal(c0[0], r, i); return c0[0] === 'team' ? v : v ? c0[1] + ': ' + v + (isDuty(dn, r[c0[0]]) && /^(lead|tech|driver|promoter)$/.test(c0[0]) ? ' (خفر)' : '') : ''; }).filter(Boolean).join(' — '));
+        });
+        if (d.note) out.push('', d.note);
+        return out.join('\n');
+      }
       var lines = ['*' + (d.title || 'خطة العمل') + '* — ' + pl.date + (lead ? ' — فريق ' + name(lead).split(' ')[0] : '')];
       (pl.rows || []).forEach(function (r, i) {
         var parts = [(i + 1) + '. ' + (r.team || 'فرقة ' + (i + 1))];
@@ -885,49 +894,89 @@
       if (d.note) lines.push('', d.note);
       return lines.join('\n');
     }
-    // شكل «جدول الفريق» كما في خطط الفرق المعتادة: عنوان برتقالي، رؤوس رمادية، صفوف خضراء، وتظليل أصفر لخلية مختارة.
-    var SHEET = { head: '#f4b183', th: '#bfbfbf', row: '#92d050', hl: '#ffff00', line: '#1d1d1d' };
-    function sheetCols(sh) {
-      return [['team', 'ت'], ['lead', 'قائد الفريق / مفيش مفعل'], ['tech', 'مفيش / صاعود'], ['car', 'السيارة']]
-        .concat(sh.promoter ? [['promoter', 'المروّج']] : []).concat(sh.area ? [['area', 'المنطقة']] : []).concat(sh.offer ? [['offer', 'العرض']] : []).concat(sh.price ? [['price', 'السعر']] : []);
+    // ===== الخفر: أيام خفر يحددها قائد الفريق لأعضاء فريقه، وتظهر بلون بنفسجي تلقائياً في خطة ذلك اليوم =====
+    var DUTY_BG = '#c9b3e6';
+    function dutiesOn(dt) { return ((S.data && S.data.duties) || []).filter(function (x) { return x && x.date === dt; }); }
+    function dutyNames(dt) { var o = {}; dutiesOn(dt).forEach(function (x) { var e = c.empById(x.employee_id); if (e) o[R.cleanText(name(e))] = x; }); return o; }
+    function isDuty(names, v) { v = R.cleanText(v || ''); if (!v) return false; if (names[v]) return true; return Object.keys(names).some(function (n) { return n.indexOf(v) === 0 && v.split(' ').length >= 2; }); }
+    function dmy(dt) { var m = String(dt || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '-' + m[2] + '-' + m[1] : String(dt || ''); }
+    var WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    function dayName(dt) { var d = new Date(dt + 'T12:00:00'); return isNaN(d) ? '' : WD[d.getDay()]; }
+    // قالبان بشكل الجداول المعتادة:
+    //  sheet: «Team Leader» — عنوان برتقالي، رؤوس رمادية، صفوف خضراء (جدول أدهم)
+    //  daily: «جدول العمل اليوم (التاريخ)» — عنوان أزرق، عمود TEAM أزرق فاتح، صفوف بلون الخوخ
+    // الأعمدة الاختيارية (المنطقة، المروّج، العروض، السعر) إما لكل تيم، أو قيمة واحدة مدموجة لكل الفرق.
+    var SKIN = {
+      sheet: { head: '#f4b183', th: '#bfbfbf', row: '#92d050', team: '#92d050', hl: '#ffff00', line: '#1d1d1d' },
+      daily: { head: '#9dc3e6', th: '#bdd7ee', row: '#f4b183', team: '#bdd7ee', hl: '#ffff00', line: '#1d1d1d' }
+    };
+    var OPT = { area: 'المنطقة', promoter: 'المروّج', offer_txt: 'العروض', price: 'السعر' };
+    function sheetCols(d) {
+      var sh = d.show || {}, daily = d.layout === 'daily';
+      var base = daily ? [['team', 'TEAM'], ['lead', 'اسم المفعّل'], ['driver', 'اسم السائق']] : [['team', 'ت'], ['lead', 'قائد الفريق / مفيش مفعل'], ['tech', 'مفيش / صاعود'], ['car', 'السيارة']];
+      var opt = (daily ? ['area', 'promoter', 'offer_txt', 'price'] : ['promoter', 'area', 'offer_txt', 'price']).filter(function (k) { return sh[k] || (k === 'offer_txt' && sh.offer); })
+        .map(function (k) { return [k, daily && k === 'area' ? 'منطقة العمل' : OPT[k]]; });
+      return base.concat(opt);
+    }
+    var planImgs = {};
+    function planImg(src) {
+      if (!src) return null;
+      var im = planImgs[src];
+      if (!im) { im = planImgs[src] = new Image(); im.onload = function () { if (HR._planRedraw) HR._planRedraw(); }; im.src = src; }
+      return im.complete && im.naturalWidth ? im : null;
+    }
+    function cellVal(k, r, ri) {
+      if (k === 'price') return r.price ? Number(String(r.price).replace(/[^0-9]/g, '')).toLocaleString('ar-IQ') + ' د.ع' : '';
+      if (k === 'offer_txt') return r.offer_txt || (r.offer ? offerLabel(r.offer) : '');
+      if (k === 'team') return r.team || 'Team ' + (ri + 1);
+      return r[k] || '';
     }
     function sheetCanvas(pl) {
-      var d = pl.design, cols = sheetCols(d.show || {}), rows = pl.rows || [];
-      var W = 1080, top = 20, titleH = 62, thH = 50, rowH = 50, H = top + titleH + thH + rows.length * rowH + (d.note ? 70 : 24);
-      var wts = cols.map(function (c0) { return c0[0] === 'team' ? 0.7 : c0[0] === 'car' ? 0.85 : c0[0] === 'offer' || c0[0] === 'price' ? 0.8 : 1.6; });
+      var d = pl.design, daily = d.layout === 'daily', K = SKIN[daily ? 'daily' : 'sheet'], cols = sheetCols(d), rows = pl.rows || [], mg = d.merge || {}, mv = d.mv || {};
+      var photos = rows.some(function (r) { return r.car_photo; });
+      var W = 1080, top = 20, titleH = 62, thH = 50, rowH = photos ? 64 : 50, H = top + titleH + thH + Math.max(1, rows.length) * rowH + (d.note || Object.keys(dutyNames(pl.date)).length ? 70 : 24);
+      var wts = cols.map(function (c0) { var k = c0[0]; return k === 'team' ? 0.75 : k === 'car' ? (photos ? 1.3 : 0.85) : k === 'price' ? 0.8 : (mg[k] ? 1.3 : 1.4); });
       var sum = wts.reduce(function (a, b) { return a + b; }, 0), x0 = 20, x1 = W - 20, cw = wts.map(function (w) { return (x1 - x0) * w / sum; });
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
-      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.lineWidth = 2; g.strokeStyle = SHEET.line;
-      g.fillStyle = SHEET.head; g.fillRect(x0, top, x1 - x0, titleH); g.strokeRect(x0, top, x1 - x0, titleH);
-      g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 34px "IBM Plex Sans Arabic", sans-serif';
-      g.fillText(d.title || 'Team Leader', W / 2, top + titleH / 2 + 2);
-      function cellText(t, cx, w, y, bold) {
-        g.font = (bold ? '700 ' : '500 ') + '25px "IBM Plex Sans Arabic", sans-serif'; t = String(t || '');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.lineWidth = 2; g.strokeStyle = K.line;
+      g.fillStyle = K.head; g.fillRect(x0, top, x1 - x0, titleH); g.strokeRect(x0, top, x1 - x0, titleH);
+      g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.font = '700 32px "IBM Plex Sans Arabic", sans-serif';
+      var ttl = d.title || (daily ? 'جدول العمل اليوم (' + dmy(pl.date) + ')' : 'Team Leader'), hasDate = ttl.indexOf(dmy(pl.date)) >= 0 || ttl.indexOf(pl.date) >= 0;
+      g.fillText(ttl, W / 2 + (hasDate ? 0 : 60), top + titleH / 2 + 2);
+      if (!hasDate) { g.font = '700 20px "IBM Plex Sans Arabic", sans-serif'; g.textAlign = 'left'; g.fillText(dayName(pl.date) + ' ' + dmy(pl.date), x0 + 14, top + titleH / 2 + 2); g.textAlign = 'center'; }
+      var dn = dutyNames(pl.date), anyDuty = false;
+      function txt(t, cx, w, y, size, bold) {
+        g.font = (bold ? '700 ' : '500 ') + size + 'px "IBM Plex Sans Arabic", sans-serif'; t = String(t || '');
         while (g.measureText(t).width > w - 14 && t.length > 2) t = t.slice(0, -2) + '…';
         g.fillStyle = '#000'; g.fillText(t, cx, y);
       }
-      function rowAt(y, h0, vals, fill, hl, bold) {
-        var x = x1; g.direction = 'rtl';
-        cols.forEach(function (c0, i) {
-          var w = cw[i]; x -= w;
-          g.fillStyle = hl && hl[c0[0]] ? SHEET.hl : fill; g.fillRect(x, y, w, h0); g.strokeRect(x, y, w, h0);
-          cellText(vals[i], x + w / 2, w, y + h0 / 2 + 2, bold || c0[0] === 'team');
-        });
-      }
+      var xs = [], x = x1; cols.forEach(function (c0, i) { x -= cw[i]; xs.push(x); });
       var y = top + titleH;
-      rowAt(y, thH, cols.map(function (c0) { return c0[1]; }), SHEET.th, null, true); y += thH;
-      rows.forEach(function (r, ri) {
-        rowAt(y, rowH, cols.map(function (c0) {
-          var k = c0[0];
-          return k === 'offer' ? offerLabel(r.offer) : k === 'price' ? (r.price ? Number(r.price).toLocaleString('ar-IQ') + ' د.ع' : '') : k === 'team' ? (r.team || 'Team ' + (ri + 1)) : (r[k] || '');
-        }), SHEET.row, r.hl, false);
-        y += rowH;
+      cols.forEach(function (c0, i) { g.fillStyle = K.th; g.fillRect(xs[i], y, cw[i], thH); g.strokeRect(xs[i], y, cw[i], thH); txt(c0[1], xs[i] + cw[i] / 2, cw[i], y + thH / 2 + 2, 22, true); });
+      y += thH;
+      var bodyH = Math.max(1, rows.length) * rowH;
+      cols.forEach(function (c0, i) {
+        var k = c0[0];
+        if (OPT[k] && mg[k]) { // خلية واحدة مدموجة لكل الفرق
+          g.fillStyle = K.row; g.fillRect(xs[i], y, cw[i], bodyH); g.strokeRect(xs[i], y, cw[i], bodyH);
+          txt(k === 'price' ? cellVal('price', { price: mv.price }) : mv[k] || '', xs[i] + cw[i] / 2, cw[i], y + bodyH / 2, 28, true);
+          return;
+        }
+        rows.forEach(function (r, ri) {
+          var yy = y + ri * rowH;
+          var duty = /^(lead|tech|driver|promoter)$/.test(k) && isDuty(dn, r[k]); if (duty) anyDuty = true;
+          g.fillStyle = k === 'team' ? K.team : duty ? DUTY_BG : (r.hl && r.hl[k] ? K.hl : K.row); g.fillRect(xs[i], yy, cw[i], rowH); g.strokeRect(xs[i], yy, cw[i], rowH);
+          var im = (k === 'car' || (daily && k === 'driver')) ? planImg(r.car_photo) : null, tw = cw[i];
+          if (im) { var ih = rowH - 8, iw = Math.min(ih * im.naturalWidth / im.naturalHeight, cw[i] * 0.45); g.drawImage(im, xs[i] + 4, yy + 4, iw, ih); tw = cw[i] - iw - 8; txt(cellVal(k, r, ri), xs[i] + iw + 8 + tw / 2, tw, yy + rowH / 2 + 2, 22, k === 'team'); }
+          else txt(cellVal(k, r, ri), xs[i] + cw[i] / 2, cw[i], yy + rowH / 2 + 2, 22, k === 'team');
+        });
       });
-      if (d.note) { g.textAlign = 'right'; g.direction = 'rtl'; g.font = '400 24px "IBM Plex Sans Arabic", sans-serif'; g.fillStyle = '#333'; g.fillText(d.note.slice(0, 90), x1, y + 36); }
+      if (d.note) { g.textAlign = 'right'; g.font = '400 22px "IBM Plex Sans Arabic", sans-serif'; g.fillStyle = '#333'; g.fillText(d.note.slice(0, 70), x1, y + bodyH + 36); }
+      if (anyDuty) { g.fillStyle = DUTY_BG; g.fillRect(x0, y + bodyH + 22, 26, 22); g.strokeRect(x0, y + bodyH + 22, 26, 22); g.fillStyle = '#000'; g.textAlign = 'left'; g.font = '600 20px "IBM Plex Sans Arabic", sans-serif'; g.fillText('خفر', x0 + 34, y + bodyH + 34); }
       return cv;
     }
     function planCanvas(pl) {
-      if (pl.design && pl.design.layout === 'sheet') return sheetCanvas(pl);
+      if (pl.design && (pl.design.layout === 'sheet' || pl.design.layout === 'daily')) return sheetCanvas(pl);
       var d = pl.design, sh = d.show || {}, th = THEMES.filter(function (t) { return t.k === d.theme; })[0] || THEMES[0], rows = pl.rows || [];
       var cols = [['team', 'الفرقة']].concat(sh.promoter ? [['promoter', 'المروّج']] : []).concat(sh.area ? [['area', 'المنطقة']] : []).concat(sh.offer ? [['offer', 'العرض']] : []).concat(sh.price ? [['price', 'السعر']] : []);
       var W = 1080, rowH = 64, head = 190, H = head + 60 + rows.length * rowH + (d.note ? 90 : 40);
@@ -971,7 +1020,7 @@
       function draw() {
         var lid = sel ? sel.value : leaderIds[0], rows = fromTeam(lid);
         if (!rows.length) return ui.mount(box, h('p', { class: 'muted' }, 'لا توجد فرق مسجّلة لهذا القائد في النظام.'));
-        var cv = sheetCanvas({ date: c.today(), leader_id: lid, design: { layout: 'sheet', title: leaderTitle(lid), show: {} }, rows: rows }); cv.className = 'plan-canvas';
+        var cv = sheetCanvas({ date: c.today(), leader_id: lid, design: { layout: 'sheet', title: leaderTitle(lid), show: {}, merge: {}, mv: {} }, rows: rows }); cv.className = 'plan-canvas';
         var png = h('button', { type: 'button', class: 'btn small' }, 'تنزيل صورة'); png.addEventListener('click', function () { var a = document.createElement('a'); a.download = 'فرق-' + name(c.empById(lid)) + '.png'; a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
         ui.mount(box, [cv, h('div', { class: 'actions' }, png)]);
       }
@@ -984,23 +1033,53 @@
       var meId = S.profile.employee_id, staff = c.isStaff();
       var leaders = staff ? act().filter(function (e) { return e.is_leader; }) : [];
       var leaderSel = staff ? h('select', null, leaders.map(function (e) { return h('option', { value: e.id }, name(e)); })) : null;
-      var pl = existing ? JSON.parse(JSON.stringify(existing)) : { date: c.today(), leader_id: staff ? (leaders[0] && leaders[0].id) : meId, design: { layout: 'sheet', title: '', theme: 'teal', show: { promoter: false, area: false, offer: false, price: false }, note: '' }, rows: [] };
-      if (!pl.design.layout) pl.design.layout = 'cards';
-      if (!pl.design.title) pl.design.title = pl.design.layout === 'sheet' ? leaderTitle(pl.leader_id) : 'خطة العمل اليومية';
+      var pl = existing ? JSON.parse(JSON.stringify(existing)) : { date: c.today(), leader_id: staff ? (leaders[0] && leaders[0].id) : meId, design: { layout: 'sheet', title: '', theme: 'teal', show: {}, merge: {}, mv: {}, note: '' }, rows: [] };
+      var d = pl.design; if (!d.layout) d.layout = 'cards'; d.show = d.show || {}; d.merge = d.merge || {}; d.mv = d.mv || {};
+      if (d.show.offer && d.layout !== 'cards') { d.show.offer_txt = true; }
+      function isTable() { return d.layout === 'sheet' || d.layout === 'daily'; }
+      function autoTitle(lay, lid, dt) { return lay === 'daily' ? 'جدول العمل اليوم (' + dmy(dt) + ')' : lay === 'sheet' ? leaderTitle(lid) : 'خطة العمل اليومية'; }
+      if (!d.title) d.title = autoTitle(d.layout, pl.leader_id, pl.date);
       if (leaderSel && pl.leader_id) leaderSel.value = pl.leader_id;
-      if (!pl.rows.length) pl.rows = pl.design.layout === 'sheet' ? fromTeam(pl.leader_id) : [];
-      if (!pl.rows.length) pl.rows = pl.design.layout === 'sheet' ? [{ team: 'Team 1' }, { team: 'Team 2' }] : [{ team: 'TEAM1' }, { team: 'TEAM2' }];
-      var date = h('input', { type: 'date', value: pl.date }), title = h('input', { type: 'text', maxlength: 60, value: pl.design.title }), theme = ui.select(THEMES.map(function (t) { return { value: t.k, label: t.t }; }), pl.design.theme),
-        note = h('input', { type: 'text', maxlength: 160, value: pl.design.note || '', placeholder: 'ملاحظة أسفل الخطة (اختياري)' }),
-        layout = ui.select([{ value: 'sheet', label: 'جدول الفريق (Team 1، Team 2...)' }, { value: 'cards', label: 'تصميم ملوّن' }], pl.design.layout);
-      var shows = ['promoter', 'area', 'offer', 'price'].map(function (k) { var cb = h('input', { type: 'checkbox', checked: !!pl.design.show[k] }); cb.dataset.k = k; return cb; });
-      var SHOWT = { promoter: 'المروّج', area: 'المنطقة', offer: 'العرض', price: 'السعر' };
-      var rowsBox = h('div'), preview = h('div', { class: 'plan-preview' }), msg = h('div', { class: 'form-msg', role: 'alert' });
+      if (!pl.rows.length) pl.rows = isTable() ? fromTeam(pl.leader_id) : [];
+      if (!pl.rows.length) pl.rows = isTable() ? [{ team: 'Team 1' }, { team: 'Team 2' }] : [{ team: 'TEAM1' }, { team: 'TEAM2' }];
+      var date = h('input', { type: 'date', value: pl.date }), title = h('input', { type: 'text', maxlength: 60, value: d.title }), theme = ui.select(THEMES.map(function (t) { return { value: t.k, label: t.t }; }), d.theme),
+        note = h('input', { type: 'text', maxlength: 160, value: d.note || '', placeholder: 'ملاحظة أسفل الخطة (اختياري)' }),
+        layout = ui.select([{ value: 'sheet', label: 'جدول قائد الفريق (Team Leader)' }, { value: 'daily', label: 'جدول العمل اليوم' }, { value: 'cards', label: 'تصميم ملوّن' }], d.layout);
+      var rowsBox = h('div'), optBox = h('div', { class: 'wide' }), preview = h('div', { class: 'plan-preview' }), msg = h('div', { class: 'form-msg', role: 'alert' }), dutyBox = h('div', { class: 'small' });
+      var themeF = ui.field('لون التصميم', theme);
       function members() { return myTeamMembers(leaderSel ? leaderSel.value : pl.leader_id); }
       function sync() {
-        pl.date = date.value || c.today(); pl.design.title = R.cleanText(title.value) || 'خطة العمل'; pl.design.theme = theme.value; pl.design.layout = layout.value; pl.design.note = R.cleanText(note.value);
-        shows.forEach(function (cb) { pl.design.show[cb.dataset.k] = cb.checked; }); if (leaderSel) pl.leader_id = leaderSel.value;
+        var oldAuto = autoTitle(d.layout, pl.leader_id, pl.date);
+        pl.date = date.value || c.today(); d.theme = theme.value; d.layout = layout.value; d.note = R.cleanText(note.value); if (leaderSel) pl.leader_id = leaderSel.value;
+        if (title.value === oldAuto || !R.cleanText(title.value) || /^جدول العمل اليوم \(|^Team Leader|^خطة العمل اليومية$/.test(title.value)) title.value = autoTitle(d.layout, pl.leader_id, pl.date);
+        d.title = R.cleanText(title.value) || 'خطة العمل';
+        themeF.hidden = isTable();
         var cv = planCanvas(pl); cv.className = 'plan-canvas'; ui.mount(preview, cv);
+        var ds = dutiesOn(pl.date).filter(function (x) { var e = c.empById(x.employee_id); return e && (staff || e.team_leader_id === pl.leader_id || e.id === pl.leader_id); });
+        ui.mount(dutyBox, ds.length ? [h('strong', null, 'خفر ' + dayName(pl.date) + ' ' + dmy(pl.date) + ': '), ds.map(function (x) { return h('span', { class: 'duty-chip' }, name(c.empById(x.employee_id)) + ' ' + (x.from || '') + '–' + (x.to || '')); }), h('span', { class: 'muted' }, ' يتلوّن اسمه بالبنفسجي في الخطة.')]
+          : h('span', { class: 'muted' }, 'لا خفر محدد لهذا اليوم. حدّد أيام الخفر من «أيام الخفر» أسفل الصفحة.'));
+      }
+      HR._planRedraw = function () { if (document.body.contains(preview)) sync(); };
+      // الأعمدة الاختيارية: تظهر أو لا، ولكل تيم أو قيمة واحدة لكل الفرق
+      function drawOpts() {
+        var keys = isTable() ? ['area', 'promoter', 'offer_txt', 'price'] : ['promoter', 'area', 'offer', 'price'];
+        var LBL = { area: 'المنطقة', promoter: 'المروّج', offer_txt: 'العروض', offer: 'العرض', price: 'السعر' };
+        ui.mount(optBox, [h('span', { class: 'field-label' }, 'ما يظهر في خطتك (اختياري):'), keys.map(function (k) {
+          var cb = h('input', { type: 'checkbox', checked: !!d.show[k] });
+          cb.addEventListener('change', function () { d.show[k] = cb.checked; drawOpts(); drawRows(); sync(); });
+          var parts = [h('label', { class: 'check' }, cb, ' ' + LBL[k])];
+          if (isTable() && d.show[k]) {
+            var mode = ui.select([{ value: '', label: 'لكل تيم' }, { value: '1', label: 'واحد لكل الفرق' }], d.merge[k] ? '1' : '');
+            mode.addEventListener('change', function () { d.merge[k] = mode.value === '1'; drawOpts(); drawRows(); sync(); });
+            parts.push(mode);
+            if (d.merge[k]) {
+              var v = h('input', { type: 'text', maxlength: k === 'price' ? 9 : 80, value: d.mv[k] || '', inputmode: k === 'price' ? 'numeric' : null, placeholder: k === 'price' ? 'السعر بالدينار' : LBL[k] + ' لكل الفرق', list: k === 'promoter' ? 'dl-promoters' : null });
+              v.addEventListener('input', function () { d.mv[k] = R.cleanText(v.value); sync(); });
+              parts.push(v);
+            }
+          }
+          return h('div', { class: 'opt-row' }, parts);
+        })]);
       }
       function drawRows() {
         var mem = members(), dl = h('datalist', { id: 'dl-promoters' }, mem.map(function (e) { return h('option', { value: name(e) }); }));
@@ -1009,41 +1088,52 @@
           function inp(k, attrs) { var x = h('input', Object.assign({ type: 'text', value: r[k] || '' }, attrs || {})); x.addEventListener('input', function () { r[k] = R.cleanText(x.value); sync(); }); return x; }
           var off = ui.select(OFFERS, String(r.offer || '')); off.addEventListener('change', function () { r.offer = off.value; sync(); });
           var del = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'حذف الفرقة' }, 'حذف'); del.addEventListener('click', function () { pl.rows.splice(i, 1); drawRows(); sync(); });
-          if (pl.design.layout === 'sheet') {
-            var dlm = 'dl-promoters';
+          if (isTable()) {
+            var dlm = 'dl-promoters', daily = d.layout === 'daily';
             var yl = function (k) { var cb = h('input', { type: 'checkbox', checked: !!(r.hl && r.hl[k]) }); cb.addEventListener('change', function () { r.hl = r.hl || {}; r.hl[k] = cb.checked; sync(); }); return h('label', { class: 'check small' }, cb, ' تظليل أصفر'); };
-            var carIn = inp('car', { maxlength: 30, list: 'dl-cars' });
-            return h('div', { class: 'plan-row card' }, ui.field('ت', inp('team', { maxlength: 30 })),
-              ui.field('قائد الفريق / مفيش مفعل', h('div', null, inp('lead', { list: dlm, maxlength: 60 }), yl('lead'))),
-              ui.field('مفيش / صاعود', h('div', null, inp('tech', { list: dlm, maxlength: 60 }), yl('tech'))),
-              ui.field('السيارة', carIn),
-              pl.design.show.promoter ? ui.field('المروّج', inp('promoter', { list: dlm, maxlength: 60 })) : null,
-              pl.design.show.area ? ui.field('المنطقة', inp('area', { maxlength: 60 })) : null, pl.design.show.offer ? ui.field('العرض', off) : null,
-              pl.design.show.price ? ui.field('السعر (د.ع)', inp('price', { inputmode: 'numeric', maxlength: 9 })) : null, del);
+            // صورة السيارة: تُضاف لكل خطة وتظهر في الجدول
+            var thumb = h('span', { class: 'car-thumb' }), file = h('input', { type: 'file', accept: 'image/*', hidden: true }), pick = h('button', { type: 'button', class: 'btn small' }, r.car_photo ? 'تغيير صورة السيارة' : 'إضافة صورة السيارة');
+            function showThumb() { if (r.car_photo) { var im = h('img', { alt: 'صورة السيارة' }); im.src = r.car_photo; var rm = h('button', { type: 'button', class: 'btn small ghost' }, 'إزالة'); rm.addEventListener('click', function () { delete r.car_photo; drawRows(); sync(); }); ui.mount(thumb, [im, rm]); } else ui.clear(thumb); }
+            pick.addEventListener('click', function () { file.click(); });
+            file.addEventListener('change', function () { var f = file.files[0]; if (!f) return; ui.busy(pick, true); ui.compressImage(f, 16000).then(function (u) { r.car_photo = u; ui.busy(pick, false); drawRows(); sync(); }, function (e) { ui.busy(pick, false); ui.toast(c.errMsg(e), 'err'); }); });
+            showThumb();
+            var opt = function (k, lbl, attrs) { return d.show[k] && !d.merge[k] ? ui.field(lbl, inp(k, attrs)) : null; };
+            return h('div', { class: 'plan-row card' }, ui.field(daily ? 'TEAM' : 'ت', inp('team', { maxlength: 30 })),
+              ui.field(daily ? 'اسم المفعّل' : 'قائد الفريق / مفيش مفعل', h('div', null, inp('lead', { list: dlm, maxlength: 60 }), yl('lead'))),
+              daily ? ui.field('اسم السائق', h('div', null, inp('driver', { list: dlm, maxlength: 60 }), yl('driver')))
+                : ui.field('مفيش / صاعود', h('div', null, inp('tech', { list: dlm, maxlength: 60 }), yl('tech'))),
+              daily ? null : ui.field('السيارة', inp('car', { maxlength: 30, list: 'dl-cars' })),
+              ui.field('صورة السيارة', h('div', null, pick, file, thumb)),
+              opt('area', daily ? 'منطقة العمل' : 'المنطقة', { maxlength: 60 }), opt('promoter', 'المروّج', { list: dlm, maxlength: 60 }),
+              opt('offer_txt', 'العروض', { maxlength: 80 }), opt('price', 'السعر (د.ع)', { inputmode: 'numeric', maxlength: 9 }), del);
           }
-          return h('div', { class: 'plan-row card' }, ui.field('الفرقة', inp('team', { maxlength: 30 })), pl.design.show.promoter ? ui.field('المروّج', inp('promoter', { list: 'dl-promoters', maxlength: 60 })) : null,
-            pl.design.show.area ? ui.field('المنطقة', inp('area', { maxlength: 60 })) : null, pl.design.show.offer ? ui.field('العرض', off) : null,
-            pl.design.show.price ? ui.field('السعر (د.ع)', inp('price', { inputmode: 'numeric', maxlength: 9 })) : null, ui.field('ملاحظة', inp('note', { maxlength: 60 })), del);
+          return h('div', { class: 'plan-row card' }, ui.field('الفرقة', inp('team', { maxlength: 30 })), d.show.promoter ? ui.field('المروّج', inp('promoter', { list: 'dl-promoters', maxlength: 60 })) : null,
+            d.show.area ? ui.field('المنطقة', inp('area', { maxlength: 60 })) : null, d.show.offer ? ui.field('العرض', off) : null,
+            d.show.price ? ui.field('السعر (د.ع)', inp('price', { inputmode: 'numeric', maxlength: 9 })) : null, ui.field('ملاحظة', inp('note', { maxlength: 60 })), del);
         })]);
       }
       [date, title, note].forEach(function (x) { x.addEventListener('input', sync); }); theme.addEventListener('change', sync);
-      layout.addEventListener('change', function () { sync(); drawRows(); });
+      layout.addEventListener('change', function () { sync(); drawOpts(); drawRows(); });
       var fill = h('button', { type: 'button', class: 'btn' }, 'ملء من فرق القائد');
       fill.addEventListener('click', function () {
         var lid = leaderSel ? leaderSel.value : pl.leader_id, rows = fromTeam(lid);
         if (!rows.length) { ui.toast('لم أجد أعضاء فرق (Team 1، Team 2...) لهذا القائد في النظام.', 'err'); return; }
-        pl.rows = rows; title.value = leaderTitle(lid); drawRows(); sync(); ui.toast('مُلئت ' + rows.length + ' فرق من النظام، وتقدر تعدّل أي خلية.', 'ok');
+        if (d.layout === 'daily') rows.forEach(function (r) { r.driver = r.tech; });
+        pl.rows = rows; drawRows(); sync(); ui.toast('مُلئت ' + rows.length + ' فرق من النظام، وتقدر تعدّل أي خلية.', 'ok');
       });
-      shows.forEach(function (cb) { cb.addEventListener('change', function () { sync(); drawRows(); }); });
-      if (leaderSel) leaderSel.addEventListener('change', function () { if (layout.value === 'sheet' && /^Team Leader/.test(title.value)) title.value = leaderTitle(leaderSel.value); drawRows(); sync(); });
-      var add = h('button', { type: 'button', class: 'btn' }, '+ إضافة فرقة'); add.addEventListener('click', function () { pl.rows.push({ team: 'TEAM' + (pl.rows.length + 1) }); drawRows(); sync(); });
+      if (leaderSel) leaderSel.addEventListener('change', function () { drawRows(); sync(); });
+      var add = h('button', { type: 'button', class: 'btn' }, '+ إضافة فرقة'); add.addEventListener('click', function () { pl.rows.push({ team: (isTable() ? 'Team ' : 'TEAM') + (pl.rows.length + 1) }); drawRows(); sync(); });
       var save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ الخطة');
       save.addEventListener('click', function () {
         sync(); msg.textContent = '';
         if (!pl.rows.length) { msg.textContent = 'أضف فرقة واحدة على الأقل.'; return; }
         var bad = pl.rows.filter(function (r) { return r.price && !/^\d{1,9}$/.test(String(r.price).replace(/[,٬\s]/g, '')); });
-        if (bad.length) { msg.textContent = 'اكتب السعر بالأرقام فقط.'; return; }
-        var row = { date: pl.date, groups: (existing && existing.groups) || [], design: pl.design, rows: pl.rows.map(function (r) { return { team: r.team || '', lead: r.lead || '', tech: r.tech || '', car: r.car || '', hl: r.hl && (r.hl.lead || r.hl.tech) ? { lead: !!r.hl.lead, tech: !!r.hl.tech } : undefined, promoter: r.promoter || '', area: r.area || '', offer: r.offer || '', price: r.price ? String(r.price).replace(/[,٬\s]/g, '') : '', note: r.note || '' }; }) };
+        if (bad.length || (d.mv.price && !/^\d{1,9}$/.test(String(d.mv.price).replace(/[,٬\s]/g, '')))) { msg.textContent = 'اكتب السعر بالأرقام فقط.'; return; }
+        var size = JSON.stringify(pl.rows).length; if (size > 600000) { msg.textContent = 'صور السيارات كثيرة أو كبيرة. احذف بعضها ثم احفظ.'; return; }
+        var row = { date: pl.date, groups: (existing && existing.groups) || [], design: d, rows: pl.rows.map(function (r) {
+          return { team: r.team || '', lead: r.lead || '', tech: r.tech || '', driver: r.driver || '', car: r.car || '', car_photo: r.car_photo || undefined,
+            hl: r.hl && (r.hl.lead || r.hl.tech || r.hl.driver) ? { lead: !!r.hl.lead, tech: !!r.hl.tech, driver: !!r.hl.driver } : undefined,
+            promoter: r.promoter || '', area: r.area || '', offer: r.offer || '', offer_txt: r.offer_txt || '', price: r.price ? String(r.price).replace(/[,٬\s]/g, '') : '', note: r.note || '' }; }) };
         if (staff) row.leader_id = pl.leader_id;
         var id = existing ? existing.id : 'design:' + pl.date + ':' + (pl.leader_id || meId);
         ui.busy(save, true);
@@ -1054,7 +1144,6 @@
       var png = h('button', { type: 'button', class: 'btn' }, 'تنزيل صورة'); png.addEventListener('click', function () { sync(); var a = document.createElement('a'); a.download = 'خطة-' + pl.date + '.png'; a.href = planCanvas(pl).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
       var pdf = h('button', { type: 'button', class: 'btn' }, 'تنزيل PDF');
       pdf.addEventListener('click', function () {
-        // طباعة داخل الصفحة نفسها (اختر «حفظ بصيغة PDF» من نافذة الطباعة). سياسة الأمان تمنع النوافذ ذات الأكواد المضمّنة.
         sync(); var old = document.getElementById('print-plan'); if (old) old.remove();
         var img = h('img', { alt: 'خطة ' + pl.date }); img.src = planCanvas(pl).toDataURL('image/png');
         var wrap = h('div', { id: 'print-plan', class: 'print-only' }, img); document.body.appendChild(wrap);
@@ -1064,12 +1153,55 @@
         img.onload = function () { setTimeout(function () { window.print(); setTimeout(function () { if (document.body.classList.contains('printing-plan')) done(); }, 60000); }, 100); };
       });
       var wa = h('button', { type: 'button', class: 'btn' }, 'نسخ نص للواتساب'); wa.addEventListener('click', function () { sync(); (navigator.clipboard ? navigator.clipboard.writeText(planText(pl)) : Promise.reject()).then(function () { ui.toast('نُسخ نص الخطة. الصقه في الواتساب.', 'ok'); }, function () { ui.toast('تعذّر النسخ.', 'err'); }); });
-      drawRows(); setTimeout(sync, 0);
+      drawOpts(); drawRows(); setTimeout(sync, 0);
       return h('div', null,
-        h('div', { class: 'card form-grid' }, leaderSel ? ui.field('الفريق', leaderSel) : null, ui.field('شكل الخطة', layout), ui.field('التاريخ', date), ui.field('عنوان الخطة', title), ui.field('لون التصميم', theme), ui.field('ملاحظة', note, { wide: true }),
-          h('div', { class: 'wide' }, h('span', { class: 'field-label' }, 'ما يظهر في خطتك (اختياري): '), shows.map(function (cb) { return h('label', { class: 'check' }, cb, ' ' + SHOWT[cb.dataset.k]); }))),
-        h('h3', null, 'الفرق'), rowsBox, h('div', { class: 'actions section' }, add, fill, save, png, pdf, wa), msg,
+        h('div', { class: 'card form-grid' }, leaderSel ? ui.field('الفريق', leaderSel) : null, ui.field('شكل الخطة', layout), ui.field('التاريخ', date), ui.field('عنوان الخطة', title), themeF, ui.field('ملاحظة', note, { wide: true }), optBox),
+        h('h3', null, 'الفرق'), dutyBox, rowsBox, h('div', { class: 'actions section' }, add, fill, save, png, pdf, wa), msg,
         h('h3', null, 'المعاينة'), preview);
+    }
+    // محرر أيام الخفر: القائد لأعضاء فريقه، المسؤول المباشر لفرقه، والموارد البشرية للكل
+    function dutyEditor() {
+      var r = c.role(), staff = c.isStaff(), me = S.profile.employee_id;
+      var pool = act().filter(function (e) {
+        if (staff) return true;
+        if (e.id === me) return false;
+        if (r === 'leader') return e.team_leader_id === me;
+        if (r === 'manager') { var L = c.empById(e.team_leader_id); return e.direct_manager_id === me || (L && L.direct_manager_id === me); }
+        return false;
+      }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+      if (!pool.length) return null;
+      var emp = h('select', { multiple: true, size: Math.min(8, pool.length) }, pool.map(function (e) { return h('option', { value: e.id }, name(e) + (e.team_role ? ' — ' + e.team_role : '')); }));
+      var day = h('input', { type: 'date', value: c.today(), min: c.today() }), days = [], chips = h('div');
+      var from = h('input', { type: 'time', value: '16:00' }), to = h('input', { type: 'time', value: '22:00' }), note = h('input', { type: 'text', maxlength: 100, placeholder: 'ملاحظة (اختياري)' });
+      var msg = h('div', { class: 'form-msg', role: 'alert' }), addDay = h('button', { type: 'button', class: 'btn small' }, '+ إضافة اليوم'), go = h('button', { type: 'button', class: 'btn primary' }, 'حفظ أيام الخفر');
+      function drawChips() { ui.mount(chips, days.length ? days.map(function (d0, i) { var x = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إزالة' }, '✕'); x.addEventListener('click', function () { days.splice(i, 1); drawChips(); }); return h('span', { class: 'duty-chip' }, dayName(d0) + ' ' + dmy(d0), x); }) : h('span', { class: 'muted small' }, 'لم تُضف أياماً بعد.')); }
+      addDay.addEventListener('click', function () { var v = day.value; if (!v) return; if (v < c.today()) { msg.textContent = 'لا يمكن تحديد خفر في يوم مضى.'; return; } if (days.indexOf(v) < 0) days.push(v); days.sort(); drawChips(); });
+      go.addEventListener('click', function () {
+        msg.textContent = '';
+        var ids = [].filter.call(emp.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+        if (!ids.length) { msg.textContent = 'اختر موظفاً واحداً على الأقل.'; return; }
+        if (!days.length && day.value) days.push(day.value);
+        if (!days.length) { msg.textContent = 'أضف يوماً واحداً على الأقل.'; return; }
+        if (!from.value || !to.value) { msg.textContent = 'حدّد وقت بداية الخفر ونهايته.'; return; }
+        var jobs = []; ids.forEach(function (id) { days.forEach(function (d0) { jobs.push([id, d0]); }); });
+        if (jobs.length > 120) { msg.textContent = 'كثير دفعة واحدة. قسّمها على دفعات (120 كحد أقصى).'; return; }
+        ui.busy(go, true); var ok = 0, bad = [];
+        jobs.reduce(function (pr, j) { return pr.then(function () { return api.call('duty_set', { p_emp: j[0], p_date: j[1], p_from: from.value, p_to: to.value, p_note: R.cleanText(note.value) }).then(function () { ok++; }, function (e) { bad.push(name(c.empById(j[0])) + ' ' + dmy(j[1]) + ': ' + c.errMsg(e)); }); }); }, Promise.resolve())
+          .then(function () { ui.toast('حُفظ ' + ok + ' خفر' + (bad.length ? '، وتعذّر ' + bad.length : '') + '.', bad.length ? 'err' : 'ok'); if (bad.length) ui.toast(bad.slice(0, 3).join(' · '), 'err'); return c.loadData(); })
+          .then(function () { c.renderShell('plans'); });
+      });
+      var up = ((S.data && S.data.duties) || []).filter(function (x) { return x && x.date >= c.today() && pool.some(function (e) { return e.id === x.employee_id; }); }).sort(function (a, b) { return (a.date + a.from).localeCompare(b.date + b.from); });
+      var list = up.length ? table(['اليوم', 'الموظف', 'الوقت', 'ملاحظة', ''], up.slice(0, 80).map(function (x) {
+        var del = h('button', { type: 'button', class: 'btn small ghost' }, 'حذف');
+        del.addEventListener('click', function () { ui.busy(del, true); api.call('duty_del', { p_id: x.id }).then(function () { ui.toast('حُذف الخفر.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('plans'); }, function (e) { ui.busy(del, false); ui.toast(c.errMsg(e), 'err'); }); });
+        return h('tr', null, h('td', null, dayName(x.date) + ' ' + dmy(x.date)), h('td', null, h('span', { class: 'duty-chip' }, name(c.empById(x.employee_id)))), h('td', null, (x.from || '') + '–' + (x.to || '')), h('td', null, x.note || ''), h('td', null, del));
+      })) : h('p', { class: 'muted' }, 'لا أيام خفر قادمة.');
+      drawChips();
+      return h('div', { class: 'card section' }, h('h3', null, 'أيام الخفر'),
+        h('div', { class: 'form-grid' }, ui.field('الموظفون (اضغط مطولاً أو Ctrl لاختيار أكثر من واحد)', emp, { wide: true }), ui.field('اليوم', h('div', null, day, ' ', addDay)), ui.field('الأيام المختارة', chips),
+          ui.field('من الساعة', from), ui.field('إلى الساعة', to), ui.field('ملاحظة', note, { wide: true }), h('div', { class: 'wide' }, msg, go)),
+        h('p', { class: 'muted small' }, 'يظهر الخفر بلون بنفسجي في خطة ذلك اليوم تلقائياً، ويُسمح لصاحبه بتسجيل الحضور في العطلة وبوقت الخفر.'),
+        h('h4', null, 'الخفر القادم'), list);
     }
     function viewPlanDesigns() {
       var r = c.role(), staff = c.isStaff(), me = S.profile.employee_id;
@@ -1081,7 +1213,7 @@
       if (newBtn) newBtn.addEventListener('click', function () { ui.mount(box, planDesigner(null)); });
       var leaderIds = r === 'leader' ? [me] : act().filter(function (e) { return e.is_leader; }).map(function (e) { return e.id; });
       return h('div', null, h('div', { class: 'actions section' }, newBtn, staff ? h('a', { class: 'btn', href: 'https://mousl111.netlify.app/plan.html', target: '_blank', rel: 'noopener' }, 'صفحة الخطط الحالية') : null),
-        box, leaderIds.length ? teamsSheetView(leaderIds) : null,
+        box, leaderIds.length ? teamsSheetView(leaderIds) : null, dutyEditor(),
         h('h2', null, 'الخطط المصممة'),
         list.length ? table(['التاريخ', 'الفريق', 'العنوان', 'الفرق', ''], list.slice(0, 40).map(function (p) {
           var b = h('button', { type: 'button', class: 'btn small' }, canEdit(p) ? 'فتح وتعديل' : 'عرض');
@@ -2065,25 +2197,40 @@
     function trkStart() { if (trk.timer) return; trkCheck(); trk.timer = setInterval(trkCheck, 60 * 1000); }
     function ago(at) { var m = Math.round((Date.now() - new Date(at).getTime()) / 60000); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' دقيقة' : 'قبل ' + Math.floor(m / 60) + ' ساعة'; }
     function viewTrack() {
-      var box = h('div', { class: 'map', id: 'trk-map' }), list = h('div'), m = null, layer = null;
-      function draw(pts) {
+      var box = h('div', { class: 'map', id: 'trk-map' }), list = h('div'), m = null, layer = null, pins = {}, mode = 'now', fitted = false, lastAt = {};
+      var stamp = h('span', { class: 'muted small live-stamp' }, '');
+      function base() {
         ui.loadCss('vendor/leaflet/leaflet.css');
         return ui.loadScript('vendor/leaflet/leaflet.js').then(function () {
           var L = window.L; L.Icon.Default.imagePath = 'vendor/leaflet/images/';
           if (!m) { m = L.map(box).setView([36.3548, 43.1008], 10); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(m); }
-          if (layer) layer.remove(); layer = L.layerGroup().addTo(m);
-          return { L: L, layer: layer, m: m };
+          if (!layer) layer = L.layerGroup().addTo(m);
+          return L;
         });
       }
+      function pulseIcon(L, x, fresh) {
+        var first = (name(c.empById(x.employee_id)) || '').split(' ')[0];
+        return L.divIcon({ className: 'trk-pin' + (x.reason === 'trip' ? ' trip' : '') + (fresh ? ' fresh' : ''), iconSize: [22, 22], iconAnchor: [11, 11],
+          html: '<span class="dot"></span><span class="ring"></span><b>' + first.replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }) + '</b>' });
+      }
       function showNow() {
+        mode = 'now';
         api.trk('now', {}).then(function (rows) {
           rows = rows || [];
-          draw().then(function (g) {
-            var pts = [];
-            rows.forEach(function (x) { pts.push([x.lat, x.lng]); g.L.marker([x.lat, x.lng]).addTo(g.layer).bindPopup(h('div', null, h('strong', null, name(c.empById(x.employee_id))), h('div', null, (x.reason === 'trip' ? 'طلعة' : 'دوام') + ' · ' + ago(x.at)))); });
-            if (pts.length) g.m.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
-            setTimeout(function () { g.m.invalidateSize(); }, 200);
+          if (!document.body.contains(box)) return;
+          base().then(function (L) {
+            var seen = {}, pts = [];
+            rows.forEach(function (x) {
+              var id = x.employee_id, ll = [x.lat, x.lng], fresh = lastAt[id] && lastAt[id] !== x.at; seen[id] = 1; pts.push(ll); lastAt[id] = x.at;
+              var pop = name(c.empById(id)) + ' · ' + (x.reason === 'trip' ? 'طلعة' : 'دوام') + ' · ' + ago(x.at);
+              if (pins[id]) { pins[id].setLatLng(ll); pins[id].setIcon(pulseIcon(L, x, fresh)); pins[id].setPopupContent(pop); }
+              else pins[id] = L.marker(ll, { icon: pulseIcon(L, x, false) }).addTo(layer).bindPopup(pop);
+            });
+            Object.keys(pins).forEach(function (id) { if (!seen[id]) { layer.removeLayer(pins[id]); delete pins[id]; } });
+            if (pts.length && !fitted) { m.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }); fitted = true; }
+            setTimeout(function () { m.invalidateSize(); }, 200);
           });
+          stamp.textContent = '● مباشر · آخر تحديث ' + new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           ui.mount(list, rows.length ? table(['الموظف', 'آخر نبضة', 'السبب', ''], rows.map(function (x) {
             var b = h('button', { type: 'button', class: 'btn small' }, 'المسار اليوم');
             b.addEventListener('click', function () { showPath(x.employee_id); });
@@ -2091,19 +2238,31 @@
           })) : h('p', { class: 'muted' }, 'لا أحد تحت المتابعة الآن. تبدأ المتابعة بعد تسجيل الحضور، أو مع بداية طلعة معتمدة.'));
         }, function (e) { ui.mount(list, h('p', { class: 'muted' }, c.errMsg(e))); });
       }
+      var pathLine = null;
       function showPath(emp) {
+        mode = 'path';
         api.trk('path', { p_emp: emp }).then(function (pts) {
           pts = pts || [];
-          draw().then(function (g) {
+          base().then(function (L) {
+            Object.keys(pins).forEach(function (id) { layer.removeLayer(pins[id]); delete pins[id]; }); if (pathLine) layer.removeLayer(pathLine);
             var ll = pts.map(function (x) { return [x.lat, x.lng]; });
-            if (ll.length) { g.L.polyline(ll, { color: '#0e5a6b', weight: 4 }).addTo(g.layer); g.L.marker(ll[ll.length - 1]).addTo(g.layer).bindPopup(name(c.empById(emp)) + ' · ' + ago(pts[pts.length - 1].at)).openPopup(); g.m.fitBounds(ll, { padding: [30, 30], maxZoom: 15 }); }
+            if (ll.length) { pathLine = L.polyline(ll, { color: '#0e5a6b', weight: 4 }).addTo(layer); pins[emp] = L.marker(ll[ll.length - 1], { icon: pulseIcon(L, pts[pts.length - 1], false) }).addTo(layer).bindPopup(name(c.empById(emp)) + ' · ' + ago(pts[pts.length - 1].at)).openPopup(); m.fitBounds(ll, { padding: [30, 30], maxZoom: 15 }); }
           });
         }, function (e) { ui.toast(c.errMsg(e), 'err'); });
       }
-      var again = h('button', { type: 'button', class: 'btn small' }, 'تحديث'); again.addEventListener('click', showNow);
+      // تحديث فوري مع كل نبضة تصل (عبر الاتصال المباشر)، وتحديث احتياطي كل 30 ثانية
+      var due = null, last = 0;
+      function kick() {
+        if (!document.body.contains(box)) { window.removeEventListener('hr-live-track', kick); clearInterval(tick); return; }
+        if (due) return;
+        due = setTimeout(function () { due = null; last = Date.now(); if (mode === 'now') showNow(); }, Math.max(300, last + 3000 - Date.now()));
+      }
+      window.addEventListener('hr-live-track', kick);
+      var tick = setInterval(kick, 30000);
+      var again = h('button', { type: 'button', class: 'btn small' }, 'كل الفريق الآن'); again.addEventListener('click', function () { if (pathLine) { layer.removeLayer(pathLine); pathLine = null; } fitted = false; showNow(); });
       setTimeout(showNow, 0);
-      return h('div', null, h('div', { class: 'actions' }, again), box, list,
-        h('p', { class: 'muted small' }, 'المتابعة أثناء الدوام بعد تسجيل الحضور، وأثناء الطلعات المعتمدة فقط. قائد الفريق يرى فريقه، والموارد البشرية الكل. تُحذف النبضات بعد 30 يوماً. من المتصفح قد تتوقف النبضات إذا أُغلقت الصفحة أو قُفل الهاتف.'));
+      return h('div', null, h('div', { class: 'actions' }, again, stamp), box, list,
+        h('p', { class: 'muted small' }, 'تتحرك النقاط على الخريطة فوراً مع كل نبضة موقع تصل (نحو كل دقيقتين لكل موظف). المتابعة أثناء الدوام بعد تسجيل الحضور، وأثناء الطلعات المعتمدة فقط. قائد الفريق يرى فريقه، والموارد البشرية الكل. تُحذف النبضات بعد 30 يوماً. من المتصفح قد تتوقف النبضات إذا أُغلقت الصفحة أو قُفل الهاتف.'));
     }
 
     // ===================== طلب طلعة خارج الموصل: القائد يقدّم ← المسؤول المباشر ← الموارد البشرية =====================
@@ -2123,17 +2282,35 @@
           t1 = h('input', { type: 'time', value: '09:00' }), t2 = h('input', { type: 'time', value: '15:00' }),
           comp = h('select', { multiple: true, size: 5 }, team.map(function (e) { return h('option', { value: e.id }, name(e)); })),
           msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب للمسؤول المباشر');
+        // نوع السيارة: سيارة الشركة أو سيارة شخصية لأحد أعضاء الفريق (معلوماتها تُملأ فقط إذا وُجدت سيارة)
+        var ctype = ui.select([{ value: 'personal', label: 'سيارة شخصية' }, { value: 'company', label: 'سيارة الشركة' }, { value: '', label: 'بدون سيارة' }], 'personal');
+        var cowner = ui.select(team.map(function (e) { return { value: e.id, label: name(e) }; }), me), cmodel = h('input', { type: 'text', maxlength: 40, placeholder: 'مثل: كيا ريو' }),
+          cplate = h('input', { type: 'text', maxlength: 12, dir: 'ltr', inputmode: 'numeric', placeholder: '12345' }), ccolor = h('input', { type: 'text', maxlength: 20 });
+        var mineCar = ((S.data && S.data.vehicles) || []).filter(function (v) { return v.employee_id === me; })[0];
+        function fillMine() { var v = cowner.value === me ? mineCar : null; if (v) { cmodel.value = v.model || ''; cplate.value = v.plate_number || ''; ccolor.value = v.color || ''; } }
+        cowner.addEventListener('change', fillMine); fillMine();
+        var carBox = h('div', { class: 'form-grid wide' }, ui.field('صاحب السيارة', cowner), ui.field('نوع السيارة', cmodel), ui.field('رقم السيارة', cplate), ui.field('اللون', ccolor));
+        ctype.addEventListener('change', function () { carBox.hidden = !ctype.value; cowner.parentNode.hidden = ctype.value !== 'personal'; });
         go.addEventListener('click', function () {
           msg.textContent = '';
           if (R.cleanText(purpose.value).length < 3) { msg.textContent = 'اكتب غرض الطلعة.'; return; }
           if (d2.value && d2.value < d1.value) { msg.textContent = 'تاريخ العودة قبل تاريخ الذهاب.'; return; }
+          var car = null;
+          if (ctype.value) {
+            var plate = R.cleanText(cplate.value), model = R.cleanText(cmodel.value);
+            if (ctype.value === 'personal' && (!model || !/^[0-9٠-٩]{1,8}$/.test(plate))) { msg.textContent = 'للطلعة بسيارة شخصية: اكتب نوع السيارة ورقمها بالأرقام.'; return; }
+            car = { car_type: ctype.value, car_owner_id: ctype.value === 'personal' ? cowner.value : '', car_model: model, car_plate: plate, car_color: R.cleanText(ccolor.value) };
+            car.notes = (ctype.value === 'personal' ? 'سيارة شخصية: ' + name(c.empById(cowner.value)) : 'سيارة الشركة') + (model ? ' · ' + model : '') + (car.car_color ? ' ' + car.car_color : '') + (plate ? ' · رقم ' + plate : '');
+            if (ctype.value === 'personal' && cowner.value === me && mineCar && mineCar.id) car.vehicle_id = mineCar.id;
+          }
           ui.busy(go, true);
-          api.tripSubmit({ employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
-            companions: [].filter.call(comp.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) })
+          api.tripSubmit(Object.assign({ employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
+            companions: [].filter.call(comp.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) }, car || {}))
             .then(function () { ui.toast('أُرسل طلب الطلعة إلى المسؤول المباشر.', 'ok'); c.renderShell('triprq'); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
         });
         form = h('div', { class: 'card form-grid section' }, h('h3', { class: 'wide' }, 'طلب طلعة خارج الموصل'), ui.field('المسؤول عن الطلعة', emp), ui.field('الوجهة', dist), ui.field('الغرض', purpose, { wide: true }),
           ui.field('تاريخ الذهاب', d1), ui.field('تاريخ العودة', d2), ui.field('وقت الخروج', t1), ui.field('وقت العودة', t2), ui.field('المرافقون', comp, { wide: true }),
+          ui.field('السيارة', ctype), carBox,
           h('p', { class: 'muted small wide' }, 'يمر الطلب على المسؤول المباشر ثم الموارد البشرية. بعد الاعتماد تبدأ متابعة الطلعة تلقائياً في وقتها.'), h('div', { class: 'wide' }, msg, go));
       }
       api.tripList(null).then(function (list) {
@@ -2147,7 +2324,7 @@
         var wait = list.filter(mine), rest = list.filter(function (t) { return !mine(t); });
         function row(t, act0) {
           return h('tr', null, h('td', null, ui.fmtDateAr(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' ← ' + ui.fmtDateAr(t.end_date) : '')), h('td', null, t.district || ''), h('td', null, name(c.empById(t.employee_id))),
-            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')),
+            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')), h('td', null, t.notes || ''),
             h('td', null, h('span', { class: 'pill ' + (t.status === R.STATUS.approved ? 'ok' : t.status === R.STATUS.rejected ? 'bad' : 'wait') }, tripStage(t))), h('td', null, act0 || null));
         }
         function decide(t) {
@@ -2163,7 +2340,7 @@
           });
           return d;
         }
-        var head = ['التاريخ', 'الوجهة', 'المسؤول', 'الغرض', 'المرافقون', 'المرحلة', ''];
+        var head = ['التاريخ', 'الوجهة', 'المسؤول', 'الغرض', 'المرافقون', 'السيارة', 'المرحلة', ''];
         ui.mount(box, [wait.length ? [h('h2', null, 'بانتظار موافقتك (' + wait.length + ')'), table(head, wait.map(function (t) { return row(t, decide(t)); }))] : null,
           h('h2', null, 'طلبات الطلعات'), rest.length ? table(head, rest.map(function (t) { return row(t); })) : h('p', { class: 'muted' }, 'لا طلبات طلعات بعد.')]);
       }, function (e) { ui.mount(box, h('p', { class: 'muted' }, /hr_trip_list|function|does not exist|Could not find/i.test(String(e && e.message)) ? 'طلبات الطلعات تحتاج تفعيل دوالها في القاعدة بموافقة الموارد البشرية.' : c.errMsg(e))); });

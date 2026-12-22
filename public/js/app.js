@@ -294,7 +294,12 @@
     };
     ws.onmessage = function (m) {
       var j; try { j = JSON.parse(m.data); } catch (e) { return; }
-      if (j && j.event === 'broadcast' && j.payload && j.payload.event === 'changed') liveKick(j.payload.payload && j.payload.payload.table);
+      if (j && j.event === 'broadcast' && j.payload && j.payload.event === 'changed') {
+        var tb = j.payload.payload && j.payload.payload.table;
+        // نبضات المواقع كثيرة: تُحدّث خريطة المتابعة فوراً بدون إعادة تحميل كل البيانات
+        if (tb === 'track_pings') { try { window.dispatchEvent(new CustomEvent('hr-live-track')); } catch (e) {} return; }
+        liveKick(tb);
+      }
     };
     ws.onclose = function () {
       clearInterval(live.hb); live.ws = null;
