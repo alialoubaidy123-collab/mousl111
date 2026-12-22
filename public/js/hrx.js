@@ -156,17 +156,18 @@
     // بطاقة الموظف الإضافية: البطاقة الوطنية والزي ومقابلة الخروج
     function extraFields(e, back) {
       var nid = h('input', { type: 'date', value: e.national_id_expiry || '' }), u = e.uniform || {}, ce = h('input', { type: 'date', value: e.contract_end || '' }),
-        bid = h('input', { type: 'text', dir: 'ltr', maxlength: 20, value: e.biotime_id || '', placeholder: 'مثل: 1023' });
+        bid = h('input', { type: 'text', dir: 'ltr', maxlength: 20, value: e.biotime_id || '', placeholder: 'مثل: 1023' }),
+        sk = ui.select(['فني', 'عامل'], R.staffKind(e));
       var sh = h('input', { type: 'text', maxlength: 8, value: u.shirt || '', placeholder: 'L' }), pa = h('input', { type: 'text', maxlength: 8, value: u.pants || '', placeholder: '34' }),
         ja = h('input', { type: 'text', maxlength: 8, value: u.jacket || '', placeholder: 'XL' }), sho = h('input', { type: 'text', maxlength: 8, value: u.shoes || '', placeholder: '43' }),
         got = h('input', { type: 'date', value: u.received_on || '' }), btn = h('button', { type: 'button', class: 'btn' }, 'حفظ'), msg = h('div', { class: 'form-msg', role: 'alert' });
       btn.addEventListener('click', function () {
         ui.busy(btn, true);
-        saveEmp(e, { national_id_expiry: nid.value || null, contract_end: ce.value || null, biotime_id: R.cleanText(bid.value) || null, uniform: { shirt: R.cleanText(sh.value), pants: R.cleanText(pa.value), jacket: R.cleanText(ja.value), shoes: R.cleanText(sho.value), received_on: got.value || null } }, 'حُفظ.', back)
+        saveEmp(e, { national_id_expiry: nid.value || null, contract_end: ce.value || null, biotime_id: R.cleanText(bid.value) || null, staff_kind: sk.value, uniform: { shirt: R.cleanText(sh.value), pants: R.cleanText(pa.value), jacket: R.cleanText(ja.value), shoes: R.cleanText(sho.value), received_on: got.value || null } }, 'حُفظ.', back)
           .catch(function (er) { ui.busy(btn, false); msg.textContent = c.errMsg(er); });
       });
       return h('div', { class: 'card wide section' }, h('h3', null, 'البطاقة الوطنية والعقد والبصمة والزي الموحد'),
-        h('div', { class: 'form-grid' }, ui.field('انتهاء البطاقة الوطنية', nid), ui.field('انتهاء عقد العمل', ce), ui.field('رقم الموظف في جهاز البصمة (BioTime)', bid), ui.field('آخر استلام للزي', got), ui.field('القميص', sh), ui.field('البنطلون', pa), ui.field('الجاكيت', ja), ui.field('الحذاء', sho), h('div', { class: 'wide' }, msg, btn)));
+        h('div', { class: 'form-grid' }, ui.field('انتهاء البطاقة الوطنية', nid), ui.field('انتهاء عقد العمل', ce), ui.field('رقم الموظف في جهاز البصمة (BioTime)', bid), ui.field('نوع الموظف (للتقييم)', sk), ui.field('آخر استلام للزي', got), ui.field('القميص', sh), ui.field('البنطلون', pa), ui.field('الجاكيت', ja), ui.field('الحذاء', sho), h('div', { class: 'wide' }, msg, btn)));
     }
     function employeePanels(e, back) {
       if (!c.isStaff()) return null;
@@ -312,7 +313,7 @@
         ui.mount(out, [list.length ? table(['الموظف', 'تاريخ المباشرة', 'نهاية التجربة', 'آخر تقييم', ''], list.map(function (x) {
           var mine = ev.filter(function (v) { return v.employee_id === x.e.id; }), last = R.evalCombined(mine).total;
           return h('tr', null, h('td', null, name(x.e)), h('td', null, ui.fmtDateAr(x.e.start_date)), h('td', null, h('span', { class: 'pill ' + (x.end < t ? 'bad' : x.end <= addDays(t, 14) ? 'wait' : 'ok') }, ui.fmtDateAr(x.end))),
-            h('td', null, last == null ? 'لم يُقيَّم' : last + '% ' + R.evalGrade(last)), h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { c.renderShell('evals'); } }, 'تقييم')));
+            h('td', null, last == null ? 'لم يُقيَّم' : R.ev50(last) + ' ' + R.evalGrade(last)), h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { c.renderShell('evals'); } }, 'تقييم')));
         })) : h('p', { class: 'muted empty' }, 'لا موظفين في فترة التجربة.'),
           h('p', { class: 'muted small' }, 'تُحسب من تاريخ المباشرة في سجل الموظف. قيّم الموظف قبل نهاية التجربة لتقرر تثبيته. سجل المتقدمين والمقابلات يحتاج جدولاً جديداً في القاعدة بعد موافقتك.')]);
       }
@@ -506,7 +507,7 @@
         done.sort(function (a, b) { return String(b.t.date).localeCompare(String(a.t.date)); });
         ui.mount(out, [h('div', { class: 'stats' }, c.stat('دورات مسجلة', done.length), c.stat('يحتاجون تدريباً حسب التقييم', needs.length)),
           h('h2', null, 'يحتاجون تدريباً (آخر تقييم أقل من 65%)'),
-          needs.length ? table(['الموظف', 'آخر تقييم', 'الشهر', ''], needs.map(function (x) { return h('tr', null, h('td', null, name(x.e)), h('td', null, h('span', { class: 'pill bad' }, x.score + '%')), h('td', null, x.period), h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { c.openEmployee(x.e); } }, 'إضافة دورة'))); })) : h('p', { class: 'muted' }, 'لا أحد تحت 65% في آخر تقييم.'),
+          needs.length ? table(['الموظف', 'آخر تقييم', 'الشهر', ''], needs.map(function (x) { return h('tr', null, h('td', null, name(x.e)), h('td', null, h('span', { class: 'pill bad' }, R.ev50(x.score))), h('td', null, x.period), h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { c.openEmployee(x.e); } }, 'إضافة دورة'))); })) : h('p', { class: 'muted' }, 'لا أحد تحت 65% في آخر تقييم.'),
           h('h2', null, 'من حضر الدورات'),
           done.length ? table(['الموظف', 'الدورة', 'الجهة', 'التاريخ'], done.map(function (x) { return h('tr', null, h('td', null, name(x.e)), h('td', null, x.t.course), h('td', null, x.t.provider || ''), h('td', null, ui.fmtDateAr(x.t.date))); })) : h('p', { class: 'muted' }, 'لا دورات مسجلة بعد. تُضاف من سجل الموظف.')]);
       }
@@ -536,10 +537,10 @@
             b.addEventListener('click', function () {
               var st = c.settings(); if (!st.id) { ui.toast('تعذّر إيجاد الإعدادات.', 'err'); return; }
               ui.busy(b, true);
-              api.op('settings', 'update', { employee_of_month: { month: m, employee_id: x.e.id, name: name(x.e), note: 'تقييم ' + x.score + '%', at: c.today(), by: S.profile.full_name } }, st.id)
+              api.op('settings', 'update', { employee_of_month: { month: m, employee_id: x.e.id, name: name(x.e), note: 'تقييم ' + R.ev50(x.score), at: c.today(), by: S.profile.full_name } }, st.id)
                 .then(function () { ui.toast('أُعلن ' + name(x.e) + ' موظف شهر ' + m + '، ويظهر للجميع في البرنامج.', 'ok'); return c.loadData(); }).then(build, function (er) { ui.busy(b, false); ui.toast(c.errMsg(er), 'err'); });
             });
-            return h('tr', null, h('td', null, String(i + 1)), h('td', null, name(x.e)), h('td', null, x.score + '%'), h('td', null, String(x.warns)), h('td', null, String(x.late)), h('td', null, h('strong', null, String(x.final))), h('td', null, b));
+            return h('tr', null, h('td', null, String(i + 1)), h('td', null, name(x.e)), h('td', null, R.ev50(x.score)), h('td', null, String(x.warns)), h('td', null, String(x.late)), h('td', null, h('strong', null, String(x.final))), h('td', null, b));
           })) : h('p', { class: 'muted empty' }, 'لا تقييمات لهذا الشهر بعد.'),
           h('p', { class: 'muted small' }, 'النتيجة = التقييم المجمع − 10 لكل لفت نظر أو إنذار − نقطة لكل 30 دقيقة تأخير (حتى 20). الإعلان يظهر لكل الموظفين في الصفحة الرئيسية والحضور.')]);
       }
@@ -1730,7 +1731,61 @@
         h('p', { class: 'muted small' }, 'الموظف يدخل برمز واحد، ويُلزَم بتغييره عند أول دخول. أي جهاز جديد لا يدخل حتى توثّقه أنت هنا. حساب الموارد البشرية يبقى بالرمزين وسؤال الأمان. تتحدث القائمة كل 20 ثانية.'));
     }
 
+    // ===================== 36) الحسابات: إنشاء حساب، رمز مؤقت، حذف (للموارد البشرية فقط) =====================
+    var ROLE_AR = { employee: 'موظف', leader: 'قائد فريق', manager: 'مسؤول مباشر', management: 'الإدارة', hr: 'الموارد البشرية', hrmanager: 'مدير الموارد البشرية', admin: 'مدير النظام', kiosk: 'جهاز البصمة' };
+    function tempCode() { var a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + (a[0] % 900000)); }
+    function showTemp(box, who, code) {
+      var cp = h('button', { type: 'button', class: 'btn small' }, 'نسخ');
+      cp.addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { ui.toast('نُسخ.', 'ok'); }); });
+      ui.mount(box, h('div', { class: 'card warn' }, h('p', null, 'الرمز المؤقت لـ ' + who + ' (أعطه له بنفسك، ويُلزَم بتغييره عند أول دخول، ولن يظهر مرة أخرى):'), h('code', { dir: 'ltr', class: 'keybox' }, code), cp));
+    }
+    function viewAccounts() {
+      if (!c.isStaff()) return h('p', { class: 'muted empty' }, 'للموارد البشرية فقط.');
+      var profs = ((S.data && S.data.profiles) || []).filter(function (p) { return p.username; }), byEmp = {};
+      profs.forEach(function (p) { if (p.employee_id) byEmp[p.employee_id] = p; });
+      var noAcc = act().filter(function (e) { return !byEmp[e.id]; }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+      var emp = h('select', null, h('option', { value: '' }, 'اختر الموظف'), noAcc.map(function (e) { return h('option', { value: e.id }, name(e)); })),
+        user = h('input', { type: 'text', dir: 'ltr', maxlength: 31, placeholder: 'مثل: ahmed.k أو رقم الهاتف' }), role = ui.select(['employee', 'leader', 'manager', 'management', 'hr'].map(function (r) { return { value: r, label: ROLE_AR[r] }; }), 'employee'),
+        msg = h('div', { class: 'form-msg', role: 'alert' }), made = h('div'), go = h('button', { type: 'button', class: 'btn primary' }, 'إنشاء الحساب برمز مؤقت');
+      emp.addEventListener('change', function () { var e = c.empById(emp.value); if (e && !user.value) user.value = String(e.phone || '').replace(/[^0-9]/g, ''); if (e && e.is_leader) role.value = 'leader'; });
+      go.addEventListener('click', function () {
+        var e = c.empById(emp.value), u = String(user.value || '').trim().toLowerCase();
+        if (!e) { msg.textContent = 'اختر الموظف.'; return; } if (!/^[a-z0-9][a-z0-9._-]{0,30}$/.test(u)) { msg.textContent = 'اسم المستخدم أرقام أو أحرف إنجليزية بلا مسافات.'; return; }
+        if (role.value === 'hr' && !window.confirm('منح صلاحية «الموارد البشرية» تعطي هذا الحساب كل بيانات الموظفين. أكمل؟')) return;
+        var code = tempCode(); ui.busy(go, true); msg.textContent = '';
+        api.call('admin_create_user', { p_username: u, p_password: code, p_role: role.value, p_employee: e.id, p_full_name: name(e) })
+          .then(function () { ui.busy(go, false); showTemp(made, name(e) + ' (' + u + ')', code); user.value = ''; return c.loadData(); }, function (er) { ui.busy(go, false); msg.textContent = c.errMsg(er); });
+      });
+      var q = h('input', { type: 'search', placeholder: 'بحث بالاسم أو اسم المستخدم' }), out = h('div'), resBox = h('div');
+      function draw() {
+        var t = R.cleanText(q.value).toLowerCase(), list = profs.filter(function (p) { return !t || String(p.full_name || '').toLowerCase().indexOf(t) >= 0 || String(p.username).indexOf(t) >= 0; })
+          .sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'); });
+        ui.mount(out, table(['الاسم', 'اسم المستخدم', 'الصلاحية', 'الرمز', ''], list.slice(0, 200).map(function (p) {
+          var cell = h('td');
+          if (p.id !== S.profile.id && p.role !== 'admin') {
+            var rs = h('button', { type: 'button', class: 'btn small' }, 'رمز مؤقت جديد'), del = h('button', { type: 'button', class: 'btn small danger' }, 'حذف الحساب');
+            rs.addEventListener('click', function () {
+              if (!window.confirm('إصدار رمز مؤقت جديد لـ ' + (p.full_name || p.username) + '؟ يتوقف رمزه الحالي، ويُلزَم بتغيير الجديد عند الدخول.')) return;
+              var code = tempCode(); ui.busy(rs, true);
+              api.call('admin_set_password', { p_user: p.id, p_password: code }).then(function () { ui.busy(rs, false); showTemp(resBox, p.full_name || p.username, code); resBox.scrollIntoView(); }, function (er) { ui.busy(rs, false); ui.toast(c.errMsg(er), 'err'); });
+            });
+            del.addEventListener('click', function () {
+              if (!window.confirm('حذف حساب ' + (p.full_name || p.username) + ' نهائياً؟ سجل الموظف يبقى، والحساب وحده يُحذف.')) return;
+              ui.busy(del, true); api.call('user_delete', { p_user: p.id }).then(function () { ui.toast('حُذف الحساب.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('accounts'); }, function (er) { ui.busy(del, false); ui.toast(c.errMsg(er), 'err'); });
+            });
+            cell.appendChild(rs); cell.appendChild(document.createTextNode(' ')); cell.appendChild(del);
+          }
+          return h('tr', null, h('td', null, p.full_name || ''), h('td', { dir: 'ltr' }, p.username), h('td', null, ROLE_AR[p.role] || p.role || ''), h('td', null, p.must_change ? h('span', { class: 'pill wait' }, 'لم يغيّره بعد') : h('span', { class: 'pill ok' }, 'غيّره')), cell);
+        }), 'report'));
+      }
+      q.addEventListener('input', draw); draw();
+      return h('div', null, h('div', { class: 'stats' }, c.stat('الحسابات', profs.length), c.stat('موظفون بلا حساب', noAcc.length), c.stat('لم يغيّروا الرمز المؤقت', profs.filter(function (p) { return p.must_change; }).length)),
+        h('details', { class: 'card section' }, h('summary', null, 'إنشاء حساب لموظف'), h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('اسم المستخدم', user), ui.field('الصلاحية', role), h('div', { class: 'wide' }, msg, go)), made),
+        resBox, h('div', { class: 'filters' }, q), out,
+        h('p', { class: 'muted small' }, 'الصلاحيات تمنحها الموارد البشرية وحدها، وتُعدَّل من «الصلاحيات». الرمز المؤقت يُعطى للموظف مباشرة، ولا يدخل به إلا بعد أن يغيّره، ومن جهاز توثّقه أنت.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts };
   };
 })();

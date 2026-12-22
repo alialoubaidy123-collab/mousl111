@@ -226,3 +226,9 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .org-hit { background: #fff3c4; border-radius: 6px; }
 @media print { body.print-org .side, body.print-org .topbar, body.print-org .no-print, body.print-org .preview-note { display: none !important; } body.print-org .org-node { box-shadow: none; break-inside: avoid; min-width: 160px; font-size: 10px; } @page { size: landscape; } }
 .org-node.org-co { text-align: center; background: #0f4c5c; color: #fff; border: 0; min-width: 240px; font-size: 1.05rem; }
+/* زر العين */
+.pw-wrap { position: relative; display: flex; align-items: center; }
+.pw-wrap input { flex: 1; padding-inline-end: 2.6em; }
+.pw-eye { position: absolute; inset-inline-end: .3em; background: transparent; border: 0; cursor: pointer; font-size: 1.1rem; padding: .3em; opacity: .55; line-height: 1; }
+.pw-eye.on { opacity: 1; }
+.checks { display: flex; flex-wrap: wrap; gap: .3em 1em; }

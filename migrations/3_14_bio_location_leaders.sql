@@ -39,13 +39,13 @@ begin
   return jsonb_build_object('ok', true, 'new', n, 'last', (select max(t) from hr_punches));
 end $function$;
 
--- hr_bio_get: الموارد البشرية والمدير يرون الكل، قائد الفريق يرى فريقه فقط ولليوم الحالي والشهر الحالي، الموظف يرى نفسه.
+-- hr_bio_get: الموارد البشرية ترى الكل، قائد الفريق يرى بصمته وبصمات فريقه فقط (الشهر الحالي)، وأي حساب آخر يرى بصمته فقط.
 -- يضيف مكان البصمة (a) والإحداثيات (la, lo).
 create or replace function public.hr_bio_get(p_token text, p_from date, p_to date)
  returns jsonb language plpgsql security definer set search_path to 'public' as $function$
 declare p jsonb := hr_private.need(p_token); r text := p->>'role';
   staff boolean := r in ('admin','hr','hrmanager');
-  wide boolean := r in ('admin','hr','hrmanager','manager');
+  wide boolean := r in ('admin','hr','hrmanager');
   d1 date := p_from; d2 date := p_to; c jsonb := hr_private.bio_cfg(); ids text[];
 begin
   if r = 'kiosk' or r = 'management' then raise exception 'HR_ONLY: غير متاح لهذا الحساب.'; end if;
@@ -54,8 +54,7 @@ begin
     d1 := date_trunc('month', now() at time zone 'Asia/Baghdad')::date;
   end if;
   if d2 - d1 > 62 then d2 := d1 + 62; end if;
-  if r = 'manager' then ids := hr_private.scope_ids(p); wide := ids is null; end if;
-  if ids is null then
+  if true then
     select array_agg(e.id) into ids from hr_rows e
     where e.tbl='employees' and coalesce(e.data->>'status','مستمر')='مستمر'
       and (wide or e.id = p->>'employee_id'

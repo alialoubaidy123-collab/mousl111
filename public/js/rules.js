@@ -229,6 +229,20 @@
       { k: 'conduct', t: 'السلوك المهني والانضباط الأخلاقي', w: 20 },
       { k: 'policies', t: 'الالتزام بالأنظمة والتعليمات الإدارية', w: 15 },
       { k: 'records', t: 'اكتمال البيانات والمستمسكات', w: 15 } ] },
+    // بنود العمّال (غير الفنيين): بنفس وزن المقيّم
+    leader_w: { label: 'قائد الفريق', weight: 35, items: [
+      { k: 'time', t: 'الالتزام بالدوام ووقت الخروج والعودة', w: 20 },
+      { k: 'work', t: 'إنجاز الأعمال المطلوبة منه', w: 20 },
+      { k: 'safety', t: 'السلامة: معدات الحماية والقيادة الآمنة', w: 20 },
+      { k: 'behavior', t: 'السلوك والتعاون مع الفريق', w: 15 },
+      { k: 'tidiness', t: 'الترتيب والنظافة والمظهر', w: 15 },
+      { k: 'equipment', t: 'المحافظة على المعدات والعدة والسيارة', w: 10 } ] },
+    manager_w: { label: 'المسؤول المباشر', weight: 30, items: [
+      { k: 'discipline', t: 'الانضباط والالتزام بالتعليمات', w: 25 },
+      { k: 'behavior', t: 'السلوك مع الزملاء والمسؤولين', w: 20 },
+      { k: 'safety', t: 'الالتزام بقواعد السلامة', w: 20 },
+      { k: 'honesty', t: 'الأمانة وتحمّل المسؤولية', w: 20 },
+      { k: 'tidiness', t: 'الترتيب والمحافظة على المعدات', w: 15 } ] },
     backoffice: { label: 'الباك أوفيس', weight: 15, items: [
       { k: 'accuracy', t: 'دقة البيانات والاستمارات المرسلة', w: 30 },
       { k: 'closing', t: 'سرعة إغلاق التذاكر والطلبات', w: 25 },
@@ -242,6 +256,16 @@
     if (role === 'leader') return 'leader';
     return 'backoffice';
   }
+  // نوع الموظف: فني أو عامل (يحدده HR في السجل، وإن لم يُحدَّد يُستنتج من العنوان الوظيفي)
+  function staffKind(e) {
+    if (!e) return 'فني';
+    if (e.staff_kind === 'عامل' || e.staff_kind === 'فني') return e.staff_kind;
+    return /سائق|سايق|عامل|مجهز|حارس|منظف|خدمات/.test(String(e.job_title || '')) ? 'عامل' : 'فني';
+  }
+  function evalKindFor(evaluatorKind, emp) { return staffKind(emp) === 'عامل' && EVAL_TEMPLATES[evaluatorKind + '_w'] ? evaluatorKind + '_w' : evaluatorKind; }
+  function baseKind(k) { return String(k || '').replace(/_w$/, ''); }
+  // عرض الدرجة من 50 (التخزين نسبة مئوية كما هو)
+  function ev50(pct) { return pct == null ? '—' : (Math.round(pct) / 2) + ' / 50'; }
   // درجة موزونة من 0 إلى 100
   function evalScore(kind, scores) {
     var tpl = EVAL_TEMPLATES[kind]; if (!tpl) return null;
@@ -260,7 +284,7 @@
   function evalCombined(evals) {
     var byKind = {};
     (evals || []).forEach(function (e) {
-      var kind = (e.scores && e.scores._kind) || evalKind(e.evaluator_role);
+      var kind = baseKind((e.scores && e.scores._kind) || evalKind(e.evaluator_role));
       var t = Number(e.total);
       if (!(t >= 0)) return;
       (byKind[kind] = byKind[kind] || []).push(t);
@@ -323,7 +347,7 @@
     validateEmployee: validateEmployee, prepareEmployee: prepareEmployee,
     daysBetween: daysBetween, fmtDate: fmtDate, parseDate: parseDate,
     leaveBalance: leaveBalance, hourlyLeftThisMonth: hourlyLeftThisMonth, validateLeave: validateLeave, leaveStage: leaveStage, approvalChain: approvalChain, STEP_LABEL: STEP_LABEL,
-    EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, autoUnplannedScore: autoUnplannedScore,
+    EVAL_TEMPLATES: EVAL_TEMPLATES, evalKind: evalKind, evalScore: evalScore, evalComplete: evalComplete, evalCombined: evalCombined, evalGrade: evalGrade, staffKind: staffKind, evalKindFor: evalKindFor, baseKind: baseKind, ev50: ev50, autoUnplannedScore: autoUnplannedScore,
     INSPECT_ITEMS: INSPECT_ITEMS, INSPECT_LEVELS: INSPECT_LEVELS, inspectScore: inspectScore, conditionLabel: conditionLabel, maintenanceDue: maintenanceDue, carUsableForTrip: carUsableForTrip
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = R;

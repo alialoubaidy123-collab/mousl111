@@ -182,7 +182,7 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة', 'الحسابات', 'الإعدادات'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
@@ -199,6 +199,8 @@ newViews.letterNo = await p.evaluate(() => document.querySelector('details.card 
 { const b0 = saved.length; await clickText(p, 'button', 'حفظ في الأرشيف'); await sleep(400); newViews.letterSaved = saved.slice(b0).map(x => x.name + ':' + (x.body.p_op && x.body.p_op.table)); } await shot(p, '32-archive');
 await clickText(p, '.nav-btn', 'تهيئة الموظف'); await shot(p, '33-onboarding'); newViews.onb = await p.evaluate(() => document.querySelectorAll('.card.onb').length);
 await clickText(p, '.nav-btn', 'توثيق الأجهزة'); await sleep(300); await clickText(p, 'button', 'توثيق الجهاز'); await sleep(300); newViews.devApproved = saved.some(x => x.name === 'dev_req_answer' && x.body.p_ok === true); await shot(p, '36-devices');
+await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(300); newViews.eval50 = await p.evaluate(() => document.getElementById('view').textContent.match(/\d+(\.\d)? \/ 50/g)?.slice(0, 3));
+newViews.eye = await p.evaluate(() => 0);
 // ذمم الموظفين: تسجيل جماعي لفريق
 await clickText(p, '.nav-btn', 'ذمم الموظفين'); await p.evaluate(() => document.querySelector('details.card').open = true);
 await p.evaluate(() => { const d = document.querySelector('details.card'); const i = d.querySelector('input[type=text]'); i.value = 'سترة عمل'; const s = [...d.querySelectorAll('select')].pop(); if (s.options[1]) { s.value = s.options[1].value; s.dispatchEvent(new Event('change')); } [...d.querySelectorAll('.pick-list input')].slice(0, 3).forEach(x => x.checked = true); });
