@@ -97,6 +97,7 @@
     carGet: function () { return withToken('hr_car_get', {}); },
     carRemove: function (emp) { return withToken('hr_car_remove', { p_emp: emp }); },
     ot: function (name, args) { return withToken('hr_ot', { p_name: name, p_args: args || {} }); },
+    sess: function (name, args) { return withToken('hr_sess', { p_name: name, p_args: args || {} }); },
     push: function (name, args) { return withToken('hr_push', { p_name: name, p_args: args || {} }); },
     custody: function (name, args) { return withToken('hr_custody', { p_name: name, p_args: args || {} }); },
     ann: function (name, args) { return withToken('hr_ann', { p_name: name, p_args: args || {} }); },

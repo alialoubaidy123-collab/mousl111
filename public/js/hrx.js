@@ -2103,6 +2103,31 @@
     function devName(d) { d = d || {}; return [d.name || d.model || d.kind || d.platform || 'جهاز', d.os, d.browser].filter(Boolean).join(' · '); }
     function fmtTs(x) { return x ? new Date(x).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''; }
     var devTimer = null;
+    // إنهاء الجلسات جلسة جلسة أو كلها، وأجهزة الإشعارات لكل موظف (للموارد البشرية)
+    function sessTable(uid, list) {
+      if (!list.length) return h('p', { class: 'muted' }, 'لا جلسات مفتوحة.');
+      var endAll = h('button', { type: 'button', class: 'btn small danger' }, 'إنهاء كل جلساته (يبقى توثيق الأجهزة)');
+      endAll.addEventListener('click', function () { if (!window.confirm('إنهاء كل جلسات هذا الموظف؟ سيُطلب منه الدخول من جديد على كل أجهزته.')) return; ui.busy(endAll, true);
+        api.sess('end', { p_user: uid, p_all: true }).then(function (x) { ui.toast('أُنهيت ' + ((x && x.ended) || 0) + ' جلسة.', 'ok'); refreshUser(uid); }, function (e) { ui.busy(endAll, false); ui.toast(sessErr(e), 'err'); }); });
+      return h('div', null, table(['الجهاز', 'بدأت', 'آخر استخدام', ''], list.map(function (x) {
+        var b = x.current ? h('span', { class: 'pill' }, 'جلستك الحالية') : h('button', { type: 'button', class: 'btn small danger' }, 'إنهاء الجلسة');
+        if (!x.current) b.addEventListener('click', function () { ui.busy(b, true); api.sess('end', { p_user: uid, p_sid: x.sid }).then(function () { ui.toast('أُنهيت الجلسة.', 'ok'); refreshUser(uid); }, function (e) { ui.busy(b, false); ui.toast(sessErr(e), 'err'); }); });
+        return h('tr', null, h('td', null, devName(x.device)), h('td', null, fmtTs(x.created_at)), h('td', null, fmtTs(x.last_at)), h('td', null, b));
+      })), h('div', { class: 'actions' }, endAll));
+    }
+    function sessErr(e) { var m = c.errMsg(e); return /hr_sess|function|عملية غير معروفة/.test(m) ? 'إنهاء الجلسات يعمل بعد موافقة علي على تعديل القاعدة الخاص به.' : m; }
+    function pushBox(uid) {
+      var box = h('div', null, h('p', { class: 'muted small' }, 'جارٍ تحميل أجهزة الإشعارات...'));
+      api.sess('push_list', { p_user: uid }).then(function (list) {
+        list = list || [];
+        ui.mount(box, [h('h4', null, 'أجهزة الإشعارات (' + list.length + ')'), list.length ? table(['الجهاز', 'سُجّل', ''], list.map(function (x) {
+          var b = h('button', { type: 'button', class: 'btn small ghost' }, 'إزالة'); b.addEventListener('click', function () { ui.busy(b, true); api.sess('push_remove', { p_user: uid, p_id: x.id }).then(function () { refreshUser(uid); }, function (e) { ui.busy(b, false); ui.toast(sessErr(e), 'err'); }); });
+          return h('tr', null, h('td', { class: 'small' }, x.ua || ''), h('td', null, fmtTs(x.at)), h('td', null, b));
+        })) : h('p', { class: 'muted small' }, 'لم يسمح بالإشعارات على أي جهاز بعد.')]);
+      }, function () { ui.mount(box, null); });
+      return box;
+    }
+    var refreshUser = function () {};
     function viewDevices() {
       var st = c.settings(), profs = ((S.data && S.data.profiles) || []).filter(function (p) { return p.username; }), pend = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), one = h('div');
       function loadPend(tick) {
@@ -2120,7 +2145,8 @@
         }, function (e) { ui.mount(pend, h('p', { class: 'muted' }, c.errMsg(e))); });
       }
       if (devTimer) clearInterval(devTimer); devTimer = setInterval(function () { loadPend(true); }, 20000); loadPend();
-      var who = h('select', null, h('option', { value: '' }, 'اختر الموظف لعرض أجهزته الموثقة'), profs.slice().sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'); }).map(function (p) { return h('option', { value: p.id }, (p.full_name || p.username) + ' (' + p.username + ')'); }));
+      var who = h('select', null, h('option', { value: '' }, 'اختر الموظف لعرض أجهزته وجلساته'), profs.slice().sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'); }).map(function (p) { return h('option', { value: p.id }, (p.full_name || p.username) + ' (' + p.username + ')'); }));
+      refreshUser = function (id) { showUser(id); };
       function showUser(id) {
         if (!id) { ui.clear(one); return; }
         ui.mount(one, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
@@ -2136,7 +2162,7 @@
               rv.addEventListener('click', function () { ui.busy(rv, true); api.call('user_device_revoke', { p_user: id, p_k: d.k }).then(function () { ui.toast('أُلغي توثيق الجهاز.', 'ok'); showUser(id); }, function (e) { ui.busy(rv, false); ui.toast(c.errMsg(e), 'err'); }); });
               return h('tr', null, h('td', null, devName(d)), h('td', null, fmtTs(d.at)), h('td', null, fmtTs(d.exp)), h('td', null, d.by || (d.hr ? 'الموارد البشرية' : 'تذكّرني')), h('td', null, rv));
             })) : h('p', { class: 'muted' }, 'لا أجهزة موثقة.'),
-            h('p', { class: 'small' }, 'الجلسات المفتوحة خلال 30 يوماً: ' + (r.sessions || []).length), all));
+            h('h4', null, 'الجلسات المفتوحة (' + (r.sessions || []).length + ')'), sessTable(id, r.sessions || []), pushBox(id), all));
         }, function (e) { ui.mount(one, h('p', { class: 'muted' }, c.errMsg(e))); });
       }
       who.addEventListener('change', function () { showUser(who.value); });
