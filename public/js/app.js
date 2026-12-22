@@ -1464,18 +1464,44 @@
 
   // ===================== البدء =====================
   // تحديث النسخة: إن نُشرت نسخة أحدث يظهر شريط لإعادة التحميل
+  // تحديث تلقائي عند الجميع: عند صدور نسخة أحدث يُحدَّث عامل الخدمة وتُعاد الصفحة تلقائياً
+  // ما دام المستخدم لا يكتب في حقل أو نافذة مفتوحة؛ وإلا يظهر شريط «تحديث الآن» ويُعاد المحاولة لاحقاً.
+  var updPending = false, lastType = 0;
+  document.addEventListener('input', function () { lastType = Date.now(); }, true);
+  function busy() {
+    if (Date.now() - lastType < 3 * 60 * 1000) return true; // كتب شيئاً خلال آخر 3 دقائق: لا نعيد الصفحة فيضيع ما كتبه
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button') return true;
+    return !!document.querySelector('.modal, dialog[open]');
+  }
+  function applyUpdate() {
+    var go = function () { location.reload(); };
+    if (!('serviceWorker' in navigator)) return go();
+    navigator.serviceWorker.getRegistration().then(function (r) {
+      if (!r) return go();
+      var done = false, fin = function () { if (!done) { done = true; go(); } };
+      navigator.serviceWorker.addEventListener('controllerchange', fin);
+      r.update().then(function () { setTimeout(fin, 4000); }, fin);
+    }, go);
+  }
   function checkUpdate() {
     if (location.protocol !== 'https:') return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.version || j.version === HR.config.version || document.getElementById('upd-bar')) return;
-      document.body.appendChild(h('div', { id: 'upd-bar', class: 'upd-bar', role: 'status' }, 'يوجد إصدار أحدث من النظام. ',
-        h('button', { type: 'button', class: 'btn small primary', onclick: function () { location.reload(); } }, 'تحديث الآن')));
+      if (!j || !j.version || j.version === HR.config.version) return;
+      updPending = true;
+      if (!busy()) return applyUpdate();
+      if (document.getElementById('upd-bar')) return;
+      document.body.appendChild(h('div', { id: 'upd-bar', class: 'upd-bar', role: 'status' }, 'يوجد إصدار أحدث من النظام، سيُحدَّث تلقائياً بعد إنهاء ما تكتبه. ',
+        h('button', { type: 'button', class: 'btn small primary', onclick: applyUpdate }, 'تحديث الآن')));
     }, function () {});
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
   }
-  setInterval(checkUpdate, 10 * 60 * 1000); document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+  setTimeout(checkUpdate, 5000);
+  setInterval(function () { if (updPending && !busy()) applyUpdate(); else checkUpdate(); }, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(); });
+  window.addEventListener('online', checkUpdate);
 
   function boot() {
     if (!api.getToken()) return loginScreen();
