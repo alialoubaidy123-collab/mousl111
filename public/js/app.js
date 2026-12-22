@@ -175,7 +175,8 @@
   }
   function startRefresh() {
     clearInterval(S.timer);
-    liveStart(); X().advWatch(); X().absStart(); X().probeTrips(); X().trkStart(); X().probeStore(); setTimeout(apprCheck, 1500);
+    liveStart(); X().advWatch(); X().absStart(); X().probeTrips(); X().trkStart(); X().probeStore(); setTimeout(pushSubscribe, 3000);
+    var hv = (String(location.search).match(/[?&]v=([a-z]+)/) || [])[1]; if (hv) { try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {} setTimeout(function () { if (tabs().indexOf(hv) >= 0) renderShell(hv); }, 300); } setTimeout(apprCheck, 1500);
     S.timer = setInterval(function () {
       X().advWatch();
       if (document.hidden || !api.getToken() || document.querySelector('.editing, .editing-soft')) return;
@@ -222,6 +223,16 @@
     clearTimeout(notify.t); notify.t = setTimeout(function () { bar.hidden = true; }, 20000);
   }
   HR.notify = notify;
+  // تسجيل الجهاز لإشعارات تصل حتى والتطبيق مغلق (بعد السماح بالإشعارات)
+  var VAPID_PUBLIC = 'BDHxtFeCUhlC6vrfJSUxPytInjX6C-nZP5NZxh-AGfB75EJNfGSpF6ttAUSLOAcH42Kz4gPuj4Eb58KTzukoY2o';
+  function b64u(s0) { var p = '='.repeat((4 - s0.length % 4) % 4), b = atob((s0 + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function pushSubscribe() {
+    if (!S.profile || !('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification || Notification.permission !== 'granted') return Promise.resolve(false);
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (sub) { return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }); });
+    }).then(function (sub) { return api.push('subscribe', { p_sub: sub.toJSON(), p_ua: navigator.userAgent.slice(0, 120) }).then(function () { return true; }); }).catch(function () { return false; });
+  }
+  HR.pushSubscribe = pushSubscribe;
   function lookSettings() {
     var th = ui.select([{ value: 'auto', label: 'تلقائي (حسب الجهاز)' }, { value: 'light', label: 'نهاري' }, { value: 'dark', label: 'ليلي' }], HR.theme.get());
     th.addEventListener('change', function () { HR.theme.set(th.value); });
@@ -244,7 +255,7 @@
     var perm = null;
     if (window.Notification && Notification.permission !== 'granted') {
       perm = h('button', { type: 'button', class: 'btn small' }, 'السماح بإشعارات الجهاز');
-      perm.addEventListener('click', function () { Notification.requestPermission().then(function (r) { ui.toast(r === 'granted' ? 'فُعّلت إشعارات الجهاز.' : 'لم يُسمح بالإشعارات من المتصفح.', r === 'granted' ? 'ok' : 'err'); }); });
+      perm.addEventListener('click', function () { Notification.requestPermission().then(function (r) { if (r === 'granted') pushSubscribe(); ui.toast(r === 'granted' ? 'فُعّلت إشعارات الجهاز.' : 'لم يُسمح بالإشعارات من المتصفح.', r === 'granted' ? 'ok' : 'err'); }); });
     }
     return h('div', { class: 'card section' }, h('h3', null, 'الأصوات والإشعارات'), rows, ui.field('مستوى الصوت', vol), perm,
       h('p', { class: 'muted small' }, 'تُحفظ اختياراتك في هذا الجهاز. تسمع الصوت والنظام مفتوح. كل إشعار وارد يظهر معه زر «إرسال على واتساب»، والإرسال التلقائي بلا ضغطة يحتاج رقماً مربوطاً.'));
