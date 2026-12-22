@@ -382,3 +382,42 @@ html[data-theme="dark"] .tile-ico.c0 { background: var(--surface); }
   .tile-ico { width: 36px; height: 36px; }
 }
 @media (max-width: 860px) { body:has(.trk-bar) .launch-foot { bottom: 58px; } }
+
+/* 3.27.1: بطاقات السيارات بصورها، والتقاط صورة بالكاميرا */
+.veh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+.veh-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.veh-photo { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font: inherit; color: var(--muted); overflow: hidden; }
+.veh-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.veh-photo.empty { cursor: default; align-content: center; gap: .2rem; }
+.veh-ph { width: 120px; height: 62px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linejoin: round; opacity: .55; }
+.veh-n { position: absolute; top: 8px; inset-inline-start: 8px; background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; font-size: .75rem; padding: .05em .6em; }
+.veh-plate { position: absolute; bottom: 8px; inset-inline-end: 8px; display: flex; flex-direction: column; align-items: center; background: #fff; color: #111; border: 2px solid #1f2a44; border-radius: 6px; padding: 0 .7em; line-height: 1.25; min-width: 110px; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.veh-plate b { font-size: 1rem; letter-spacing: .04em; } .veh-plate small { font-size: .7rem; color: #444; }
+.veh-info { padding: .8rem 1rem 1rem; display: flex; flex-direction: column; gap: .35rem; }
+.veh-info h3 { margin: 0; font-size: 1.05rem; }
+.veh-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.veh-info .actions { margin-top: .4rem; flex-wrap: wrap; gap: .4rem; display: flex; }
+.cam-modal { position: fixed; inset: 0; z-index: 90; background: rgba(10, 20, 30, .6); display: grid; place-items: center; padding: 1rem; }
+.cam-card { width: min(720px, 100%); max-height: 95vh; overflow: auto; display: flex; flex-direction: column; gap: .7rem; }
+.cam-card video, .cam-card img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; background: #000; }
+.cam-card h3 { margin: 0; }
+.veh-table > summary { cursor: pointer; font-weight: 700; }
+
+/* 3.27.1: رجوع ألوان الشاشة الرئيسية كما كانت في 3.26.0 (مربعات بيضاء بظل وأيقونات ملونة متنوعة)، مع بقاء ترتيب المجموعات */
+.launch-group { background: none; border: 0; border-top: 0; box-shadow: none; padding: 0; border-radius: 0; }
+.launch-group h2 { font-size: .95rem; color: var(--muted); border-inline-start: 4px solid var(--primary); padding-inline-start: .6rem; margin: 0 0 .5rem; }
+.lg-dot { display: none; }
+.lg-n { background: var(--surface); }
+.tile { background: var(--surface); box-shadow: var(--shadow); }
+.tile:hover { background: var(--surface); }
+@media (max-width: 860px) { .launch-group { padding: 0; } }
+
+/* 3.27.1: التنقل كله من الشاشة الرئيسية؛ القائمة الجانبية الطويلة مخفية، وزر «الرئيسية» ثابت أعلى كل شاشة */
+.shell.no-side { grid-template-columns: 1fr; }
+.shell.no-side > .side { display: none; }
+.shell.no-side .view { margin-inline: auto; }
+.top-title { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.home-btn { display: inline-flex; align-items: center; gap: .4rem; position: relative; }
+.home-btn .ico { width: 18px; height: 18px; }
+.home-btn .count { position: absolute; top: -7px; inset-inline-end: -7px; background: var(--accent); color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 .45em; line-height: 1.5; }
+@media (max-width: 860px) { .shell.no-side .view { padding-bottom: 2rem; } .home-btn span:not(.count) { display: none; } }
