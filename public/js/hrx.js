@@ -2275,7 +2275,7 @@
       var hist = list.filter(function (x) { return x.status !== ADV_ST.wait; }).sort(function (a, b) { return String(b.decided_at || b.date || '').localeCompare(String(a.decided_at || a.date || '')); }).slice(0, 15);
       return h('div', { class: 'officer' }, h('div', { class: 'stats' }, c.stat('بانتظار موافقتك', wait.length), c.stat('معتمدة', list.filter(function (x) { return x.status === ADV_ST.ok; }).length)),
         h('h2', null, 'طلبات السلف بانتظار موافقتك'), wait.length ? advTable(wait, who, true) : h('p', { class: 'muted empty' }, 'ماكو طلبات جديدة.'),
-        h('h3', null, 'آخر السلف'), hist.length ? advTable(hist, who, false) : h('p', { class: 'muted' }, 'لا سلف بعد.'));
+        h('h3', null, 'آخر السلف'), hist.length ? advTable(hist, who, true) : h('p', { class: 'muted' }, 'لا سلف بعد.'));
     }
     function requestForm(who, list) {
       var amt = h('input', { type: 'text', inputmode: 'numeric', maxlength: 12, placeholder: 'مثل 250000' }), mon = ui.select([1, 2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return { value: String(n), label: n === 1 ? 'دفعة واحدة' : n + ' أشهر' }; }), '3'),
