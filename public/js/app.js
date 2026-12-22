@@ -1774,7 +1774,7 @@
     var plans = ((S.data && S.data.plans) || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     return h('div', null,
       h('div', { class: 'card section' }, h('p', null, 'صفحة الخطط اليومية الكاملة (المجموعات والإجازات والطلعات اليومية لكل فريق) ما زالت في النظام الحالي، وتعمل كما هي.'),
-        h('a', { class: 'btn primary', href: '/plan.html', target: '_blank', rel: 'noopener' }, 'فتح صفحة الخطط')),
+        h('a', { class: 'btn primary', href: '../plan.html', target: '_blank', rel: 'noopener' }, 'فتح صفحة الخطط')),
       h('h2', null, 'آخر الخطط'),
       plans.length ? h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, 'التاريخ'), h('th', null, 'قائد الفريق'), h('th', null, 'المجموعات'), h('th', null, 'آخر تعديل'))),
         h('tbody', null, plans.slice(0, 30).map(function (pl) {

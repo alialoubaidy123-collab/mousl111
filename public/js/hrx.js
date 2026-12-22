@@ -1224,7 +1224,7 @@
       var newBtn = (staff || r === 'leader') ? h('button', { type: 'button', class: 'btn primary' }, 'تصميم خطة جديدة') : null;
       if (newBtn) newBtn.addEventListener('click', function () { ui.mount(box, planDesigner(null)); });
       var leaderIds = r === 'leader' ? [me] : act().filter(function (e) { return e.is_leader; }).map(function (e) { return e.id; });
-      return h('div', null, h('div', { class: 'actions section' }, newBtn, staff ? h('a', { class: 'btn', href: '/plan.html', target: '_blank', rel: 'noopener' }, 'صفحة الخطط الحالية') : null),
+      return h('div', null, h('div', { class: 'actions section' }, newBtn, staff ? h('a', { class: 'btn', href: '../plan.html', target: '_blank', rel: 'noopener' }, 'صفحة الخطط الحالية') : null),
         box, leaderIds.length ? teamsSheetView(leaderIds) : null, dutyEditor(),
         h('h2', null, 'الخطط المصممة'),
         list.length ? table(['التاريخ', 'الفريق', 'العنوان', 'الفرق', ''], list.slice(0, 40).map(function (p) {
