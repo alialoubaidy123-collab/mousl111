@@ -425,6 +425,8 @@
       if (evalExtra()) t.splice(2, 0, 'evals');
       if (X().isDriver(empById(S.profile.employee_id))) t.splice(t.indexOf('chat') >= 0 ? 3 : 2, 0, 'triprq'); // السائق يقدّم الطلعات الخارجية
     }
+    // حساب مسؤول الحسابات: يشوف واجهة السلف وطلباتها فقط
+    if (!isStaff() && settings().accounts_officer_id && settings().accounts_officer_id === S.profile.employee_id) return ['advances', '-', 'account'];
     if (!S.advReady) t = t.filter(function (k) { return k !== 'advances'; });
     if (!S.tripReady) t = t.filter(function (k) { return k !== 'triprq'; });
     if (t.indexOf('submit') >= 0 && t.indexOf('rest') < 0) t.splice(t.indexOf('submit') + 1, 0, 'rest');
