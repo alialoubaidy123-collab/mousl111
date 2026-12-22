@@ -2037,7 +2037,141 @@
       }, function () { S.advReady = false; });
     }
 
+
+    // ===================== متابعة الدوام والطلعات بنبضات الموقع =====================
+    // تعمل فقط حين تسمح القاعدة: بعد تسجيل الحضور حتى نهاية الدوام، أو أثناء طلعة معتمدة. الموظف يرى شريطاً واضحاً طوال المتابعة.
+    var trk = { timer: null, ping: null, win: null };
+    function trkStop() { clearInterval(trk.ping); trk.ping = null; trk.win = null; var b = document.getElementById('trk-bar'); if (b) b.remove(); }
+    function trkBar(w) {
+      var b = document.getElementById('trk-bar');
+      if (!b) { b = h('div', { id: 'trk-bar', class: 'trk-bar', role: 'status' }); document.body.appendChild(b); }
+      ui.mount(b, '📍 ' + (w.reason === 'trip' ? 'متابعة الطلعة' + (w.district ? ' إلى ' + w.district : '') : 'متابعة الدوام') + ' شغّالة حتى ' + String(w.until || '').slice(11) + '. يرى موقعك قائد فريقك والموارد البشرية فقط، وتتوقف تلقائياً.');
+    }
+    function trkSend() {
+      if (!navigator.geolocation || !trk.win) return;
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        api.trk('ping', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_acc: pos.coords.accuracy }).then(function (r) { if (r && r.stop) trkStop(); }, function () {});
+      }, function () {}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+    }
+    function trkCheck() {
+      if (!S.profile || !S.profile.employee_id) return;
+      api.trk('window', {}).then(function (w) {
+        S.trkReady = true;
+        if (!w) return trkStop();
+        trk.win = w; trkBar(w);
+        if (!trk.ping) { trkSend(); trk.ping = setInterval(trkSend, 2 * 60 * 1000); }
+      }, function () { S.trkReady = false; });
+    }
+    function trkStart() { if (trk.timer) return; trkCheck(); trk.timer = setInterval(trkCheck, 60 * 1000); }
+    function ago(at) { var m = Math.round((Date.now() - new Date(at).getTime()) / 60000); return m < 1 ? 'الآن' : m < 60 ? 'قبل ' + m + ' دقيقة' : 'قبل ' + Math.floor(m / 60) + ' ساعة'; }
+    function viewTrack() {
+      var box = h('div', { class: 'map', id: 'trk-map' }), list = h('div'), m = null, layer = null;
+      function draw(pts) {
+        ui.loadCss('vendor/leaflet/leaflet.css');
+        return ui.loadScript('vendor/leaflet/leaflet.js').then(function () {
+          var L = window.L; L.Icon.Default.imagePath = 'vendor/leaflet/images/';
+          if (!m) { m = L.map(box).setView([36.3548, 43.1008], 10); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(m); }
+          if (layer) layer.remove(); layer = L.layerGroup().addTo(m);
+          return { L: L, layer: layer, m: m };
+        });
+      }
+      function showNow() {
+        api.trk('now', {}).then(function (rows) {
+          rows = rows || [];
+          draw().then(function (g) {
+            var pts = [];
+            rows.forEach(function (x) { pts.push([x.lat, x.lng]); g.L.marker([x.lat, x.lng]).addTo(g.layer).bindPopup(h('div', null, h('strong', null, name(c.empById(x.employee_id))), h('div', null, (x.reason === 'trip' ? 'طلعة' : 'دوام') + ' · ' + ago(x.at)))); });
+            if (pts.length) g.m.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+            setTimeout(function () { g.m.invalidateSize(); }, 200);
+          });
+          ui.mount(list, rows.length ? table(['الموظف', 'آخر نبضة', 'السبب', ''], rows.map(function (x) {
+            var b = h('button', { type: 'button', class: 'btn small' }, 'المسار اليوم');
+            b.addEventListener('click', function () { showPath(x.employee_id); });
+            return h('tr', null, h('td', null, name(c.empById(x.employee_id))), h('td', null, ago(x.at)), h('td', null, x.reason === 'trip' ? 'طلعة' : 'دوام'), h('td', null, b));
+          })) : h('p', { class: 'muted' }, 'لا أحد تحت المتابعة الآن. تبدأ المتابعة بعد تسجيل الحضور، أو مع بداية طلعة معتمدة.'));
+        }, function (e) { ui.mount(list, h('p', { class: 'muted' }, c.errMsg(e))); });
+      }
+      function showPath(emp) {
+        api.trk('path', { p_emp: emp }).then(function (pts) {
+          pts = pts || [];
+          draw().then(function (g) {
+            var ll = pts.map(function (x) { return [x.lat, x.lng]; });
+            if (ll.length) { g.L.polyline(ll, { color: '#0e5a6b', weight: 4 }).addTo(g.layer); g.L.marker(ll[ll.length - 1]).addTo(g.layer).bindPopup(name(c.empById(emp)) + ' · ' + ago(pts[pts.length - 1].at)).openPopup(); g.m.fitBounds(ll, { padding: [30, 30], maxZoom: 15 }); }
+          });
+        }, function (e) { ui.toast(c.errMsg(e), 'err'); });
+      }
+      var again = h('button', { type: 'button', class: 'btn small' }, 'تحديث'); again.addEventListener('click', showNow);
+      setTimeout(showNow, 0);
+      return h('div', null, h('div', { class: 'actions' }, again), box, list,
+        h('p', { class: 'muted small' }, 'المتابعة أثناء الدوام بعد تسجيل الحضور، وأثناء الطلعات المعتمدة فقط. قائد الفريق يرى فريقه، والموارد البشرية الكل. تُحذف النبضات بعد 30 يوماً. من المتصفح قد تتوقف النبضات إذا أُغلقت الصفحة أو قُفل الهاتف.'));
+    }
+
+    // ===================== طلب طلعة خارج الموصل: القائد يقدّم ← المسؤول المباشر ← الموارد البشرية =====================
+    var NINEVEH_T = ['الحمدانية', 'تلكيف', 'تلعفر', 'سنجار', 'الشيخان', 'الحضر', 'البعاج', 'مخمور', 'عقرة', 'برطلة', 'بعشيقة', 'النمرود', 'القوش', 'حمام العليل', 'القيارة', 'الشورة', 'ربيعة', 'زمار', 'وانة', 'القحطانية', 'الشمال', 'الكسك', 'المحلبية', 'العياضية', 'فايدة', 'بردرش'];
+    function tripStage(t) {
+      if (t.status === R.STATUS.approved) return 'معتمدة';
+      if (t.status === R.STATUS.rejected) return 'مرفوضة';
+      if (t.mgr_status === 'موافق') return 'لدى الموارد البشرية';
+      return 'لدى المسؤول المباشر';
+    }
+    function viewTripRequests() {
+      var r = c.role(), me = S.profile.employee_id, staff = c.isStaff(), box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
+      if (r === 'leader') {
+        var team = act().filter(function (e) { return e.team_leader_id === me || e.id === me; }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+        var emp = ui.select(team.map(function (e) { return { value: e.id, label: name(e) }; }), me), dist = ui.select(NINEVEH_T, 'تلكيف'),
+          purpose = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: تنصيب مشتركين جدد' }), d1 = h('input', { type: 'date', value: c.today() }), d2 = h('input', { type: 'date', value: c.today() }),
+          t1 = h('input', { type: 'time', value: '09:00' }), t2 = h('input', { type: 'time', value: '15:00' }),
+          comp = h('select', { multiple: true, size: 5 }, team.map(function (e) { return h('option', { value: e.id }, name(e)); })),
+          msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب للمسؤول المباشر');
+        go.addEventListener('click', function () {
+          msg.textContent = '';
+          if (R.cleanText(purpose.value).length < 3) { msg.textContent = 'اكتب غرض الطلعة.'; return; }
+          if (d2.value && d2.value < d1.value) { msg.textContent = 'تاريخ العودة قبل تاريخ الذهاب.'; return; }
+          ui.busy(go, true);
+          api.tripSubmit({ employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
+            companions: [].filter.call(comp.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) })
+            .then(function () { ui.toast('أُرسل طلب الطلعة إلى المسؤول المباشر.', 'ok'); c.renderShell('triprq'); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
+        });
+        form = h('div', { class: 'card form-grid section' }, h('h3', { class: 'wide' }, 'طلب طلعة خارج الموصل'), ui.field('المسؤول عن الطلعة', emp), ui.field('الوجهة', dist), ui.field('الغرض', purpose, { wide: true }),
+          ui.field('تاريخ الذهاب', d1), ui.field('تاريخ العودة', d2), ui.field('وقت الخروج', t1), ui.field('وقت العودة', t2), ui.field('المرافقون', comp, { wide: true }),
+          h('p', { class: 'muted small wide' }, 'يمر الطلب على المسؤول المباشر ثم الموارد البشرية. بعد الاعتماد تبدأ متابعة الطلعة تلقائياً في وقتها.'), h('div', { class: 'wide' }, msg, go));
+      }
+      api.tripList(null).then(function (list) {
+        list = (list || []).filter(function (t) { return t.requested_by !== undefined || true; });
+        function mine(t) { // هل الطلب بانتظاري الآن؟
+          if (t.status !== R.STATUS.pending) return false;
+          if (staff) return t.mgr_status === 'موافق';
+          if (r === 'manager') return !t.mgr_status;
+          return false;
+        }
+        var wait = list.filter(mine), rest = list.filter(function (t) { return !mine(t); });
+        function row(t, act0) {
+          return h('tr', null, h('td', null, ui.fmtDateAr(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' ← ' + ui.fmtDateAr(t.end_date) : '')), h('td', null, t.district || ''), h('td', null, name(c.empById(t.employee_id))),
+            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')),
+            h('td', null, h('span', { class: 'pill ' + (t.status === R.STATUS.approved ? 'ok' : t.status === R.STATUS.rejected ? 'bad' : 'wait') }, tripStage(t))), h('td', null, act0 || null));
+        }
+        function decide(t) {
+          var d = h('div', { class: 'actions' });
+          [['موافقة', true], ['رفض', false]].forEach(function (x) {
+            var b = h('button', { type: 'button', class: 'btn small' + (x[1] ? ' primary' : ' ghost') }, x[0]);
+            b.addEventListener('click', function () {
+              var note = x[1] ? '' : window.prompt('سبب الرفض (اختياري):', ''); if (note === null) return;
+              ui.busy(b, true);
+              api.tripDecide(t.id, x[1], note || '').then(function () { ui.toast(x[1] ? 'تمت الموافقة.' : 'رُفض الطلب.', 'ok'); c.renderShell('triprq'); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); });
+            });
+            d.appendChild(b);
+          });
+          return d;
+        }
+        var head = ['التاريخ', 'الوجهة', 'المسؤول', 'الغرض', 'المرافقون', 'المرحلة', ''];
+        ui.mount(box, [wait.length ? [h('h2', null, 'بانتظار موافقتك (' + wait.length + ')'), table(head, wait.map(function (t) { return row(t, decide(t)); }))] : null,
+          h('h2', null, 'طلبات الطلعات'), rest.length ? table(head, rest.map(function (t) { return row(t); })) : h('p', { class: 'muted' }, 'لا طلبات طلعات بعد.')]);
+      }, function (e) { ui.mount(box, h('p', { class: 'muted' }, /hr_trip_list|function|does not exist|Could not find/i.test(String(e && e.message)) ? 'طلبات الطلعات تحتاج تفعيل دوالها في القاعدة بموافقة الموارد البشرية.' : c.errMsg(e))); });
+      return h('div', null, form, box);
+    }
+    function probeTrips() { api.tripList(c.today()).then(function () { if (!S.tripReady) { S.tripReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.tripReady = false; }); }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips };
   };
 })();

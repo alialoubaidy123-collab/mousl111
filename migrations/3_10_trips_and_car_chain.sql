@@ -16,7 +16,6 @@ declare
   v jsonb; e jsonb; rid text := gen_random_uuid()::text; comp jsonb;
 begin
   if r in ('management', 'kiosk') then raise exception 'ليست لديك صلاحية لهذا الإجراء.'; end if;
-  perform hr_private.rate(p);
   select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) into v from jsonb_each(coalesce(p_trip, '{}'::jsonb))
     where key in ('employee_id', 'destination', 'district', 'purpose', 'start_date', 'end_date', 'start_time', 'end_time', 'vehicle_id', 'driver_id', 'companions', 'notes');
   if not staff and not (v->>'employee_id' = any(hr_private.scope_ids(p))) then raise exception 'لا يمكنك تقديم طلعة لهذا الموظف.'; end if;

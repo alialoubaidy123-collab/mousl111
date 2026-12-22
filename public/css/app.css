@@ -281,3 +281,4 @@ html[dir="ltr"] body{direction:ltr}
 .yr-info th,.yr-months th{background:#eef1f5} .yr-note{border:1px solid #888;min-height:70px;padding:6px;margin:10px 0}
 .yr-sign{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:40px;text-align:center} .yr-sign div{border-top:1px solid #000;padding-top:4px}
 .top-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.back-btn{white-space:nowrap}html[dir="ltr"] .back-btn{transform:scaleX(1)}
+.trk-bar{position:fixed;inset-inline:0;bottom:0;z-index:60;background:#0e5a6b;color:#fff;padding:8px 14px;font-size:13px;text-align:center}@media (max-width:860px){.trk-bar{bottom:64px}}

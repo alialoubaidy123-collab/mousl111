@@ -62,6 +62,7 @@ const circs = [{ id: 'C0', title: 'تعميم الدوام الشتوي', body: 
 const swaps = [{ id: 'S0', employee_id: 'E1', with_id: 'E2', date: today, date2: null, note: 'ظرف عائلي', leader_id: 'E0', status: 'معلّق' }];
 const fb = [{ id: 'F0', kind: 'شكوى', text: 'نقص في المعدات', date: today, name: null, status: 'جديد' }];
 let signed = false;
+const tripsRq = [];
 const advs = [{ id: 'A1', employee_id: 'E5', name: 'موظف تجربة', amount: 300000, months: 3, monthly: 100000, paid: 0, status: 'بانتظار الحسابات', reason: 'علاج', date: today, created_at: today }];
 const saved = [];
 
@@ -77,6 +78,16 @@ function rpc(name, body) {
   if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
   if (name === 'hr_eval_list') return evals;
   if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
+  if (name === 'hr_trip_list') return tripsRq;
+  if (name === 'hr_trip_submit') { const t = { ...body.p_trip, id: 'T' + tripsRq.length, status: 'معلّقة', lead_status: 'موافق' }; tripsRq.push(t); saved.push({ name, body }); return t; }
+  if (name === 'hr_trip_decide') { const t = tripsRq.find(x => x.id === body.p_id); if (who === 'hr') t.status = body.p_approve ? 'موافق عليها' : 'مرفوضة'; else t.mgr_status = body.p_approve ? 'موافق' : 'مرفوض'; return t; }
+  if (name === 'hr_trk') {
+    const n = body.p_name; saved.push({ name: 'hr_trk', body: { p_name: n } });
+    if (n === 'window') return { reason: 'duty', until: today + ' 14:30' };
+    if (n === 'ping') return { ok: true };
+    if (n === 'now') return [{ employee_id: 'E5', lat: 36.35, lng: 43.12, at: new Date().toISOString(), reason: 'duty' }];
+    if (n === 'path') return [{ lat: 36.35, lng: 43.12, at: new Date().toISOString() }, { lat: 36.36, lng: 43.14, at: new Date().toISOString() }];
+  }
   if (name === 'hr_adv') {
     const a = body.p_args || {}; saved.push({ name: 'hr_adv', body: { p_name: body.p_name, a } });
     if (body.p_name === 'whoami') return { accounts: who === 'leader', staff: who === 'hr', officer_set: true, officer_name: 'حمزة عماد' };
@@ -266,6 +277,12 @@ await p.evaluate(() => { const b = [...document.querySelectorAll('#view td butto
 await clickText(p, '.nav-btn', 'حسابي'); await sleep(300); await shot(p, '41-sounds');
 const sndRows = await p.$$eval('.snd-row', x => x.length);
 console.log('advOk', JSON.stringify({ bar: advBar, decided: advs[0].status, sndRows }));
+await clickText(p, '.nav-btn', 'طلبات الطلعات'); await sleep(400);
+await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="مثل: تنصيب"]'); i.value = 'تنصيب مشتركين'; });
+await clickText(p, 'button', 'إرسال الطلب للمسؤول المباشر'); await sleep(500); await shot(p, '45-trip-request');
+await clickText(p, '.nav-btn', 'متابعة الفريق'); await sleep(800); await shot(p, '46-track');
+const trkOk = await p.evaluate(() => ({ bar: (document.getElementById('trk-bar') || {}).textContent || '', rows: document.querySelectorAll('#view tbody tr').length, map: !!document.querySelector('#trk-map.leaflet-container') }));
+console.log('trkOk', JSON.stringify({ trkOk, trips: tripsRq.map(t => t.status + ':' + t.district) }));
 await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(400);
 await p.evaluate(() => { const s = [...document.querySelectorAll('#view select')].find(x => [...x.options].some(o => o.value === 'y')); s.value = 'y'; s.dispatchEvent(new Event('change')); }); await sleep(300); await shot(p, '44-eval-year');
 const yearOk = await p.evaluate(() => { window.print = () => { window.__printed = document.getElementById('print-doc') && document.getElementById('print-doc').textContent.includes('التقرير السنوي'); }; const b = [...document.querySelectorAll('#view button')].find(x => x.textContent === 'التقرير السنوي'); if (b) b.click(); return { rows: document.querySelectorAll('#view tbody tr').length, head: (document.querySelector('#view h2') || {}).textContent }; });
