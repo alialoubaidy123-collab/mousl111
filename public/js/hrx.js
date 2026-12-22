@@ -885,7 +885,49 @@
       if (d.note) lines.push('', d.note);
       return lines.join('\n');
     }
+    // شكل «جدول الفريق» كما في خطط الفرق المعتادة: عنوان برتقالي، رؤوس رمادية، صفوف خضراء، وتظليل أصفر لخلية مختارة.
+    var SHEET = { head: '#f4b183', th: '#bfbfbf', row: '#92d050', hl: '#ffff00', line: '#1d1d1d' };
+    function sheetCols(sh) {
+      return [['team', 'ت'], ['lead', 'قائد الفريق / مفيش مفعل'], ['tech', 'مفيش / صاعود'], ['car', 'السيارة']]
+        .concat(sh.promoter ? [['promoter', 'المروّج']] : []).concat(sh.area ? [['area', 'المنطقة']] : []).concat(sh.offer ? [['offer', 'العرض']] : []).concat(sh.price ? [['price', 'السعر']] : []);
+    }
+    function sheetCanvas(pl) {
+      var d = pl.design, cols = sheetCols(d.show || {}), rows = pl.rows || [];
+      var W = 1080, top = 20, titleH = 62, thH = 50, rowH = 50, H = top + titleH + thH + rows.length * rowH + (d.note ? 70 : 24);
+      var wts = cols.map(function (c0) { return c0[0] === 'team' ? 0.7 : c0[0] === 'car' ? 0.85 : c0[0] === 'offer' || c0[0] === 'price' ? 0.8 : 1.6; });
+      var sum = wts.reduce(function (a, b) { return a + b; }, 0), x0 = 20, x1 = W - 20, cw = wts.map(function (w) { return (x1 - x0) * w / sum; });
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.lineWidth = 2; g.strokeStyle = SHEET.line;
+      g.fillStyle = SHEET.head; g.fillRect(x0, top, x1 - x0, titleH); g.strokeRect(x0, top, x1 - x0, titleH);
+      g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 34px "IBM Plex Sans Arabic", sans-serif';
+      g.fillText(d.title || 'Team Leader', W / 2, top + titleH / 2 + 2);
+      function cellText(t, cx, w, y, bold) {
+        g.font = (bold ? '700 ' : '500 ') + '25px "IBM Plex Sans Arabic", sans-serif'; t = String(t || '');
+        while (g.measureText(t).width > w - 14 && t.length > 2) t = t.slice(0, -2) + '…';
+        g.fillStyle = '#000'; g.fillText(t, cx, y);
+      }
+      function rowAt(y, h0, vals, fill, hl, bold) {
+        var x = x1; g.direction = 'rtl';
+        cols.forEach(function (c0, i) {
+          var w = cw[i]; x -= w;
+          g.fillStyle = hl && hl[c0[0]] ? SHEET.hl : fill; g.fillRect(x, y, w, h0); g.strokeRect(x, y, w, h0);
+          cellText(vals[i], x + w / 2, w, y + h0 / 2 + 2, bold || c0[0] === 'team');
+        });
+      }
+      var y = top + titleH;
+      rowAt(y, thH, cols.map(function (c0) { return c0[1]; }), SHEET.th, null, true); y += thH;
+      rows.forEach(function (r, ri) {
+        rowAt(y, rowH, cols.map(function (c0) {
+          var k = c0[0];
+          return k === 'offer' ? offerLabel(r.offer) : k === 'price' ? (r.price ? Number(r.price).toLocaleString('ar-IQ') + ' د.ع' : '') : k === 'team' ? (r.team || 'Team ' + (ri + 1)) : (r[k] || '');
+        }), SHEET.row, r.hl, false);
+        y += rowH;
+      });
+      if (d.note) { g.textAlign = 'right'; g.direction = 'rtl'; g.font = '400 24px "IBM Plex Sans Arabic", sans-serif'; g.fillStyle = '#333'; g.fillText(d.note.slice(0, 90), x1, y + 36); }
+      return cv;
+    }
     function planCanvas(pl) {
+      if (pl.design && pl.design.layout === 'sheet') return sheetCanvas(pl);
       var d = pl.design, sh = d.show || {}, th = THEMES.filter(function (t) { return t.k === d.theme; })[0] || THEMES[0], rows = pl.rows || [];
       var cols = [['team', 'الفرقة']].concat(sh.promoter ? [['promoter', 'المروّج']] : []).concat(sh.area ? [['area', 'المنطقة']] : []).concat(sh.offer ? [['offer', 'العرض']] : []).concat(sh.price ? [['price', 'السعر']] : []);
       var W = 1080, rowH = 64, head = 190, H = head + 60 + rows.length * rowH + (d.note ? 90 : 40);
@@ -909,38 +951,91 @@
       if (d.note) { g.fillStyle = '#4a5a60'; g.font = '400 26px "IBM Plex Sans Arabic", sans-serif'; g.fillText(d.note.slice(0, 80), W - 60, H - 40); }
       return cv;
     }
+    // ملء الجدول تلقائياً من فرق القائد في النظام (Team N من «دور في الفريق»)، ويبقى التعديل اليدوي متاحاً.
+    function fromTeam(leaderId) {
+      var by = {};
+      myTeamMembers(leaderId).forEach(function (e) {
+        if (e.id === leaderId) return;
+        var m = String(e.team_role || '').match(/team\s*(\d+)/i); if (!m) return;
+        var n = +m[1], r = by[n] || (by[n] = { team: 'Team ' + n, lead: '', tech: '', car: '' });
+        var role = String(e.team_role || ''), lead = /مفع|مبرمج/.test(role);
+        if (lead && !r.lead) r.lead = name(e); else if (!r.tech) r.tech = name(e); else if (!r.lead) r.lead = name(e);
+        if (e.has_car === true && !r.car) r.car = 'سيارة خاصة';
+      });
+      return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return by[k]; });
+    }
+    function leaderTitle(id) { var L = c.empById(id); return 'Team Leader ' + (L ? name(L).split(' ')[0] : ''); }
+    // اطلاع القائد والمسؤول المباشر على توزيع الفرق الحالي كما في النظام، بشكل جدول الفريق (للاطلاع، بدون حفظ).
+    function teamsSheetView(leaderIds) {
+      var sel = leaderIds.length > 1 ? h('select', null, leaderIds.map(function (id) { return h('option', { value: id }, name(c.empById(id))); })) : null, box = h('div');
+      function draw() {
+        var lid = sel ? sel.value : leaderIds[0], rows = fromTeam(lid);
+        if (!rows.length) return ui.mount(box, h('p', { class: 'muted' }, 'لا توجد فرق مسجّلة لهذا القائد في النظام.'));
+        var cv = sheetCanvas({ date: c.today(), leader_id: lid, design: { layout: 'sheet', title: leaderTitle(lid), show: {} }, rows: rows }); cv.className = 'plan-canvas';
+        var png = h('button', { type: 'button', class: 'btn small' }, 'تنزيل صورة'); png.addEventListener('click', function () { var a = document.createElement('a'); a.download = 'فرق-' + name(c.empById(lid)) + '.png'; a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
+        ui.mount(box, [cv, h('div', { class: 'actions' }, png)]);
+      }
+      if (sel) sel.addEventListener('change', draw);
+      setTimeout(draw, 0);
+      return h('div', { class: 'card section' }, h('h3', null, 'توزيع الفرق الحالي'), sel ? ui.field('قائد الفريق', sel) : null, box,
+        h('p', { class: 'muted small' }, 'يُبنى من «دور في الفريق» في ملفات الموظفين. للاطلاع فقط.'));
+    }
     function planDesigner(existing) {
       var meId = S.profile.employee_id, staff = c.isStaff();
       var leaders = staff ? act().filter(function (e) { return e.is_leader; }) : [];
       var leaderSel = staff ? h('select', null, leaders.map(function (e) { return h('option', { value: e.id }, name(e)); })) : null;
-      var pl = existing ? JSON.parse(JSON.stringify(existing)) : { date: c.today(), leader_id: staff ? (leaders[0] && leaders[0].id) : meId, design: { title: 'خطة العمل اليومية', theme: 'teal', show: { promoter: true, area: true, offer: false, price: false }, note: '' }, rows: [] };
+      var pl = existing ? JSON.parse(JSON.stringify(existing)) : { date: c.today(), leader_id: staff ? (leaders[0] && leaders[0].id) : meId, design: { layout: 'sheet', title: '', theme: 'teal', show: { promoter: false, area: false, offer: false, price: false }, note: '' }, rows: [] };
+      if (!pl.design.layout) pl.design.layout = 'cards';
+      if (!pl.design.title) pl.design.title = pl.design.layout === 'sheet' ? leaderTitle(pl.leader_id) : 'خطة العمل اليومية';
       if (leaderSel && pl.leader_id) leaderSel.value = pl.leader_id;
-      if (!pl.rows.length) pl.rows = [{ team: 'TEAM1' }, { team: 'TEAM2' }];
+      if (!pl.rows.length) pl.rows = pl.design.layout === 'sheet' ? fromTeam(pl.leader_id) : [];
+      if (!pl.rows.length) pl.rows = pl.design.layout === 'sheet' ? [{ team: 'Team 1' }, { team: 'Team 2' }] : [{ team: 'TEAM1' }, { team: 'TEAM2' }];
       var date = h('input', { type: 'date', value: pl.date }), title = h('input', { type: 'text', maxlength: 60, value: pl.design.title }), theme = ui.select(THEMES.map(function (t) { return { value: t.k, label: t.t }; }), pl.design.theme),
-        note = h('input', { type: 'text', maxlength: 160, value: pl.design.note || '', placeholder: 'ملاحظة أسفل الخطة (اختياري)' });
+        note = h('input', { type: 'text', maxlength: 160, value: pl.design.note || '', placeholder: 'ملاحظة أسفل الخطة (اختياري)' }),
+        layout = ui.select([{ value: 'sheet', label: 'جدول الفريق (Team 1، Team 2...)' }, { value: 'cards', label: 'تصميم ملوّن' }], pl.design.layout);
       var shows = ['promoter', 'area', 'offer', 'price'].map(function (k) { var cb = h('input', { type: 'checkbox', checked: !!pl.design.show[k] }); cb.dataset.k = k; return cb; });
       var SHOWT = { promoter: 'المروّج', area: 'المنطقة', offer: 'العرض', price: 'السعر' };
       var rowsBox = h('div'), preview = h('div', { class: 'plan-preview' }), msg = h('div', { class: 'form-msg', role: 'alert' });
       function members() { return myTeamMembers(leaderSel ? leaderSel.value : pl.leader_id); }
       function sync() {
-        pl.date = date.value || c.today(); pl.design.title = R.cleanText(title.value) || 'خطة العمل'; pl.design.theme = theme.value; pl.design.note = R.cleanText(note.value);
+        pl.date = date.value || c.today(); pl.design.title = R.cleanText(title.value) || 'خطة العمل'; pl.design.theme = theme.value; pl.design.layout = layout.value; pl.design.note = R.cleanText(note.value);
         shows.forEach(function (cb) { pl.design.show[cb.dataset.k] = cb.checked; }); if (leaderSel) pl.leader_id = leaderSel.value;
         var cv = planCanvas(pl); cv.className = 'plan-canvas'; ui.mount(preview, cv);
       }
       function drawRows() {
         var mem = members(), dl = h('datalist', { id: 'dl-promoters' }, mem.map(function (e) { return h('option', { value: name(e) }); }));
-        ui.mount(rowsBox, [dl, pl.rows.map(function (r, i) {
+        var dlc = h('datalist', { id: 'dl-cars' }, ['سيارة خاصة', 'سيارة الشركة', 'بدون سيارة'].map(function (t) { return h('option', { value: t }); }));
+        ui.mount(rowsBox, [dl, dlc, pl.rows.map(function (r, i) {
           function inp(k, attrs) { var x = h('input', Object.assign({ type: 'text', value: r[k] || '' }, attrs || {})); x.addEventListener('input', function () { r[k] = R.cleanText(x.value); sync(); }); return x; }
           var off = ui.select(OFFERS, String(r.offer || '')); off.addEventListener('change', function () { r.offer = off.value; sync(); });
           var del = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'حذف الفرقة' }, 'حذف'); del.addEventListener('click', function () { pl.rows.splice(i, 1); drawRows(); sync(); });
+          if (pl.design.layout === 'sheet') {
+            var dlm = 'dl-promoters';
+            var yl = function (k) { var cb = h('input', { type: 'checkbox', checked: !!(r.hl && r.hl[k]) }); cb.addEventListener('change', function () { r.hl = r.hl || {}; r.hl[k] = cb.checked; sync(); }); return h('label', { class: 'check small' }, cb, ' تظليل أصفر'); };
+            var carIn = inp('car', { maxlength: 30, list: 'dl-cars' });
+            return h('div', { class: 'plan-row card' }, ui.field('ت', inp('team', { maxlength: 30 })),
+              ui.field('قائد الفريق / مفيش مفعل', h('div', null, inp('lead', { list: dlm, maxlength: 60 }), yl('lead'))),
+              ui.field('مفيش / صاعود', h('div', null, inp('tech', { list: dlm, maxlength: 60 }), yl('tech'))),
+              ui.field('السيارة', carIn),
+              pl.design.show.promoter ? ui.field('المروّج', inp('promoter', { list: dlm, maxlength: 60 })) : null,
+              pl.design.show.area ? ui.field('المنطقة', inp('area', { maxlength: 60 })) : null, pl.design.show.offer ? ui.field('العرض', off) : null,
+              pl.design.show.price ? ui.field('السعر (د.ع)', inp('price', { inputmode: 'numeric', maxlength: 9 })) : null, del);
+          }
           return h('div', { class: 'plan-row card' }, ui.field('الفرقة', inp('team', { maxlength: 30 })), pl.design.show.promoter ? ui.field('المروّج', inp('promoter', { list: 'dl-promoters', maxlength: 60 })) : null,
             pl.design.show.area ? ui.field('المنطقة', inp('area', { maxlength: 60 })) : null, pl.design.show.offer ? ui.field('العرض', off) : null,
             pl.design.show.price ? ui.field('السعر (د.ع)', inp('price', { inputmode: 'numeric', maxlength: 9 })) : null, ui.field('ملاحظة', inp('note', { maxlength: 60 })), del);
         })]);
       }
       [date, title, note].forEach(function (x) { x.addEventListener('input', sync); }); theme.addEventListener('change', sync);
+      layout.addEventListener('change', function () { sync(); drawRows(); });
+      var fill = h('button', { type: 'button', class: 'btn' }, 'ملء من فرق القائد');
+      fill.addEventListener('click', function () {
+        var lid = leaderSel ? leaderSel.value : pl.leader_id, rows = fromTeam(lid);
+        if (!rows.length) { ui.toast('لم أجد أعضاء فرق (Team 1، Team 2...) لهذا القائد في النظام.', 'err'); return; }
+        pl.rows = rows; title.value = leaderTitle(lid); drawRows(); sync(); ui.toast('مُلئت ' + rows.length + ' فرق من النظام، وتقدر تعدّل أي خلية.', 'ok');
+      });
       shows.forEach(function (cb) { cb.addEventListener('change', function () { sync(); drawRows(); }); });
-      if (leaderSel) leaderSel.addEventListener('change', function () { drawRows(); sync(); });
+      if (leaderSel) leaderSel.addEventListener('change', function () { if (layout.value === 'sheet' && /^Team Leader/.test(title.value)) title.value = leaderTitle(leaderSel.value); drawRows(); sync(); });
       var add = h('button', { type: 'button', class: 'btn' }, '+ إضافة فرقة'); add.addEventListener('click', function () { pl.rows.push({ team: 'TEAM' + (pl.rows.length + 1) }); drawRows(); sync(); });
       var save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ الخطة');
       save.addEventListener('click', function () {
@@ -948,7 +1043,7 @@
         if (!pl.rows.length) { msg.textContent = 'أضف فرقة واحدة على الأقل.'; return; }
         var bad = pl.rows.filter(function (r) { return r.price && !/^\d{1,9}$/.test(String(r.price).replace(/[,٬\s]/g, '')); });
         if (bad.length) { msg.textContent = 'اكتب السعر بالأرقام فقط.'; return; }
-        var row = { date: pl.date, groups: (existing && existing.groups) || [], design: pl.design, rows: pl.rows.map(function (r) { return { team: r.team || '', promoter: r.promoter || '', area: r.area || '', offer: r.offer || '', price: r.price ? String(r.price).replace(/[,٬\s]/g, '') : '', note: r.note || '' }; }) };
+        var row = { date: pl.date, groups: (existing && existing.groups) || [], design: pl.design, rows: pl.rows.map(function (r) { return { team: r.team || '', lead: r.lead || '', tech: r.tech || '', car: r.car || '', hl: r.hl && (r.hl.lead || r.hl.tech) ? { lead: !!r.hl.lead, tech: !!r.hl.tech } : undefined, promoter: r.promoter || '', area: r.area || '', offer: r.offer || '', price: r.price ? String(r.price).replace(/[,٬\s]/g, '') : '', note: r.note || '' }; }) };
         if (staff) row.leader_id = pl.leader_id;
         var id = existing ? existing.id : 'design:' + pl.date + ':' + (pl.leader_id || meId);
         ui.busy(save, true);
@@ -957,12 +1052,19 @@
           .catch(function (er) { ui.busy(save, false); msg.textContent = c.errMsg(er); });
       });
       var png = h('button', { type: 'button', class: 'btn' }, 'تنزيل صورة'); png.addEventListener('click', function () { sync(); var a = document.createElement('a'); a.download = 'خطة-' + pl.date + '.png'; a.href = planCanvas(pl).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
+      var pdf = h('button', { type: 'button', class: 'btn' }, 'تنزيل PDF');
+      pdf.addEventListener('click', function () {
+        sync(); var url = planCanvas(pl).toDataURL('image/png'), w = window.open('', '_blank');
+        if (!w) { ui.toast('اسمح بفتح النوافذ لهذا الموقع ثم أعد المحاولة.', 'err'); return; }
+        w.document.write('<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>خطة ' + pl.date + '</title><style>@page{size:A4 landscape;margin:10mm}body{margin:0;text-align:center}img{max-width:100%;max-height:185mm}</style></head><body><img src="' + url + '" onload="setTimeout(function(){print()},300)"></body></html>');
+        w.document.close();
+      });
       var wa = h('button', { type: 'button', class: 'btn' }, 'نسخ نص للواتساب'); wa.addEventListener('click', function () { sync(); (navigator.clipboard ? navigator.clipboard.writeText(planText(pl)) : Promise.reject()).then(function () { ui.toast('نُسخ نص الخطة. الصقه في الواتساب.', 'ok'); }, function () { ui.toast('تعذّر النسخ.', 'err'); }); });
       drawRows(); setTimeout(sync, 0);
       return h('div', null,
-        h('div', { class: 'card form-grid' }, leaderSel ? ui.field('الفريق', leaderSel) : null, ui.field('التاريخ', date), ui.field('عنوان الخطة', title), ui.field('لون التصميم', theme), ui.field('ملاحظة', note, { wide: true }),
+        h('div', { class: 'card form-grid' }, leaderSel ? ui.field('الفريق', leaderSel) : null, ui.field('شكل الخطة', layout), ui.field('التاريخ', date), ui.field('عنوان الخطة', title), ui.field('لون التصميم', theme), ui.field('ملاحظة', note, { wide: true }),
           h('div', { class: 'wide' }, h('span', { class: 'field-label' }, 'ما يظهر في خطتك (اختياري): '), shows.map(function (cb) { return h('label', { class: 'check' }, cb, ' ' + SHOWT[cb.dataset.k]); }))),
-        h('h3', null, 'الفرق'), rowsBox, h('div', { class: 'actions section' }, add, save, png, wa), msg,
+        h('h3', null, 'الفرق'), rowsBox, h('div', { class: 'actions section' }, add, fill, save, png, pdf, wa), msg,
         h('h3', null, 'المعاينة'), preview);
     }
     function viewPlanDesigns() {
@@ -973,8 +1075,9 @@
       var canEdit = function (p) { return staff || p.leader_id === me; };
       var newBtn = (staff || r === 'leader') ? h('button', { type: 'button', class: 'btn primary' }, 'تصميم خطة جديدة') : null;
       if (newBtn) newBtn.addEventListener('click', function () { ui.mount(box, planDesigner(null)); });
-      return h('div', null, h('div', { class: 'actions section' }, newBtn, h('a', { class: 'btn', href: 'https://mousl111.netlify.app/plan.html', target: '_blank', rel: 'noopener' }, 'صفحة الخطط الحالية')),
-        box,
+      var leaderIds = r === 'leader' ? [me] : act().filter(function (e) { return e.is_leader; }).map(function (e) { return e.id; });
+      return h('div', null, h('div', { class: 'actions section' }, newBtn, staff ? h('a', { class: 'btn', href: 'https://mousl111.netlify.app/plan.html', target: '_blank', rel: 'noopener' }, 'صفحة الخطط الحالية') : null),
+        box, leaderIds.length ? teamsSheetView(leaderIds) : null,
         h('h2', null, 'الخطط المصممة'),
         list.length ? table(['التاريخ', 'الفريق', 'العنوان', 'الفرق', ''], list.slice(0, 40).map(function (p) {
           var b = h('button', { type: 'button', class: 'btn small' }, canEdit(p) ? 'فتح وتعديل' : 'عرض');

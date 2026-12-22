@@ -251,7 +251,7 @@
   function tabs() {
     var r = role(), t = [];
     if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'custody', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : []).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : ['plans']).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
     else if (r === 'management') t = ['home', 'dashboard', 'circulars', 'tosign', 'feedback', '-', 'help', 'account'];
     else {
       t = ['attendance', 'leaves', 'submit', 'chat', 'circulars', 'swaps', 'feedback', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account'];

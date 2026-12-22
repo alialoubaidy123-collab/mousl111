@@ -241,6 +241,9 @@ await p.evaluate(() => { const cb = [...document.querySelectorAll('label.check')
 await sleep(200); await p.evaluate(() => { const i = [...document.querySelectorAll('.plan-row input')]; i[0].value = 'فرقة الزهراء'; i[0].dispatchEvent(new Event('input')); });
 await sleep(300); await shot(p, '22-plan-designer'); { const el = await p.$('.plan-canvas'); if (el) await el.screenshot({ path: path.join(OUT, '23-plan-canvas.png') }); }
 const planCanvasOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); return !!c && c.width === 1080; });
+const sheetOk = await p.evaluate(() => { const c = document.querySelector('.plan-canvas'); const g = c.getContext('2d'); const d = g.getImageData(26, 20 + 62 + 50 + 6, 1, 1).data; const t = g.getImageData(c.width / 2, 40, 1, 1).data;
+  return { green: d[0] === 0x92 && d[1] === 0xd0, orange: t[0] === 0xf4 && t[1] === 0xb1, teams: document.body.textContent.includes('توزيع الفرق الحالي'), fill: [...document.querySelectorAll('button')].some(b => b.textContent === 'ملء من فرق القائد'), pdf: [...document.querySelectorAll('button')].some(b => b.textContent === 'تنزيل PDF') }; });
+console.log('sheetOk', JSON.stringify(sheetOk));
 await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
 const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
 const leaderBal = await p.evaluate(() => document.body.textContent.includes('الرصيد المتبقي'));
