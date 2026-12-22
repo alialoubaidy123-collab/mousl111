@@ -1,4 +1,4 @@
--- 3.24 مسودة لم تُطبَّق: الموارد البشرية تنهي جلسات أي موظف، جلسة جلسة أو كلها، وتشيل أجهزة الإشعارات.
+-- 3.24 (طُبّقت 2026-12-22 بموافقة علي «طبق وانشر»): الموارد البشرية تنهي جلسات أي موظف، جلسة جلسة أو كلها، وتشيل أجهزة الإشعارات.
 -- تضيف دالة واحدة hr_sess. لا تغيّر الجداول. إنهاء الجلسة = حذف صفها من hr_sessions، فيُطلب من الموظف الدخول من جديد على ذلك الجهاز.
 create or replace function public.hr_sess(p_token text, p_name text, p_args jsonb default '{}'::jsonb)
  returns jsonb language plpgsql security definer set search_path to 'public' as $f$
