@@ -1054,10 +1054,14 @@
       var png = h('button', { type: 'button', class: 'btn' }, 'تنزيل صورة'); png.addEventListener('click', function () { sync(); var a = document.createElement('a'); a.download = 'خطة-' + pl.date + '.png'; a.href = planCanvas(pl).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
       var pdf = h('button', { type: 'button', class: 'btn' }, 'تنزيل PDF');
       pdf.addEventListener('click', function () {
-        sync(); var url = planCanvas(pl).toDataURL('image/png'), w = window.open('', '_blank');
-        if (!w) { ui.toast('اسمح بفتح النوافذ لهذا الموقع ثم أعد المحاولة.', 'err'); return; }
-        w.document.write('<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>خطة ' + pl.date + '</title><style>@page{size:A4 landscape;margin:10mm}body{margin:0;text-align:center}img{max-width:100%;max-height:185mm}</style></head><body><img src="' + url + '" onload="setTimeout(function(){print()},300)"></body></html>');
-        w.document.close();
+        // طباعة داخل الصفحة نفسها (اختر «حفظ بصيغة PDF» من نافذة الطباعة). سياسة الأمان تمنع النوافذ ذات الأكواد المضمّنة.
+        sync(); var old = document.getElementById('print-plan'); if (old) old.remove();
+        var img = h('img', { alt: 'خطة ' + pl.date }); img.src = planCanvas(pl).toDataURL('image/png');
+        var wrap = h('div', { id: 'print-plan', class: 'print-only' }, img); document.body.appendChild(wrap);
+        document.body.classList.add('printing-plan');
+        var done = function () { document.body.classList.remove('printing-plan'); wrap.remove(); window.removeEventListener('afterprint', done); };
+        window.addEventListener('afterprint', done);
+        img.onload = function () { setTimeout(function () { window.print(); setTimeout(function () { if (document.body.classList.contains('printing-plan')) done(); }, 60000); }, 100); };
       });
       var wa = h('button', { type: 'button', class: 'btn' }, 'نسخ نص للواتساب'); wa.addEventListener('click', function () { sync(); (navigator.clipboard ? navigator.clipboard.writeText(planText(pl)) : Promise.reject()).then(function () { ui.toast('نُسخ نص الخطة. الصقه في الواتساب.', 'ok'); }, function () { ui.toast('تعذّر النسخ.', 'err'); }); });
       drawRows(); setTimeout(sync, 0);
@@ -1404,20 +1408,23 @@
       return out;
     }
     function readBioFile(file) {
-      return ui.loadScript('vendor/xlsx/xlsx.full.min.js').then(function () {
-        return new Promise(function (res, rej) {
-          var r = new FileReader();
-          r.onerror = function () { rej(new Error('تعذّرت قراءة الملف.')); };
-          r.onload = function () {
-            try {
-              var wb = /\.csv$|\.txt$/i.test(file.name) ? XLSX.read(r.result, { type: 'string', raw: true }) : XLSX.read(new Uint8Array(r.result), { type: 'array' });
-              var all = [];
-              wb.SheetNames.forEach(function (n) { all = all.concat(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, dateNF: 'yyyy-mm-dd hh:mm:ss', defval: '' })); });
-              res(parseBio(all));
-            } catch (e) { rej(e instanceof Error ? e : new Error('تعذّرت قراءة الملف.')); }
+      if (file.size > 25 * 1024 * 1024) return Promise.reject(new Error('الملف أكبر من 25 ميغابايت.'));
+      return new Promise(function (res, rej) {
+        var r = new FileReader(), csv = /\.csv$|\.txt$/i.test(file.name);
+        r.onerror = function () { rej(new Error('تعذّرت قراءة الملف.')); };
+        r.onload = function () {
+          var w; try { w = new Worker('js/xlsx-worker.js'); } catch (e) { return rej(new Error('تعذّرت قراءة الملف.')); }
+          var t = setTimeout(function () { w.terminate(); rej(new Error('استغرقت قراءة الملف وقتاً طويلاً. تأكد أنه تقرير البصمة الصحيح.')); }, 20000);
+          w.onmessage = function (ev) {
+            clearTimeout(t); w.terminate();
+            var d = ev.data || {};
+            if (!d.ok) return rej(new Error('تعذّرت قراءة الملف.'));
+            try { res(parseBio(d.rows)); } catch (e) { rej(e instanceof Error ? e : new Error('تعذّرت قراءة الملف.')); }
           };
-          if (/\.csv$|\.txt$/i.test(file.name)) r.readAsText(file); else r.readAsArrayBuffer(file);
-        });
+          w.onerror = function () { clearTimeout(t); w.terminate(); rej(new Error('تعذّرت قراءة الملف.')); };
+          if (csv) w.postMessage({ text: r.result }); else w.postMessage({ buf: r.result }, [r.result]);
+        };
+        if (csv) r.readAsText(file); else r.readAsArrayBuffer(file);
       });
     }
     function bioCompute(punches, m, codeMap) {
@@ -1940,7 +1947,97 @@
         h('p', { class: 'muted small' }, 'الصلاحيات تمنحها الموارد البشرية وحدها، وتُعدَّل من «الصلاحيات». الرمز المؤقت يُعطى للموظف مباشرة، ولا يدخل به إلا بعد أن يغيّره، ومن جهاز توثّقه أنت.'));
     }
 
+
+    // ===================== السلف: يقدّمها الموظف ويعتمدها مسؤول الحسابات وحده =====================
+    var ADV_ST = { wait: 'بانتظار الحسابات', ok: 'معتمدة', no: 'مرفوضة', done: 'مسددة' };
+    function money(n) { return n || n === 0 ? Number(n).toLocaleString('ar-IQ') + ' د.ع' : ''; }
+    function viewAdvances() {
+      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), me = S.profile.employee_id;
+      Promise.all([api.adv('whoami', {}), api.adv('list', {})]).then(function (res) {
+        var who = res[0] || {}, list = res[1] || [], parts = [];
+        if (who.staff && !who.officer_set) parts.push(h('p', { class: 'bad-box' }, 'حدّد مسؤول الحسابات من «الإعدادات» حتى يستطيع الموظفون طلب السلف.'));
+        if (me && !who.accounts) parts.push(requestForm(who, list));
+        var mine = list.filter(function (x) { return x.employee_id === me; }), others = list.filter(function (x) { return x.employee_id !== me; });
+        if (mine.length) parts.push(h('h2', null, 'سلفي'), advTable(mine, who, false));
+        if (who.accounts || who.staff) {
+          var wait = others.filter(function (x) { return x.status === ADV_ST.wait; });
+          parts.push(h('h2', null, who.accounts ? 'بانتظار موافقتك (' + wait.length + ')' : 'بانتظار مسؤول الحسابات (' + wait.length + ')'), wait.length ? advTable(wait, who, true) : h('p', { class: 'muted' }, 'لا طلبات منتظرة.'));
+          var rest = others.filter(function (x) { return x.status !== ADV_ST.wait; });
+          var csv = h('button', { type: 'button', class: 'btn small' }, 'تصدير CSV');
+          csv.addEventListener('click', function () {
+            var rows = [['الموظف', 'التاريخ', 'المبلغ', 'الأشهر', 'القسط الشهري', 'المسدد', 'المتبقي', 'الحالة', 'اعتمدها']].concat(list.map(function (x) { return [x.name, x.date, x.amount, x.months, x.monthly, x.paid || 0, x.amount - (x.paid || 0), x.status, x.decided_by || '']; }));
+            ui.downloadText('السلف.csv', '\ufeff' + rows.map(function (r) { return r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n'), 'text/csv');
+          });
+          parts.push(h('div', { class: 'row-between' }, h('h2', null, 'سجل السلف'), csv), rest.length ? advTable(rest, who, true) : h('p', { class: 'muted' }, 'لا سلف بعد.'));
+        }
+        if (who.officer_name) parts.push(h('p', { class: 'muted small' }, 'تعتمد السلف موافقة مسؤول الحسابات: ' + who.officer_name + '. الموارد البشرية تتابع الطلبات وتسجّل الاستقطاع من الراتب.'));
+        ui.mount(box, parts);
+      }, function (e) {
+        ui.mount(box, h('p', { class: 'muted' }, /hr_adv|function|does not exist|Could not find/i.test(String(e && e.message)) ? 'طلبات السلف تحتاج تفعيل جدولها في قاعدة البيانات بموافقة الموارد البشرية.' : c.errMsg(e)));
+      });
+      return h('div', null, box);
+    }
+    function requestForm(who, list) {
+      var amt = h('input', { type: 'text', inputmode: 'numeric', maxlength: 12, placeholder: 'مثل 250000' }), mon = ui.select([1, 2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return { value: String(n), label: n === 1 ? 'دفعة واحدة' : n + ' أشهر' }; }), '3'),
+        why = h('input', { type: 'text', maxlength: 300, placeholder: 'سبب السلفة' }), per = h('p', { class: 'muted small' }), msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب لمسؤول الحسابات');
+      function calc() { var a = +String(amt.value).replace(/[^0-9]/g, ''); per.textContent = a ? 'القسط الشهري تقريباً: ' + money(Math.ceil(a / +mon.value)) : ''; }
+      amt.addEventListener('input', calc); mon.addEventListener('change', calc);
+      go.addEventListener('click', function () {
+        msg.textContent = ''; var a = String(amt.value).replace(/[^0-9]/g, '');
+        if (!a || +a < 1000) { msg.textContent = 'اكتب مبلغ السلفة بالدينار.'; return; }
+        ui.busy(go, true);
+        api.adv('request', { p_amount: a, p_months: mon.value, p_reason: R.cleanText(why.value) }).then(function () { ui.toast('أُرسل طلب السلفة إلى مسؤول الحسابات.', 'ok'); c.renderShell('advances'); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
+      });
+      return h('div', { class: 'card form-grid' }, h('h3', { class: 'wide' }, 'طلب سلفة'), ui.field('المبلغ (د.ع)', amt), ui.field('الاستقطاع من الراتب', mon), ui.field('السبب', why, { wide: true }), h('div', { class: 'wide' }, per, msg, go));
+    }
+    function advTable(rows, who, showName) {
+      return table((showName ? ['الموظف'] : []).concat(['التاريخ', 'المبلغ', 'القسط', 'المتبقي', 'الحالة', '']), rows.map(function (x) {
+        var act0 = h('div', { class: 'actions' }), left = x.amount - (x.paid || 0);
+        if (who.accounts && x.status === ADV_ST.wait && x.employee_id !== S.profile.employee_id) {
+          ['اعتماد', 'رفض'].forEach(function (t, i) {
+            var b = h('button', { type: 'button', class: 'btn small' + (i ? ' ghost' : ' primary') }, t);
+            b.addEventListener('click', function () {
+              var note = i ? window.prompt('سبب الرفض (اختياري):', '') : '';
+              if (note === null) return;
+              ui.busy(b, true);
+              api.adv('decide', { p_id: x.id, p_ok: !i, p_note: note || '' }).then(function () { ui.toast(i ? 'رُفض الطلب.' : 'اعتُمدت السلفة.', 'ok'); c.renderShell('advances'); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); });
+            });
+            act0.appendChild(b);
+          });
+        }
+        if ((who.accounts || who.staff) && x.status === ADV_ST.ok) {
+          var pb = h('button', { type: 'button', class: 'btn small' }, 'تسجيل قسط');
+          pb.addEventListener('click', function () {
+            var v = window.prompt('مبلغ القسط المستقطع من راتب ' + c.today().slice(0, 7) + ':', String(Math.min(x.monthly, left)));
+            if (v === null) return;
+            ui.busy(pb, true);
+            api.adv('pay', { p_id: x.id, p_amount: String(v).replace(/[^0-9]/g, ''), p_month: c.today().slice(0, 7) }).then(function () { ui.toast('سُجّل القسط.', 'ok'); c.renderShell('advances'); }, function (e) { ui.busy(pb, false); ui.toast(c.errMsg(e), 'err'); });
+          });
+          act0.appendChild(pb);
+        }
+        var stCls = x.status === ADV_ST.ok || x.status === ADV_ST.done ? 'ok' : x.status === ADV_ST.no ? 'bad' : 'warn';
+        return h('tr', null, showName ? h('td', null, x.name || '') : null, h('td', null, ui.fmtDateAr(x.date)), h('td', null, money(x.amount)), h('td', null, money(x.monthly) + ' × ' + x.months),
+          h('td', null, money(left)), h('td', null, h('span', { class: 'pill ' + stCls }, x.status), x.reason ? h('div', { class: 'muted small' }, x.reason) : null, x.decision_note ? h('div', { class: 'muted small' }, x.decision_note) : null), h('td', null, act0));
+      }), 'report');
+    }
+    // تنبيه مسؤول الحسابات: شريط داخل النظام، وإشعار على الجهاز إن سمح بالإشعارات والنظام مفتوح.
+    var advLast = -1;
+    function advWatch() {
+      if (!S.profile || !S.profile.employee_id) return;
+      api.adv('pending_count', {}).then(function (r) {
+        if (!S.advReady) { S.advReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); }
+        var n = (r && r.n) || 0, bar = document.getElementById('adv-bar');
+        if (!n) { if (bar) bar.remove(); advLast = 0; return; }
+        if (!bar) { bar = h('div', { id: 'adv-bar', class: 'upd-bar', role: 'status' }); document.body.appendChild(bar); }
+        ui.mount(bar, ['لديك ' + n + ' طلب سلفة بانتظار موافقتك. ', h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('advances'); } }, 'فتح الطلبات')]);
+        if (n > advLast && advLast >= 0 && HR.sound) HR.sound.play('note');
+        if (n > advLast && advLast >= 0 && window.Notification && Notification.permission === 'granted') { try { new Notification('طلب سلفة جديد', { body: 'لديك ' + n + ' طلب سلفة بانتظار موافقتك.', icon: 'img/mark-192.png', tag: 'hr-adv' }); } catch (e) {} }
+        if (advLast < 0 && window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
+        advLast = n;
+      }, function () { S.advReady = false; });
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch };
   };
 })();

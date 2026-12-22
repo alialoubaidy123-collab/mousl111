@@ -62,6 +62,7 @@ const circs = [{ id: 'C0', title: 'تعميم الدوام الشتوي', body: 
 const swaps = [{ id: 'S0', employee_id: 'E1', with_id: 'E2', date: today, date2: null, note: 'ظرف عائلي', leader_id: 'E0', status: 'معلّق' }];
 const fb = [{ id: 'F0', kind: 'شكوى', text: 'نقص في المعدات', date: today, name: null, status: 'جديد' }];
 let signed = false;
+const advs = [{ id: 'A1', employee_id: 'E5', name: 'موظف تجربة', amount: 300000, months: 3, monthly: 100000, paid: 0, status: 'بانتظار الحسابات', reason: 'علاج', date: today, created_at: today }];
 const saved = [];
 
 function rpc(name, body) {
@@ -76,6 +77,15 @@ function rpc(name, body) {
   if (name === 'hr_data') return { documents: [{ id: 'D1', employee_id: 'E4', category: 'العقد', title: 'عقد عمل', doc_date: today, expiry: today }], warnings: [{ id: 'W1', employee_id: 'E4', kind: 'لفت نظر', issued_on: today, reason: 'تأخر متكرر' }, { id: 'W2', employee_id: 'E5', kind: 'عقوبة خصم', issued_on: today, reason: 'غياب', deduct_days: 1 }], settings, employees: emps, leaves, vehicles, profiles: [roleOf.hr, { id: 'P9', role: 'hrmanager' }, roleOf.leader], audit_log: [] };
   if (name === 'hr_eval_list') return evals;
   if (name === 'hr_eval_save' || name === 'hr_op' || name === 'hr_rpc') { saved.push({ name, body }); if (name === 'hr_eval_save') evals.push({ ...body.p_eval, evaluator_id: roleOf[who].employee_id, evaluator_role: roleOf[who].role, evaluator_name: roleOf[who].full_name }); return {}; }
+  if (name === 'hr_adv') {
+    const a = body.p_args || {}; saved.push({ name: 'hr_adv', body: { p_name: body.p_name, a } });
+    if (body.p_name === 'whoami') return { accounts: who === 'leader', staff: who === 'hr', officer_set: true, officer_name: 'حمزة عماد' };
+    if (body.p_name === 'list') return advs;
+    if (body.p_name === 'pending_count') return { n: who === 'leader' ? advs.filter(x => x.status === 'بانتظار الحسابات').length : 0 };
+    if (body.p_name === 'decide') { const x = advs.find(y => y.id === a.p_id); x.status = a.p_ok ? 'معتمدة' : 'مرفوضة'; x.decided_by = 'قائد'; return { ok: true }; }
+    if (body.p_name === 'request') { advs.push({ id: 'A' + advs.length + 1, employee_id: roleOf[who].employee_id, name: 'أنا', amount: +a.p_amount, months: +a.p_months, monthly: Math.ceil(a.p_amount / a.p_months), paid: 0, status: 'بانتظار الحسابات', date: today, created_at: today }); return { ok: true }; }
+    return { ok: true };
+  }
   if (name === 'hr_x') {
     const a = body.p_args || {}; saved.push({ name: 'hr_x', body: { p_name: body.p_name } });
     if (body.p_name === 'circular_list') return circs.map(c => ({ ...c, read: who !== 'hr' && c.readBy.includes(who), reads: c.readBy.length }));
@@ -151,7 +161,7 @@ await p.evaluate(() => { const s = [...document.querySelectorAll('form select')]
 await sleep(200);
 const greyed = await p.$$eval('.field.greyed', x => x.length);
 // اسم ثلاثي لموظف «يوسف» يجب أن يُرفض
-await clickText(p, '.btn.ghost', 'رجوع'); await clickText(p, '.emp-row', 'يوسف');
+await clickText(p, '#view .btn.ghost', 'رجوع'); await clickText(p, '.emp-row', 'يوسف');
 await clickText(p, 'button', 'حفظ'); await sleep(200);
 const nameErr = await p.$eval('.field.has-err .field-err', x => x.textContent).catch(() => '');
 await shot(p, '05-employee-form');
@@ -182,7 +192,7 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة', 'الحسابات', 'الإعدادات'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة', 'الحسابات', 'السلف', 'الإعدادات'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
@@ -250,6 +260,23 @@ const leaderBal = await p.evaluate(() => document.body.textContent.includes('ا�
 const leaderNav = await p.$$eval('.nav-btn', b => b.map(x => x.textContent));
 await clickText(p, '.nav-btn', 'التعاميم'); await clickText(p, 'button', 'اطّلعت عليه'); await sleep(300); await shot(p, '24-mobile-circular');
 const circRead = circs[0].readBy.includes('leader');
+await clickText(p, '.nav-btn', 'السلف'); await sleep(400); await shot(p, '40-advances-officer');
+const advBar = await p.evaluate(() => (document.getElementById('adv-bar') || {}).textContent || '');
+await p.evaluate(() => { const b = [...document.querySelectorAll('#view td button')].find(x => x.textContent.trim() === 'اعتماد'); if (b) b.click(); }); await sleep(400);
+await clickText(p, '.nav-btn', 'حسابي'); await sleep(300); await shot(p, '41-sounds');
+const sndRows = await p.$$eval('.snd-row', x => x.length);
+console.log('advOk', JSON.stringify({ bar: advBar, decided: advs[0].status, sndRows }));
+await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(400);
+await p.evaluate(() => { const s = [...document.querySelectorAll('#view select')].find(x => [...x.options].some(o => o.value === 'y')); s.value = 'y'; s.dispatchEvent(new Event('change')); }); await sleep(300); await shot(p, '44-eval-year');
+const yearOk = await p.evaluate(() => { window.print = () => { window.__printed = document.getElementById('print-doc') && document.getElementById('print-doc').textContent.includes('التقرير السنوي'); }; const b = [...document.querySelectorAll('#view button')].find(x => x.textContent === 'التقرير السنوي'); if (b) b.click(); return { rows: document.querySelectorAll('#view tbody tr').length, head: (document.querySelector('#view h2') || {}).textContent }; });
+await sleep(500); const printed = await p.evaluate(() => !!window.__printed);
+console.log('yearOk', JSON.stringify({ yearOk, printed }));
+await p.evaluate(() => HR.theme.set('dark')); await sleep(200); await shot(p, '42-dark');
+const darkOk = await p.evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(243, 245, 248)');
+await p.evaluate(() => { HR.theme.set('light'); localStorage.setItem('hr.lang', 'en'); }); await p.reload(); await p.waitForSelector('.shell'); await sleep(600); await shot(p, '43-english');
+const enOk = await p.evaluate(() => ({ dir: document.documentElement.dir, nav: [...document.querySelectorAll('.nav-btn')].slice(0, 4).map(b => b.textContent.trim()) }));
+await p.evaluate(() => localStorage.setItem('hr.lang', 'ar')); await p.reload(); await p.waitForSelector('.shell'); await sleep(500);
+console.log('lookOk', JSON.stringify({ darkOk, enOk }));
 await clickText(p, '.nav-btn', 'تبديل الدوام'); await clickText(p, 'button', 'موافقة'); await sleep(300); await shot(p, '25-mobile-swaps');
 const swapOk = swaps[0].status === 'موافق';
 await p.evaluate(() => { window.confirm = () => true; });

@@ -1,3 +1,12 @@
+// الوضع الليلي/النهاري: يُطبَّق قبل رسم أي شاشة. 'auto' يتبع إعداد الجهاز.
+(function () {
+  function pref() { try { return localStorage.getItem('hr.theme') || 'auto'; } catch (e) { return 'auto'; } }
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function apply() { var p = pref(), dark = p === 'dark' || (p === 'auto' && mq && mq.matches); document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#0f1720' : '#1f2a44'); }
+  apply(); if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+  window.HR = window.HR || {}; HR.theme = { get: pref, set: function (v) { try { localStorage.setItem('hr.theme', v); } catch (e) {} apply(); }, apply: apply };
+})();
 // أدوات الواجهة. كل النصوص تُكتب بـ textContent فقط، ولا يُستخدم innerHTML أبداً (حماية من XSS).
 (function () {
   'use strict';

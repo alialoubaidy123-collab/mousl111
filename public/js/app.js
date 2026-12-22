@@ -101,9 +101,17 @@
     }
   }
 
+  function tfaSetupScreen() {
+    var go = h('a', { class: 'btn primary' }, 'تفعيل الرمز الثاني الآن'); go.href = '../legacy.html';
+    ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, logoImg('logo'),
+      h('h2', null, 'فعّل الرمز الثاني لحسابك'),
+      h('p', null, 'حسابات الموارد البشرية والإدارة يلزمها رمز ثانٍ عند الدخول حفاظاً على بيانات الموظفين. التفعيل يأخذ دقيقة: يصلك رمز على بريدك وتحفظ الرموز الاحتياطية.'),
+      h('div', { class: 'actions' }, go, h('button', { type: 'button', class: 'btn ghost', onclick: logout }, 'خروج')))));
+  }
   function afterLogin() {
     var p = S.profile || {};
     if (p.must_change || p.weak) return changePasswordScreen(true); // إلزام تغيير الرمز المؤقت أو الضعيف حفاظاً على أمان الحساب
+    if (p.tfa_setup) return tfaSetupScreen(); // الرمز الثاني إلزامي لحسابات الموارد البشرية والإدارة
     ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', null, 'جارٍ تحميل البيانات...'))));
     loadData().then(function () { renderShell(defaultView()); }, function (e) {
       ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', { class: 'form-msg' }, errMsg(e)),
@@ -167,12 +175,88 @@
   }
   function startRefresh() {
     clearInterval(S.timer);
-    liveStart();
+    liveStart(); X().advWatch(); notifCheck('chat'); setTimeout(apprCheck, 1500);
     S.timer = setInterval(function () {
+      X().advWatch();
       if (document.hidden || !api.getToken() || document.querySelector('.editing, .editing-soft')) return;
       loadData().then(function () { renderView(); }, function () {});
     }, HR.config.refreshSeconds * 1000);
   }
+  // ===== الأصوات: رنين المكالمات، الرسائل، الإشعارات. كل مستخدم يختار النغمة ويشغّل أو يطفئ كل نوع (تُحفظ في جهازه). =====
+  var TONES = {
+    'جرس': [[880, 0, .18], [660, .22, .18], [880, .44, .18], [660, .66, .18]],
+    'هادئة': [[523, 0, .25], [659, .3, .25], [784, .6, .4]],
+    'سريعة': [[1200, 0, .08], [1200, .12, .08], [1200, .24, .08]],
+    'نقرة': [[1500, 0, .05]],
+    'نغمتان': [[740, 0, .15], [988, .18, .22]],
+    'صاعدة': [[440, 0, .12], [554, .14, .12], [659, .28, .12], [880, .42, .2]],
+    'هاتف قديم': [[440, 0, .9, 'square'], [480, 0, .9, 'square']]
+  };
+  var SND_KINDS = { ring: 'رنين المكالمات', msg: 'الرسائل', note: 'الإشعارات' }, SND_DEF = { ring: { on: true, tone: 'جرس' }, msg: { on: true, tone: 'نغمتان' }, note: { on: true, tone: 'هادئة' }, vol: 0.6 };
+  var actx = null;
+  function sndCfg() { try { return Object.assign({}, SND_DEF, JSON.parse(localStorage.getItem('hr.snd') || '{}')); } catch (e) { return Object.assign({}, SND_DEF); } }
+  function sndSave(c0) { try { localStorage.setItem('hr.snd', JSON.stringify(c0)); } catch (e) {} }
+  function playTone(name, vol) {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { actx = actx || new AC(); if (actx.state === 'suspended') actx.resume(); } catch (e) { return; }
+    var t0 = actx.currentTime + 0.02;
+    (TONES[name] || TONES['جرس']).forEach(function (n) {
+      var o = actx.createOscillator(), g = actx.createGain(); o.type = n[3] || 'sine'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0, t0 + n[1]); g.gain.linearRampToValueAtTime(vol * 0.3, t0 + n[1] + 0.01); g.gain.linearRampToValueAtTime(0, t0 + n[1] + n[2]);
+      o.connect(g); g.connect(actx.destination); o.start(t0 + n[1]); o.stop(t0 + n[1] + n[2] + 0.05);
+    });
+  }
+  function sound(kind) { var c0 = sndCfg(), k = c0[kind]; if (k && k.on) playTone(k.tone, c0.vol == null ? 0.6 : c0.vol); if (kind !== 'ring' && navigator.vibrate) try { navigator.vibrate(120); } catch (e) {} }
+  document.addEventListener('pointerdown', function () { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !actx) try { actx = new AC(); } catch (e) {} }, { once: true, capture: true });
+  HR.sound = { play: sound, tones: Object.keys(TONES), cfg: sndCfg };
+  function lookSettings() {
+    var th = ui.select([{ value: 'auto', label: 'تلقائي (حسب الجهاز)' }, { value: 'light', label: 'نهاري' }, { value: 'dark', label: 'ليلي' }], HR.theme.get());
+    th.addEventListener('change', function () { HR.theme.set(th.value); });
+    var lg = ui.select([{ value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }], HR.i18n.lang());
+    lg.addEventListener('change', function () { HR.i18n.set(lg.value); });
+    return h('div', { class: 'card section form-grid' }, h('h3', { class: 'wide' }, 'المظهر واللغة'), ui.field('المظهر', th), ui.field('اللغة', lg),
+      h('p', { class: 'muted small wide' }, 'الإنكليزية تترجم القوائم والأزرار والعناوين، وبيانات الموظفين تبقى كما كُتبت.'));
+  }
+  function soundSettings() {
+    var c0 = sndCfg(), rows = Object.keys(SND_KINDS).map(function (k) {
+      var on = h('input', { type: 'checkbox' }); on.checked = !!c0[k].on;
+      var tone = ui.select(Object.keys(TONES), c0[k].tone), test = h('button', { type: 'button', class: 'btn small' }, 'تجربة');
+      function upd() { c0[k] = { on: on.checked, tone: tone.value }; sndSave(c0); }
+      on.addEventListener('change', upd); tone.addEventListener('change', function () { upd(); playTone(tone.value, c0.vol); });
+      test.addEventListener('click', function () { playTone(tone.value, c0.vol); });
+      return h('div', { class: 'snd-row' }, h('label', { class: 'check' }, on, h('strong', null, ' ' + SND_KINDS[k])), tone, test);
+    });
+    var vol = h('input', { type: 'range', min: 0.1, max: 1, step: 0.1, value: String(c0.vol == null ? 0.6 : c0.vol) });
+    vol.addEventListener('change', function () { c0.vol = Number(vol.value); sndSave(c0); playTone(c0.note.tone, c0.vol); });
+    var perm = null;
+    if (window.Notification && Notification.permission !== 'granted') {
+      perm = h('button', { type: 'button', class: 'btn small' }, 'السماح بإشعارات الجهاز');
+      perm.addEventListener('click', function () { Notification.requestPermission().then(function (r) { ui.toast(r === 'granted' ? 'فُعّلت إشعارات الجهاز.' : 'لم يُسمح بالإشعارات من المتصفح.', r === 'granted' ? 'ok' : 'err'); }); });
+    }
+    return h('div', { class: 'card section' }, h('h3', null, 'الأصوات والإشعارات'), rows, ui.field('مستوى الصوت', vol), perm,
+      h('p', { class: 'muted small' }, 'تُحفظ اختياراتك في هذا الجهاز. تسمع الصوت والنظام مفتوح.'));
+  }
+  // ما يُسمع عند وصول تغيير مباشر: رسالة جديدة لك، تعميم جديد، أو طلب ينتظر موافقتك.
+  var notifSeen = { chat: null, appr: null };
+  function notifCheck(tbl) {
+    if (!S.profile) return;
+    var me = S.profile.employee_id || S.profile.id;
+    if (tbl === 'chat') {
+      api.x('chat_channels', {}).then(function (chs) {
+        return Promise.all((chs || []).slice(0, 6).map(function (ch) { return api.x('chat_list', { p_channel: ch }).then(function (m) { m = m || []; var l = m[m.length - 1]; return l && l.from_id !== me ? String(l.at) : ''; }, function () { return ''; }); }));
+      }).then(function (ats) {
+        var newest = ats.sort().pop() || '';
+        if (notifSeen.chat !== null && newest > notifSeen.chat) { sound('msg'); if (S.view === 'chat') renderView(); }
+        notifSeen.chat = newest > (notifSeen.chat || '') ? newest : notifSeen.chat;
+      }, function () {});
+    } else if (tbl === 'circulars') sound('note');
+  }
+  function apprCheck() {
+    var n = 0; try { n = myApprovals().length; } catch (e) { return; }
+    if (notifSeen.appr !== null && n > notifSeen.appr) sound('note');
+    notifSeen.appr = n;
+  }
+
   // تحديث فوري أثناء الاتصال: القاعدة تبث إشارة «تغيّر جدول كذا» على قناة hr-sync (بلا أي بيانات)،
   // فيعيد كل جهاز متصل جلب بياناته عبر دواله المحمية خلال ثوانٍ. إذا انقطع الاتصال يعود للتحديث الدوري.
   var live = { ws: null, hb: null, retry: 0, due: null, ref: 1, lastType: 0 };
@@ -182,13 +266,17 @@
     if (Date.now() - live.lastType < 20000) return true;
     var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'checkbox');
   }
-  function liveKick() {
-    clearTimeout(live.due);
+  function liveKick(tbl) {
+    // حماية: إعادة جلب واحدة كل 10 ثوانٍ كحد أقصى، حتى لو وصلت إشارات كثيرة أو وهمية.
+    var now = Date.now(), wait = Math.max(1200, (live.lastPull || 0) + 10000 - now);
+    if (tbl && now - (live.lastNote || 0) > 10000) { live.lastNote = now; notifCheck(tbl); }
+    if (live.due) return;
     live.due = setTimeout(function () {
+      live.due = null; live.lastPull = Date.now();
       if (!api.getToken() || !S.profile) return;
-      if (liveBusy()) { live.due = setTimeout(liveKick, 5000); return; }
-      loadData().then(function () { if (!liveBusy()) renderView(); }, function () {});
-    }, 1200);
+      if (liveBusy()) { setTimeout(liveKick, 5000); return; }
+      loadData().then(function () { apprCheck(); if (!liveBusy()) renderView(); }, function () {}); X().advWatch();
+    }, wait);
   }
   function liveStart() {
     if (live.ws || !window.WebSocket || !HR.config.supabaseUrl) return;
@@ -203,7 +291,7 @@
     };
     ws.onmessage = function (m) {
       var j; try { j = JSON.parse(m.data); } catch (e) { return; }
-      if (j && j.event === 'broadcast' && j.payload && j.payload.event === 'changed') liveKick();
+      if (j && j.event === 'broadcast' && j.payload && j.payload.event === 'changed') liveKick(j.payload.payload && j.payload.payload.table);
     };
     ws.onclose = function () {
       clearInterval(live.hb); live.ws = null;
@@ -224,6 +312,12 @@
   window.addEventListener('offline', function () { ui.toast('انقطع الإنترنت. ستُحدَّث البيانات عند عودته.', 'err'); });
   function stopTimers() { clearInterval(S.timer); clearTimeout(S.pollTimer); liveStop(); }
 
+  window.addEventListener('popstate', function (ev) {
+    var v = ev.state && ev.state.hrv;
+    if (!v || !S.profile || !document.querySelector('.shell')) return;
+    S.navDepth = Math.max(0, (S.navDepth || 0) - 1);
+    S.navPopping = true; try { renderShell(v); } finally { S.navPopping = false; }
+  });
   function logout() { stopTimers(); api.logout().then(function () { S.profile = null; S.data = null; loginScreen(); }); }
   api.onAuthLost = function () { stopTimers(); api.clearToken(); S.profile = null; ui.toast('انتهت الجلسة. سجّل الدخول من جديد.', 'err'); loginScreen(); };
 
@@ -286,20 +380,21 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', chat: 'المحادثات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', chat: 'المحادثات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'custody', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : ['plans']).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'map', 'trips', 'vehicles', 'custody', 'advances', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans'] : ['plans']).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
     else if (r === 'management') t = ['home', 'dashboard', 'circulars', 'tosign', 'feedback', '-', 'help', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'chat', 'circulars', 'swaps', 'feedback', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'chat', 'circulars', 'swaps', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
     }
+    if (!S.advReady) t = t.filter(function (k) { return k !== 'advances'; }); // تظهر «السلف» بعد تفعيل جدولها في القاعدة فقط
     return t;
   }
   var REQ = 'إجباري: ';
@@ -330,6 +425,14 @@
     S.view = view || defaultView();
     if (tabs().indexOf(S.view) < 0 && S.view !== 'balance') S.view = defaultView(); // لا تُفتح شاشة ليست ضمن صلاحيات الحساب
     if (mustUpdate() && S.view !== 'myinfo' && S.view !== 'account') S.view = 'myinfo';
+    // زر الرجوع: كل انتقال بين الشاشات يُسجَّل في سجل المتصفح، فيعمل زر «رجوع» وزر الرجوع في الهاتف والمتصفح.
+    try {
+      if (!S.navPopping && history.pushState) {
+        if (S.lastView && S.lastView !== S.view) { history.pushState({ hrv: S.view }, '', '#' + S.view); S.navDepth = (S.navDepth || 0) + 1; }
+        else if (!S.lastView) history.replaceState({ hrv: S.view }, '', '#' + S.view);
+      }
+    } catch (e) {}
+    S.lastView = S.view;
     var p = S.profile || {};
     var pend = isStaff() || /^(manager|leader)$/.test(role()) ? myApprovals().length : 0;
     var side = h('nav', { class: 'side', 'aria-label': 'القائمة' },
@@ -343,8 +446,10 @@
     ui.mount(root, h('div', { class: 'shell' }, side,
       h('div', { class: 'main' },
         h('header', { class: 'topbar' },
-          h('div', null, h('h1', null, TITLES[S.view] || ''), h('span', { class: 'badge' }, 'الإصدار ' + HR.config.version)),
+          h('div', { class: 'top-title' }, S.navDepth > 0 ? h('button', { type: 'button', class: 'btn ghost small back-btn', 'aria-label': 'رجوع', onclick: function () { history.back(); } }, '→ رجوع') : null, h('h1', null, TITLES[S.view] || ''), h('span', { class: 'badge' }, 'الإصدار ' + HR.config.version)),
           h('div', { class: 'who' }, h('div', { class: 'name' }, h('div', null, p.full_name || p.username || ''), h('div', { class: 'muted small' }, ROLE_LABEL[p.role] || p.role || '')),
+            h('button', { type: 'button', class: 'btn ghost small icon-btn', title: 'الوضع الليلي / النهاري', 'aria-label': 'الوضع الليلي / النهاري', onclick: function () { var d = document.documentElement.getAttribute('data-theme') === 'dark'; HR.theme.set(d ? 'light' : 'dark'); } }, '☾'),
+            h('button', { type: 'button', class: 'btn ghost small', title: 'English / العربية', onclick: function () { HR.i18n.set(HR.i18n.lang() === 'en' ? 'ar' : 'en'); } }, HR.i18n.lang() === 'en' ? 'ع' : 'EN'),
             h('div', { class: 'avatar' }, initials), h('button', { type: 'button', class: 'btn ghost small', onclick: logout }, 'خروج'))),
         h('section', { id: 'view', class: 'view' }))));
     renderView();
@@ -354,7 +459,7 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, chat: X().viewChat, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, chat: X().viewChat, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
@@ -731,15 +836,22 @@
   function viewEvals() {
     var wrap = h('div');
     var monthSel = ui.select(monthsBack(12), S.evalMonth || monthNow());
-    var formBox = h('div'), resBox = h('div');
+    var formBox = h('div'), resBox = h('div'), resHead = h('h2', null, 'نتائج الشهر');
+    var mode = ui.select([{ value: 'm', label: 'تقييم شهري' }, { value: 'y', label: 'تقييم سنوي' }], S.evalMode || 'm');
+    var y0 = +monthNow().slice(0, 4), yearSel = ui.select([y0, y0 - 1, y0 - 2].map(String), S.evalYear || String(y0));
+    var monthField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'شهر التقييم'), monthSel), yearField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'السنة'), yearSel);
     monthSel.addEventListener('change', function () { S.evalMonth = monthSel.value; draw(); });
+    mode.addEventListener('change', function () { S.evalMode = mode.value; draw(); });
+    yearSel.addEventListener('change', function () { S.evalYear = yearSel.value; draw(); });
     function draw() {
-      ui.mount(formBox, canEvaluate() && role() !== 'management' ? evalForm(monthSel.value, draw) : null);
-      ui.mount(resBox, evalResults(monthSel.value));
+      var yearly = mode.value === 'y'; monthField.hidden = yearly; yearField.hidden = !yearly;
+      resHead.textContent = yearly ? 'التقييم السنوي ' + yearSel.value : 'نتائج الشهر';
+      ui.mount(formBox, !yearly && canEvaluate() && role() !== 'management' ? evalForm(monthSel.value, draw) : null);
+      ui.mount(resBox, yearly ? evalYear(yearSel.value) : evalResults(monthSel.value));
     }
     ui.mount(resBox, h('p', { class: 'muted' }, 'جارٍ تحميل التقييمات...'));
     loadEvals().then(draw, function (e) { ui.mount(resBox, h('p', { class: 'form-msg' }, errMsg(e))); });
-    ui.append(wrap, [h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'شهر التقييم'), monthSel)), formBox, h('h2', null, 'نتائج الشهر'), resBox,
+    ui.append(wrap, [h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'نوع التقييم'), mode), monthField, yearField), formBox, resHead, resBox,
       h('p', { class: 'muted small' }, 'الدرجة من 50. حصة المقيّمين: قائد الفريق 35%، المسؤول المباشر 30%، الموارد البشرية 20%، الباك أوفيس 15%، وإن غاب مقيّم تُوزَّع حصته على الباقين. للفنيين بنود فنية، وللعمّال بنود خاصة بهم، ويُحدَّد النوع في سجل الموظف.')]);
     return wrap;
   }
@@ -810,6 +922,57 @@
           h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), evalHistory(r.id)); } }, 'السجل')));
       }))));
   }
+
+  // التقييم السنوي: معدّل التقييمات الشهرية للسنة (لكل شهر قُيِّم فيه الموظف)، من 50، مع تقرير سنوي يُطبع لكل موظف.
+  function yearRows(year) {
+    var months = []; for (var i = 1; i <= 12; i++) months.push(year + '-' + (i < 10 ? '0' : '') + i);
+    var ev = (S.evals || []).filter(function (x) { return String(x.period).slice(0, 4) === year; }), ids = {};
+    ev.forEach(function (x) { ids[x.employee_id] = 1; });
+    return { months: months, rows: Object.keys(ids).map(function (id) {
+      var m = months.map(function (mm) { var l = ev.filter(function (x) { return x.employee_id === id && x.period === mm; }); return l.length ? R.evalCombined(l).total : null; });
+      var got = m.filter(function (v) { return v != null; }), avg = got.length ? Math.round(got.reduce(function (a, b) { return a + b; }, 0) / got.length) : null;
+      return { id: id, m: m, n: got.length, avg: avg };
+    }).sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); }) };
+  }
+  function evalYear(year) {
+    var d = yearRows(year);
+    if (!d.rows.length) return h('p', { class: 'muted empty' }, 'لا توجد تقييمات في سنة ' + year + ' بعد.');
+    var MN = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'];
+    var csv = h('button', { type: 'button', class: 'btn small' }, 'تنزيل Excel (CSV)');
+    csv.addEventListener('click', function () {
+      var rows = [['الترتيب', 'الموظف'].concat(MN).concat(['أشهر مقيّمة', 'المعدل من 50', 'التقدير'])].concat(d.rows.map(function (r, i) { return [i + 1, empName(r.id)].concat(r.m.map(function (v) { return v == null ? '' : Math.round(v) / 2; })).concat([r.n, r.avg == null ? '' : r.avg / 2, R.evalGrade(r.avg)]); }));
+      ui.downloadText('التقييم-السنوي-' + year + '.csv', '\ufeff' + rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','); }).join('\n'), 'text/csv');
+    });
+    return h('div', null, h('div', { class: 'actions' }, csv), h('div', { class: 'table-wrap' }, h('table', { class: 'report' },
+      h('thead', null, h('tr', null, h('th', null, 'ت'), h('th', null, 'الموظف'), MN.map(function (m) { return h('th', null, m); }), h('th', null, 'المعدل'), h('th', null, 'التقدير'), h('th', null, ''))),
+      h('tbody', null, d.rows.map(function (r, i) {
+        return h('tr', null, h('td', null, String(i + 1)), h('td', null, empName(r.id)), r.m.map(function (v) { return h('td', { class: 'small' }, v == null ? '—' : String(Math.round(v) / 2)); }),
+          h('td', null, h('strong', null, R.ev50(r.avg))), h('td', null, h('span', { class: 'pill ' + (r.avg >= 80 ? 'ok' : r.avg >= 50 ? 'wait' : 'bad') }, R.evalGrade(r.avg))),
+          h('td', null, h('button', { type: 'button', class: 'btn small', onclick: function () { printDoc(yearReport(r, year, MN, i + 1, d.rows.length)); } }, 'التقرير السنوي')));
+      })))), h('p', { class: 'muted small' }, 'المعدل السنوي = معدّل الأشهر التي قُيِّم فيها الموظف خلال السنة، من 50. الأشهر غير المقيّمة لا تدخل في الحساب.'));
+  }
+  function yearReport(r, year, MN, rank, total) {
+    var e = empById(r.id) || {}, warns = ((S.data && S.data.warnings) || []).filter(function (w) { return w.employee_id === r.id && String(w.issued_on || '').slice(0, 4) === year; });
+    return h('div', { class: 'year-report' },
+      h('div', { class: 'yr-head' }, logoImg('logo'), h('div', null, h('strong', null, 'الطائر الوطني — قسم بي اونلاين'), h('div', null, 'الموارد البشرية'))),
+      h('h2', null, 'التقرير السنوي لتقييم الموظف — ' + year),
+      h('table', { class: 'yr-info' }, h('tbody', null,
+        h('tr', null, h('th', null, 'الاسم'), h('td', null, R.cleanText(e.full_name || '')), h('th', null, 'العنوان الوظيفي'), h('td', null, e.job_title || '')),
+        h('tr', null, h('th', null, 'الفريق'), h('td', null, empName(e.team_leader_id) || '—'), h('th', null, 'تاريخ المباشرة'), h('td', null, ui.fmtDateAr(e.start_date) || '')))),
+      h('table', { class: 'yr-months' }, h('thead', null, h('tr', null, MN.map(function (m) { return h('th', null, m); }))), h('tbody', null, h('tr', null, r.m.map(function (v) { return h('td', null, v == null ? '—' : String(Math.round(v) / 2)); })))),
+      h('p', null, 'المعدل السنوي: ', h('strong', null, R.ev50(r.avg)), ' — التقدير: ', h('strong', null, R.evalGrade(r.avg)), ' — الأشهر المقيّمة: ' + r.n + ' — الترتيب ' + rank + ' من ' + total),
+      h('p', null, 'العقوبات والإنذارات خلال السنة: ' + (warns.length ? warns.map(function (w) { return w.kind + ' (' + ui.fmtDateAr(w.issued_on) + ')'; }).join('، ') : 'لا توجد')),
+      h('div', { class: 'yr-note' }, 'ملاحظات وتوصيات الموارد البشرية:'),
+      h('div', { class: 'yr-sign' }, ['قائد الفريق', 'المسؤول المباشر', 'الموارد البشرية', 'الموظف'].map(function (t) { return h('div', null, t); })));
+  }
+  function printDoc(node) {
+    var old = document.getElementById('print-doc'); if (old) old.remove();
+    var wrap = h('div', { id: 'print-doc', class: 'print-only' }, node); document.body.appendChild(wrap); document.body.classList.add('printing-doc');
+    var done = function () { document.body.classList.remove('printing-doc'); wrap.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(function () { window.print(); setTimeout(function () { if (document.body.classList.contains('printing-doc')) done(); }, 60000); }, 300);
+  }
+  HR.printDoc = printDoc;
 
   function evalHistory(empId) {
     var months = monthsBack(6).reverse();
@@ -1411,6 +1574,7 @@
       org_name: inp('text', st.org_name, { maxlength: 80 }), hours_per_day: inp('number', st.hours_per_day, { min: 1, max: 12, step: 0.5 }),
       shift_morning: inp('time', st.shift_morning || '09:00'), shift_evening: inp('time', st.shift_evening || '15:00'), late_grace_min: inp('number', st.late_grace_min == null ? 10 : st.late_grace_min, { min: 0, max: 60 }),
       pay_days: inp('number', st.pay_days, { min: 20, max: 31 }), default_base_salary: inp('number', st.default_base_salary, { min: 0 }), wa_hr_phone: inp('tel', st.wa_hr_phone, { dir: 'ltr', maxlength: 14 }),
+      accounts_officer_id: ui.select([{ value: '', label: 'غير محدد' }].concat(employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); }).map(function (e) { return { value: e.id, label: R.cleanText(e.full_name) }; })), st.accounts_officer_id || ''),
       hrm_final: cb(st.hrm_final), emp_can_submit: cb(st.emp_can_submit !== false), force_pw_change: cb(st.force_pw_change), dev_approval: cb(st.dev_approval), tfa_staff: cb(st.tfa_staff)
     };
     var wk = (st.weekend_days || [5]).map(Number), days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], wkBoxes = days.map(function (d, i) { var x = cb(wk.indexOf(i) >= 0); x.dataset.d = i; return h('label', { class: 'check' }, x, h('span', null, d)); });
@@ -1418,7 +1582,7 @@
     var msg = h('div', { class: 'form-msg', role: 'alert' }), save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ الإعدادات');
     save.addEventListener('click', function () {
       var row = { org_name: R.cleanText(F.org_name.value) || st.org_name, hours_per_day: Number(F.hours_per_day.value) || st.hours_per_day, shift_morning: F.shift_morning.value, shift_evening: F.shift_evening.value,
-        late_grace_min: Number(F.late_grace_min.value) || 0, pay_days: Number(F.pay_days.value) || st.pay_days, default_base_salary: Number(F.default_base_salary.value) || 0, wa_hr_phone: String(F.wa_hr_phone.value).replace(/[^0-9]/g, ''),
+        late_grace_min: Number(F.late_grace_min.value) || 0, pay_days: Number(F.pay_days.value) || st.pay_days, default_base_salary: Number(F.default_base_salary.value) || 0, wa_hr_phone: String(F.wa_hr_phone.value).replace(/[^0-9]/g, ''), accounts_officer_id: F.accounts_officer_id.value,
         hrm_final: F.hrm_final.checked, emp_can_submit: F.emp_can_submit.checked, force_pw_change: F.force_pw_change.checked, dev_approval: F.dev_approval.checked, tfa_staff: F.tfa_staff.checked,
         weekend_days: wkBoxes.map(function (l) { var x = l.querySelector('input'); return x.checked ? Number(x.dataset.d) : null; }).filter(function (x) { return x != null; }),
         eval_evaluators: [].filter.call(evSel.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) };
@@ -1429,7 +1593,7 @@
     var old = h('a', { class: 'small' }, 'الواجهة السابقة (لإعداد المصادقة الثنائية وسجل التنبيهات الأمنية فقط)'); old.href = '../legacy.html';
     return h('div', null,
       h('div', { class: 'card form-grid' }, h('h3', { class: 'wide' }, 'العمل والدوام'), ui.field('اسم الجهة', F.org_name), ui.field('ساعات الدوام اليومية', F.hours_per_day), ui.field('بداية الدوام الصباحي', F.shift_morning), ui.field('بداية الدوام المسائي', F.shift_evening),
-        ui.field('سماح التأخير (دقيقة)', F.late_grace_min), ui.field('أيام الشهر لحساب الراتب', F.pay_days), ui.field('الراتب الأساسي الافتراضي', F.default_base_salary), ui.field('واتساب الموارد البشرية', F.wa_hr_phone),
+        ui.field('سماح التأخير (دقيقة)', F.late_grace_min), ui.field('أيام الشهر لحساب الراتب', F.pay_days), ui.field('الراتب الأساسي الافتراضي', F.default_base_salary), ui.field('واتساب الموارد البشرية', F.wa_hr_phone), ui.field('مسؤول الحسابات (يعتمد السلف)', F.accounts_officer_id),
         ui.field('أيام العطلة', h('div', { class: 'checks' }, wkBoxes), { wide: true }),
         h('h3', { class: 'wide' }, 'الإجازات والتقييم'), h('label', { class: 'check wide' }, F.hrm_final, h('span', null, 'الاعتماد النهائي للإجازات عند مدير الموارد البشرية')), h('label', { class: 'check wide' }, F.emp_can_submit, h('span', null, 'يقدّم الموظف إجازته بنفسه')),
         ui.field('مقيّمون إضافيون (الباك أوفيس)', evSel, { wide: true }),
@@ -1514,7 +1678,7 @@
     return h('div', { class: 'card' },
       h('p', null, 'الاسم: ', p.full_name || ''), h('p', null, 'اسم المستخدم: ', h('span', { dir: 'ltr' }, p.username || '')), h('p', null, 'الدور: ', ROLE_LABEL[p.role] || p.role || ''),
       h('button', { type: 'button', class: 'btn', onclick: function () { changePasswordScreen(false); } }, 'تغيير كلمة المرور'),
-      h('p', { class: 'muted small' }, 'نسخة ' + HR.config.version), X().reportProblem());
+      h('p', { class: 'muted small' }, 'نسخة ' + HR.config.version), lookSettings(), soundSettings(), X().reportProblem());
   }
 
   // ===================== البدء =====================

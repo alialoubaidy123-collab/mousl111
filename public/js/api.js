@@ -101,6 +101,7 @@
     bioKey: function () { return withToken('hr_bio_key', {}); },
     bioMap: function (code, empId) { return withToken('hr_bio_op', { p_op: 'map', p_row: { code: code, emp_id: empId || '' } }); },
     x: function (name, args) { return withToken('hr_x', { p_name: name, p_args: args || {} }); },
+    adv: function (name, args) { return withToken('hr_adv', { p_name: name, p_args: args || {} }); },
     setContact: function (email, phone2, noPhone2) { return withToken('hr_set_contact', { p_email: email || null, p_phone2: phone2 || null, p_no_phone2: !!noPhone2 }); },
     release: function () { return rpc('hr_release', {}); },
     logout: function () { var t = getToken(); clearToken(); return t ? rpc('hr_logout', { p_token: t }).catch(function () {}) : Promise.resolve(); }
