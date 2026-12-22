@@ -346,28 +346,129 @@
         h('p', { class: 'muted small' }, 'سجّل مقابلة الخروج من سجل الموظف عند الاستقالة أو إنهاء الخدمات.'));
     }
 
-    // ===================== 11) العهد والموجودات (تُربط ببراءة الذمة) =====================
-    function custodyPanel(e, back) {
-      var list = (e.custody || []).slice();
-      var item = h('input', { type: 'text', maxlength: 80, placeholder: 'مثل: لابتوب Dell' }), serial = h('input', { type: 'text', maxlength: 60, dir: 'ltr', placeholder: 'الرقم التسلسلي' }),
-        date = h('input', { type: 'date', value: c.today() }), msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'button', class: 'btn primary' }, 'تسجيل العهدة');
-      function save(nl, okMsg, b) { ui.busy(b, true); saveEmp(e, { custody: nl }, okMsg, back).catch(function (er) { ui.busy(b, false); msg.textContent = c.errMsg(er); }); }
-      btn.addEventListener('click', function () {
-        var n = R.cleanText(item.value); if (!n) { msg.textContent = 'اكتب اسم العهدة.'; return; }
-        save(list.concat([{ id: c.uuid(), item: n, serial: R.cleanText(serial.value), given_on: date.value || c.today(), returned_on: null }]), 'سُجّلت العهدة.', btn);
-      });
-      var rows = list.map(function (x, i) {
-        var ret = x.returned_on ? h('span', { class: 'pill ok' }, 'أُعيدت ' + ui.fmtDateAr(x.returned_on)) : h('button', { type: 'button', class: 'btn small' }, 'تسجيل الإرجاع');
-        if (!x.returned_on) ret.addEventListener('click', function () { var nl = list.slice(); nl[i] = Object.assign({}, x, { returned_on: c.today() }); save(nl, 'سُجّل إرجاع ' + x.item + '.', ret); });
-        return h('tr', null, h('td', null, x.item), h('td', { dir: 'ltr' }, x.serial || ''), h('td', null, ui.fmtDateAr(x.given_on)), h('td', null, ret));
-      });
-      var open = list.filter(function (x) { return !x.returned_on; }).length;
-      return h('div', { class: 'card wide section' }, h('h3', null, 'العهد والموجودات (' + open + ' غير مُعادة)'),
-        list.length ? table(['العهدة', 'الرقم التسلسلي', 'تاريخ الاستلام', ''], rows) : h('p', { class: 'muted' }, 'لا عهد مسجلة.'),
-        h('details', { class: 'section' }, h('summary', null, 'تسجيل عهدة جديدة'), h('div', { class: 'form-grid' }, ui.field('العهدة', item), ui.field('الرقم التسلسلي', serial), ui.field('تاريخ الاستلام', date), h('div', { class: 'wide' }, msg, btn))),
-        h('p', { class: 'muted small' }, 'العهد غير المُعادة تظهر تلقائياً في براءة الذمة، ولا تكتمل براءة الذمة قبل إرجاعها.'));
+    // ===================== 11) العهد والموجودات = ذمة الموظف (تُربط ببراءة الذمة) =====================
+    var CKIND = ['جهاز', 'شريحة أو رقم', 'أداة أو عدّة', 'سيارة', 'زي أو سترة', 'مفتاح أو باج', 'مبلغ أو سلفة', 'أخرى'];
+    function money(n) { return (Number(n) || 0).toLocaleString('ar-IQ') + ' د.ع'; }
+    function openCustody(e) { return (e.custody || []).filter(function (x) { return !x.returned_on; }); }
+    function custodyLabel(x) { return x.item + (x.serial ? ' (' + x.serial + ')' : ''); }
+    function custodyInputs(def) {
+      def = def || {};
+      var f = { item: h('input', { type: 'text', maxlength: 80, placeholder: 'مثل: لابتوب Dell أو سلفة', value: def.item || '' }), kind: ui.select(CKIND, def.kind || 'جهاز'),
+        serial: h('input', { type: 'text', maxlength: 60, dir: 'ltr', placeholder: 'الرقم التسلسلي' }), value: h('input', { type: 'text', inputmode: 'numeric', maxlength: 12, placeholder: 'القيمة أو المبلغ (د.ع)' }),
+        date: h('input', { type: 'date', value: c.today() }), note: h('input', { type: 'text', maxlength: 200, placeholder: 'الحالة عند التسليم أو ملاحظة' }) };
+      f.fields = [ui.field('العهدة', f.item), ui.field('النوع', f.kind), ui.field('الرقم التسلسلي', f.serial), ui.field('القيمة (د.ع)', f.value), ui.field('تاريخ الاستلام', f.date), ui.field('ملاحظة', f.note)];
+      f.read = function () {
+        var n = R.cleanText(f.item.value); if (!n) return null;
+        var v = String(f.value.value).replace(/[^\d]/g, '');
+        return { id: c.uuid(), item: n, kind: f.kind.value, serial: R.cleanText(f.serial.value), value: v ? Number(v) : null, given_on: f.date.value || c.today(), note: R.cleanText(f.note.value), given_by: S.profile.full_name, returned_on: null };
+      };
+      return f;
     }
-    function custodyForClearance(e) { return (e.custody || []).filter(function (x) { return !x.returned_on; }).map(function (x) { return x.item + (x.serial ? ' (' + x.serial + ')' : ''); }); }
+    function custodyReceipt(e) {
+      var st = c.settings(), list = openCustody(e), tot = list.reduce(function (a, x) { return a + (Number(x.value) || 0); }, 0);
+      return h('div', { class: 'card order-sheet' },
+        h('div', { class: 'row-between' }, h('div', null, h('strong', null, st.org_name || 'قسم بي أونلاين'), h('div', { class: 'small' }, 'الموارد البشرية')), h('div', { class: 'small' }, 'التاريخ: ', ui.fmtDateAr(c.today()))),
+        h('h2', { class: 'center' }, 'سند ذمة موظف'),
+        h('p', null, 'أقرّ أنا الموظف/ة ', h('strong', null, name(e)), ' العنوان الوظيفي ' + (e.job_title || '....') + ' بأن المواد المدرجة أدناه في ذمتي، وأتعهد بالمحافظة عليها وإرجاعها عند الطلب أو عند ترك العمل، وأتحمل قيمة ما يُفقد أو يتلف بتقصير مني.'),
+        list.length ? table(['ت', 'العهدة', 'النوع', 'الرقم التسلسلي', 'تاريخ الاستلام', 'القيمة'], list.map(function (x, i) {
+          return h('tr', null, h('td', null, String(i + 1)), h('td', null, x.item), h('td', null, x.kind || ''), h('td', { dir: 'ltr' }, x.serial || ''), h('td', null, ui.fmtDateAr(x.given_on)), h('td', null, x.value ? money(x.value) : ''));
+        }), 'report') : h('p', null, 'لا توجد مواد في ذمة الموظف حالياً.'),
+        tot ? h('p', null, 'مجموع القيمة: ', h('strong', null, money(tot))) : null,
+        h('div', { class: 'row-between section' }, h('div', null, h('div', null, 'توقيع الموظف'), h('div', { class: 'muted small' }, '..................')), h('div', null, h('div', null, 'الموارد البشرية'), h('div', { class: 'muted small' }, '..................'))));
+    }
+    function printReceipt(e, holder) {
+      ui.mount(holder, custodyReceipt(e));
+      document.body.classList.add('print-order'); window.print(); setTimeout(function () { document.body.classList.remove('print-order'); }, 500);
+    }
+    function custodyPanel(e, back) {
+      var list = (e.custody || []).slice(), f = custodyInputs(), msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'button', class: 'btn primary' }, 'تسجيل في ذمته'),
+        holder = h('div'), pr = h('button', { type: 'button', class: 'btn' }, 'طباعة سند الذمة');
+      function save(nl, okMsg, b) { ui.busy(b, true); saveEmp(e, { custody: nl }, okMsg, back).catch(function (er) { ui.busy(b, false); msg.textContent = c.errMsg(er); }); }
+      btn.addEventListener('click', function () { var x = f.read(); if (!x) { msg.textContent = 'اكتب اسم العهدة.'; return; } save(list.concat([x]), 'سُجّلت في ذمة ' + name(e) + '.', btn); });
+      pr.addEventListener('click', function () { printReceipt(e, holder); });
+      var rows = list.map(function (x, i) {
+        var cell = h('td');
+        if (x.returned_on) cell.appendChild(h('span', { class: 'pill ok' }, 'أُعيدت ' + ui.fmtDateAr(x.returned_on) + (x.return_cond ? ' · ' + x.return_cond : '')));
+        else {
+          var cond = ui.select(['سليمة', 'فيها ضرر', 'مفقودة'], 'سليمة'), ret = h('button', { type: 'button', class: 'btn small' }, 'تسجيل الإرجاع');
+          ret.addEventListener('click', function () { var nl = list.slice(); nl[i] = Object.assign({}, x, { returned_on: c.today(), return_cond: cond.value, returned_by: S.profile.full_name }); save(nl, 'سُجّل إرجاع ' + x.item + '.', ret); });
+          cell.appendChild(cond); cell.appendChild(ret);
+        }
+        return h('tr', null, h('td', null, x.item), h('td', null, x.kind || ''), h('td', { dir: 'ltr' }, x.serial || ''), h('td', null, x.value ? money(x.value) : ''), h('td', null, ui.fmtDateAr(x.given_on)), h('td', null, x.note || ''), cell);
+      });
+      var open = openCustody(e).length;
+      return h('div', { class: 'card wide section' }, h('div', { class: 'row-between' }, h('h3', null, 'ذمة الموظف: العهد والموجودات (' + open + ' غير مُعادة)'), pr),
+        list.length ? table(['العهدة', 'النوع', 'الرقم التسلسلي', 'القيمة', 'تاريخ الاستلام', 'ملاحظة', ''], rows) : h('p', { class: 'muted' }, 'لا شيء في ذمته.'),
+        h('details', { class: 'section' }, h('summary', null, 'إضافة إلى ذمته'), h('div', { class: 'form-grid' }, f.fields, h('div', { class: 'wide' }, msg, btn))),
+        holder, h('p', { class: 'muted small' }, 'ما لم يُرجع يظهر تلقائياً في براءة الذمة، ولا تكتمل براءة الذمة قبل إرجاعه.'));
+    }
+    function custodyForClearance(e) { return openCustody(e).map(custodyLabel); }
+
+    // شاشة «ذمم الموظفين»: كل الموظفين وما بذمتهم، مع إضافة لموظف أو لعدة موظفين دفعة واحدة
+    function viewCustody() {
+      if (!c.isStaff()) return viewMyCustody();
+      var all = act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }), leaders = all.filter(function (e) { return e.is_leader; });
+      var q = h('input', { type: 'search', placeholder: 'بحث بالاسم أو العهدة أو الرقم التسلسلي' }), team = ui.select([{ value: '', label: 'كل الفرق' }].concat(leaders.map(function (e) { return { value: e.id, label: 'فريق ' + name(e) }; })), ''),
+        only = h('input', { type: 'checkbox' }), out = h('div'), holder = h('div');
+      var openAll = [], totVal = 0, withC = 0;
+      all.forEach(function (e) { var o = openCustody(e); if (o.length) withC++; o.forEach(function (x) { openAll.push({ e: e, x: x }); totVal += Number(x.value) || 0; }); });
+      function draw() {
+        var t = R.cleanText(q.value);
+        var rows = all.filter(function (e) {
+          var o = openCustody(e);
+          if (only.checked && !o.length) return false;
+          if (team.value && e.team_leader_id !== team.value && e.id !== team.value) return false;
+          return !t || name(e).indexOf(t) >= 0 || o.some(function (x) { return (x.item + ' ' + (x.serial || '')).indexOf(t) >= 0; });
+        });
+        ui.mount(out, rows.length ? table(['الموظف', 'الفريق', 'في ذمته', 'العدد', 'القيمة', ''], rows.map(function (e) {
+          var o = openCustody(e), v = o.reduce(function (a, x) { return a + (Number(x.value) || 0); }, 0), lead = c.empById(e.team_leader_id);
+          var openB = h('button', { type: 'button', class: 'btn small' }, 'فتح الذمة'), pr = h('button', { type: 'button', class: 'btn small' }, 'سند');
+          openB.addEventListener('click', function () { ui.mount(document.getElementById('view'), h('div', null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { c.renderShell('custody'); } }, 'رجوع'), h('h2', null, name(e)), custodyPanel(e, function () { c.renderShell('custody'); }))); window.scrollTo(0, 0); });
+          pr.addEventListener('click', function () { printReceipt(e, holder); });
+          return h('tr', null, h('td', null, name(e)), h('td', null, lead ? name(lead).split(' ')[0] : ''), h('td', null, o.map(custodyLabel).join('، ') || h('span', { class: 'muted' }, 'لا شيء')), h('td', null, String(o.length)), h('td', null, v ? money(v) : ''), h('td', null, openB, pr));
+        }), 'report') : h('p', { class: 'muted' }, 'لا نتائج.'));
+      }
+      [q, team, only].forEach(function (x) { x.addEventListener(x === q ? 'input' : 'change', draw); });
+      // إضافة جماعية
+      var f = custodyInputs(), msg = h('div', { class: 'form-msg', role: 'alert' }), pickTeam = ui.select([{ value: '', label: 'اختيار حسب الفريق...' }].concat(leaders.map(function (e) { return { value: e.id, label: 'فريق ' + name(e) }; })), ''),
+        box = h('div', { class: 'pick-list' }), checks = {}, go = h('button', { type: 'button', class: 'btn primary' }, 'تسجيل للمحددين');
+      all.forEach(function (e) { var cb = h('input', { type: 'checkbox' }); checks[e.id] = cb; box.appendChild(h('label', { class: 'check' }, cb, h('span', null, name(e)))); });
+      pickTeam.addEventListener('change', function () { all.forEach(function (e) { if (pickTeam.value && (e.team_leader_id === pickTeam.value || e.id === pickTeam.value)) checks[e.id].checked = true; }); });
+      go.addEventListener('click', function () {
+        var base = f.read(); if (!base) { msg.textContent = 'اكتب اسم العهدة.'; return; }
+        var ids = all.filter(function (e) { return checks[e.id].checked; });
+        if (!ids.length) { msg.textContent = 'حدّد موظفاً واحداً على الأقل.'; return; }
+        if (f.serial.value && ids.length > 1) { msg.textContent = 'الرقم التسلسلي لقطعة واحدة؛ اتركه فارغاً عند التسجيل لأكثر من موظف.'; return; }
+        ui.busy(go, true); msg.textContent = '';
+        var i = 0, done = 0;
+        (function next() {
+          if (i >= ids.length) { ui.toast('سُجّلت «' + base.item + '» في ذمة ' + done + ' موظف.', 'ok'); c.loadData().then(function () { c.renderShell('custody'); }); return; }
+          var e = ids[i++];
+          api.op('employees', 'update', { custody: (e.custody || []).concat([Object.assign({}, base, { id: c.uuid() })]) }, e.id).then(function () { done++; next(); }, function (er) { ui.busy(go, false); msg.textContent = 'توقف عند ' + name(e) + ' بعد تسجيل ' + done + ': ' + c.errMsg(er); });
+        })();
+      });
+      var exp = h('button', { type: 'button', class: 'btn' }, 'تصدير Excel (CSV)');
+      exp.addEventListener('click', function () {
+        var rows = []; all.forEach(function (e) { (e.custody || []).forEach(function (x) { rows.push([name(e), x.item, x.kind || '', x.serial || '', x.value || '', x.given_on || '', x.returned_on || '', x.return_cond || '', x.note || '']); }); });
+        csv('ذمم-الموظفين-' + c.today() + '.csv', ['الموظف', 'العهدة', 'النوع', 'الرقم التسلسلي', 'القيمة', 'تاريخ الاستلام', 'تاريخ الإرجاع', 'حالة الإرجاع', 'ملاحظة'], rows);
+      });
+      draw();
+      return h('div', null,
+        h('div', { class: 'stats' }, c.stat('مواد في الذمم', openAll.length), c.stat('موظفون في ذمتهم شيء', withC), c.stat('مجموع القيمة', totVal ? money(totVal) : '—')),
+        h('details', { class: 'card section no-print' }, h('summary', null, 'إضافة عهدة لموظف أو لعدة موظفين'), h('div', { class: 'form-grid' }, f.fields, ui.field('الموظفون', h('div', null, pickTeam, box), { wide: true }), h('div', { class: 'wide' }, msg, go))),
+        h('div', { class: 'filters no-print' }, q, team, h('label', { class: 'check' }, only, h('span', null, 'فقط من في ذمته شيء')), exp), out, holder,
+        h('p', { class: 'muted small no-print' }, 'الذمة تظهر في ملف كل موظف وفي براءة الذمة. يرى الموظف ذمته فقط من «ذمتي».'));
+    }
+    function viewMyCustody() {
+      var me = c.empById(S.profile.employee_id);
+      if (!me) return h('p', { class: 'muted empty' }, 'حسابك غير مرتبط بسجل موظف.');
+      var list = me.custody || [], holder = h('div'), pr = h('button', { type: 'button', class: 'btn' }, 'طباعة سند الذمة');
+      pr.addEventListener('click', function () { printReceipt(me, holder); });
+      return h('div', null, list.length ? table(['العهدة', 'النوع', 'الرقم التسلسلي', 'تاريخ الاستلام', 'الحالة'], list.map(function (x) {
+        return h('tr', null, h('td', null, x.item), h('td', null, x.kind || ''), h('td', { dir: 'ltr' }, x.serial || ''), h('td', null, ui.fmtDateAr(x.given_on)), h('td', null, x.returned_on ? h('span', { class: 'pill ok' }, 'أُعيدت ' + ui.fmtDateAr(x.returned_on)) : h('span', { class: 'pill wait' }, 'في ذمتك')));
+      })) : h('p', { class: 'muted' }, 'لا شيء في ذمتك حالياً.'), list.length ? pr : null, holder,
+        h('p', { class: 'muted small' }, 'إذا كان شيء هنا غير صحيح، أخبر الموارد البشرية من «المحادثات».'));
+    }
 
     // ===================== 12) التدريب والدورات =====================
     function trainingPanel(e, back) {
@@ -1096,6 +1197,6 @@
     }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody };
   };
 })();

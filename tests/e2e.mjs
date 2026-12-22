@@ -45,6 +45,7 @@ const kinds = { leader: 'E0', manager: 'E10', hr: null };
 });
 const settings = [{ org_name: 'قسم بي أونلاين', hours_per_day: 6, shift_morning: '08:00', shift_evening: '16:00', monthly_leave_days: 2, hrm_final: true, emp_can_submit: true, force_pw_change: true, dev_approval: true }];
 const vehicles = [{ employee_id: 'E0', plate_number: '12345', plate_letter_ar: 'أ', governorate_ar: 'نينوى', car_class: 'خصوصي', model_year: 2015, registration_expiry: today, license_expiry: '2027-08-01' }];
+emps[1].custody = [{ id: 'K1', item: 'لابتوب Dell', kind: 'جهاز', serial: 'SN-77', value: 450000, given_on: today, returned_on: null }]; emps[0].custody = [{ id: 'K2', item: 'شريحة زين', kind: 'شريحة أو رقم', given_on: today, returned_on: null }];
 emps[4].upd_pending = { data: { phone: '07800000000' }, at: today }; emps[0].upd = { open: true, scope: ['info', 'car'], note: 'حدّث هاتفك' };
 const roleOf = { hr: { id: 'P1', username: 'hr', role: 'hr', full_name: 'علي (تجريبي)', employee_id: 'HR' }, leader: { id: 'P2', username: 'lead', role: 'leader', full_name: 'أحمد خالد', employee_id: 'E0' } };
 let who = 'hr';
@@ -161,10 +162,21 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
+// ذمم الموظفين: تسجيل جماعي لفريق
+await clickText(p, '.nav-btn', 'ذمم الموظفين'); await p.evaluate(() => document.querySelector('details.card').open = true);
+await p.evaluate(() => { const d = document.querySelector('details.card'); const i = d.querySelector('input[type=text]'); i.value = 'سترة عمل'; const s = [...d.querySelectorAll('select')].pop(); if (s.options[1]) { s.value = s.options[1].value; s.dispatchEvent(new Event('change')); } [...d.querySelectorAll('.pick-list input')].slice(0, 3).forEach(x => x.checked = true); });
+const nPicked = await p.evaluate(() => [...document.querySelectorAll('.pick-list input')].filter(x => x.checked).length);
+const before = saved.length; await clickText(p, 'button', 'تسجيل للمحددين'); await sleep(800); await shot(p, '27-custody');
+newViews.custodyBulk = { nPicked, ops: saved.slice(before).filter(x => x.name === 'hr_op').length };
+newViews.custodyRow = await p.evaluate(() => document.getElementById('view').textContent.includes('لابتوب Dell (SN-77)'));
+await p.evaluate(() => { window.print = () => {}; const r = [...document.querySelectorAll('tr')].find(t => t.textContent.includes('لابتوب')); [...r.querySelectorAll('button')].find(b => b.textContent === 'سند').click(); }); await sleep(300);
+newViews.receipt = await p.evaluate(() => { const o = document.querySelector('.order-sheet'); return !!o && o.textContent.includes('سند ذمة موظف') && o.textContent.includes('SN-77'); });
+await p.evaluate(() => { const r = [...document.querySelectorAll('tr')].find(t => t.textContent.includes('لابتوب')); [...r.querySelectorAll('button')].find(b => b.textContent === 'فتح الذمة').click(); }); await sleep(300); await shot(p, '29-custody-open');
+newViews.openPanel = await p.evaluate(() => document.getElementById('view').textContent.includes('ذمة الموظف: العهد والموجودات (1 غير مُعادة)'));
 await clickText(p, '.nav-btn', 'الموظفون'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 newViews.panels = await p.evaluate(() => [...document.querySelectorAll('.emp-view h3')].map(x => x.textContent));
 await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '21-employee-panels');
@@ -206,6 +218,7 @@ await clickText(p, '.nav-btn', 'الشكاوى'); await p.evaluate(() => { docum
 await clickText(p, 'button', 'إرسال للموارد البشرية'); await sleep(300);
 const anonOk = fb[0].text === 'اقتراح تجريبي' && fb[0].name === null;
 errors.push('circRead:' + circRead + ' swapOk:' + swapOk + ' signOk:' + signOk + ' anonOk:' + anonOk);
+await clickText(p, '.nav-btn', 'ذمتي'); await shot(p, '28-mobile-mycustody'); const myCust = await p.evaluate(() => document.getElementById('view').textContent.includes('شريحة زين')); errors.push('myCust:' + myCust);
 await clickText(p, '.nav-btn', 'معلوماتي'); await shot(p, '18-mobile-myinfo');
 // تحديث إجباري: القائد يُحوَّل إلى «معلوماتي» ولا يفتح غيرها
 emps[0].upd = { open: true, scope: ['info'], note: 'إجباري: حدّث رقم هاتفك' };

@@ -204,3 +204,4 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .pre { white-space: pre-wrap; }
 .circ.unread { border-inline-start: 4px solid var(--accent, #1f6feb); }
 .badge-line { font-weight: 600; }
+.pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .25em .75em; max-height: 260px; overflow: auto; padding: .5em; border: 1px solid var(--line, #ddd); border-radius: 8px; margin-top: .5em; }
