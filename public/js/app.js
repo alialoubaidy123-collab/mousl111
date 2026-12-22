@@ -103,7 +103,7 @@
 
   function afterLogin() {
     var p = S.profile || {};
-    if (p.must_change) return changePasswordScreen(true); // الرمز الحالي يبقى يعمل؛ التغيير إلزامي فقط للحساب الجديد أو بعد رمز مؤقت
+    if (p.must_change || p.weak) return changePasswordScreen(true); // إلزام تغيير الرمز المؤقت أو الضعيف حفاظاً على أمان الحساب
     ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', null, 'جارٍ تحميل البيانات...'))));
     loadData().then(function () { renderShell(defaultView()); }, function (e) {
       ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', { class: 'form-msg' }, errMsg(e)),
