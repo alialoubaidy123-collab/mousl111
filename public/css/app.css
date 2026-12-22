@@ -205,3 +205,9 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .circ.unread { border-inline-start: 4px solid var(--accent, #1f6feb); }
 .badge-line { font-weight: 600; }
 .pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .25em .75em; max-height: 260px; overflow: auto; padding: .5em; border: 1px solid var(--line, #ddd); border-radius: 8px; margin-top: .5em; }
+/* 3.13 لوحة اليوم والتهيئة */
+.stat.linkish { cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.stat.linkish:hover { outline: 2px solid var(--accent, #1f6feb); }
+.progress { height: 8px; background: var(--line, #e5e7eb); border-radius: 99px; overflow: hidden; margin: .5em 0; }
+.progress-bar { height: 100%; width: 0; background: var(--ok, #16a34a); }
+.onb .check { align-items: flex-start; }

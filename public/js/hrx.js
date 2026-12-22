@@ -28,12 +28,13 @@
     }
 
     // ===================== 1) تنبيه انتهاء المستمسكات =====================
-    var KIND = { reg: 'السنوية', lic: 'إجازة السوق', nid: 'البطاقة الوطنية', doc: 'مستند' };
+    var KIND = { reg: 'السنوية', lic: 'إجازة السوق', nid: 'البطاقة الوطنية', contract: 'عقد العمل', doc: 'مستند' };
     function expiryItems(days) {
       var t = c.today(), lim = addDays(t, days == null ? 30 : days), out = [];
       function push(e, kind, date, label) { if (date && date <= lim) out.push({ e: e, kind: kind, date: date, label: label || KIND[kind], late: date < t }); }
       act().forEach(function (e) {
         push(e, 'nid', e.national_id_expiry);
+        push(e, 'contract', e.contract_end);
         vehicles().filter(function (v) { return v.employee_id === e.id; }).forEach(function (v) { push(e, 'reg', v.registration_expiry); if (v.has_license !== false) push(e, 'lic', v.license_expiry); });
         docs().filter(function (d) { return d.employee_id === e.id && d.expiry; }).forEach(function (d) { push(e, 'doc', d.expiry, d.title || 'مستند'); });
       });
@@ -57,11 +58,11 @@
     function viewAlerts() {
       var card = expiryCard();
       return h('div', null, card || h('p', { class: 'muted empty' }, 'لا مستمسكات تنتهي خلال الشهر القادم.'),
-        h('p', { class: 'muted small' }, 'تُحسب من تاريخ انتهاء السنوية وإجازة السوق في معلومات السيارة، وتاريخ انتهاء البطاقة الوطنية في سجل الموظف، وأي مستند في الأضبارة له تاريخ انتهاء. زر «تذكير واتساب» يفتح الرسالة جاهزة ولا يرسلها إلا بضغطك.'));
+        h('p', { class: 'muted small' }, 'تُحسب من تاريخ انتهاء السنوية وإجازة السوق في معلومات السيارة، وتاريخ انتهاء البطاقة الوطنية وعقد العمل في سجل الموظف، وأي مستند في الأضبارة له تاريخ انتهاء. زر «تذكير واتساب» يفتح الرسالة جاهزة ولا يرسلها إلا بضغطك.'));
     }
 
     // ===================== 2) الأضبارة الإلكترونية =====================
-    var DOC_CATS = ['العقد', 'الشهادة', 'أمر إداري', 'براءة الذمة', 'البطاقة الوطنية', 'السنوية / إجازة السوق', 'كتاب رسمي', 'أخرى'];
+    var DOC_CATS = ['العقد', 'الشهادة', 'أمر إداري', 'براءة الذمة', 'البطاقة الوطنية', 'السنوية / إجازة السوق', 'كتاب رسمي', 'كتاب صادر', 'كتاب وارد', 'أخرى'];
     function readAny(file, max) {
       return new Promise(function (res, rej) {
         if (!file) return rej(new Error('اختر الملف.'));
@@ -154,17 +155,18 @@
 
     // بطاقة الموظف الإضافية: البطاقة الوطنية والزي ومقابلة الخروج
     function extraFields(e, back) {
-      var nid = h('input', { type: 'date', value: e.national_id_expiry || '' }), u = e.uniform || {};
+      var nid = h('input', { type: 'date', value: e.national_id_expiry || '' }), u = e.uniform || {}, ce = h('input', { type: 'date', value: e.contract_end || '' }),
+        bid = h('input', { type: 'text', dir: 'ltr', maxlength: 20, value: e.biotime_id || '', placeholder: 'مثل: 1023' });
       var sh = h('input', { type: 'text', maxlength: 8, value: u.shirt || '', placeholder: 'L' }), pa = h('input', { type: 'text', maxlength: 8, value: u.pants || '', placeholder: '34' }),
         ja = h('input', { type: 'text', maxlength: 8, value: u.jacket || '', placeholder: 'XL' }), sho = h('input', { type: 'text', maxlength: 8, value: u.shoes || '', placeholder: '43' }),
         got = h('input', { type: 'date', value: u.received_on || '' }), btn = h('button', { type: 'button', class: 'btn' }, 'حفظ'), msg = h('div', { class: 'form-msg', role: 'alert' });
       btn.addEventListener('click', function () {
         ui.busy(btn, true);
-        saveEmp(e, { national_id_expiry: nid.value || null, uniform: { shirt: R.cleanText(sh.value), pants: R.cleanText(pa.value), jacket: R.cleanText(ja.value), shoes: R.cleanText(sho.value), received_on: got.value || null } }, 'حُفظ.', back)
+        saveEmp(e, { national_id_expiry: nid.value || null, contract_end: ce.value || null, biotime_id: R.cleanText(bid.value) || null, uniform: { shirt: R.cleanText(sh.value), pants: R.cleanText(pa.value), jacket: R.cleanText(ja.value), shoes: R.cleanText(sho.value), received_on: got.value || null } }, 'حُفظ.', back)
           .catch(function (er) { ui.busy(btn, false); msg.textContent = c.errMsg(er); });
       });
-      return h('div', { class: 'card wide section' }, h('h3', null, 'البطاقة الوطنية والزي الموحد'),
-        h('div', { class: 'form-grid' }, ui.field('انتهاء البطاقة الوطنية', nid), ui.field('آخر استلام للزي', got), ui.field('القميص', sh), ui.field('البنطلون', pa), ui.field('الجاكيت', ja), ui.field('الحذاء', sho), h('div', { class: 'wide' }, msg, btn)));
+      return h('div', { class: 'card wide section' }, h('h3', null, 'البطاقة الوطنية والعقد والبصمة والزي الموحد'),
+        h('div', { class: 'form-grid' }, ui.field('انتهاء البطاقة الوطنية', nid), ui.field('انتهاء عقد العمل', ce), ui.field('رقم الموظف في جهاز البصمة (BioTime)', bid), ui.field('آخر استلام للزي', got), ui.field('القميص', sh), ui.field('البنطلون', pa), ui.field('الجاكيت', ja), ui.field('الحذاء', sho), h('div', { class: 'wide' }, msg, btn)));
     }
     function employeePanels(e, back) {
       if (!c.isStaff()) return null;
@@ -198,18 +200,20 @@
         var balBefore = R.leaveBalance(e, ls.filter(function (l) { return l.start_date < a; }), m.slice(0, 4)), balAfter = R.leaveBalance(e, ls.filter(function (l) { return l.start_date <= b; }), m.slice(0, 4));
         var over = balAfter.daily ? 0 : Math.max(0, Math.max(0, -balAfter.remaining) - Math.max(0, -balBefore.remaining));
         var pen = warnsOf(e.id, m).reduce(function (s, w) { return s + (Number(w.deduct_days) || 0); }, 0);
-        var days = Math.round((unpaid + over + pen) * 100) / 100;
+        var br = bioRowOf(m, e.id), bioAbs = br ? br.absent : 0, bioLate = br ? br.late_min : 0;
+        var days = Math.round((unpaid + over + pen + (bioDeduct() ? bioAbs : 0)) * 100) / 100;
         var base = Number(e.base_salary) || defBase;
-        return { e: e, unpaid: unpaid, over: over, pen: pen, days: days, base: base, amount: base ? Math.round(base / payDays * days) : null };
-      }).filter(function (r) { return r.days > 0; });
+        return { e: e, unpaid: unpaid, over: over, pen: pen, bioAbs: bioAbs, bioLate: bioLate, days: days, base: base, amount: base ? Math.round(base / payDays * days) : null };
+      }).filter(function (r) { return r.days > 0 || r.bioAbs > 0 || r.bioLate > 0; });
     }
     function viewPayroll() {
       var monthSel = ui.select(c.monthsBack(12), c.monthNow()), out = h('div');
       var waNum = h('input', { type: 'tel', dir: 'ltr', placeholder: '07xxxxxxxxx', value: localStorage.getItem('hr310_accounts_wa') || '' });
       function build() {
         var m = monthSel.value, rows = payRows(m);
-        var head = ['الموظف', 'القسم', 'بدون راتب (يوم)', 'تجاوز الرصيد (يوم)', 'عقوبات (يوم)', 'مجموع أيام الخصم', 'الراتب الأساسي', 'مبلغ الخصم'];
-        var data = rows.map(function (r) { return [name(r.e), r.e.department || '', r.unpaid, r.over, r.pen, r.days, r.base || '—', r.amount == null ? '—' : r.amount]; });
+        var hasBio = !!bioDoc(m);
+        var head = ['الموظف', 'القسم', 'بدون راتب (يوم)', 'تجاوز الرصيد (يوم)', 'عقوبات (يوم)'].concat(hasBio ? ['غياب البصمة (يوم)', 'تأخير (دقيقة)'] : []).concat(['مجموع أيام الخصم', 'الراتب الأساسي', 'مبلغ الخصم']);
+        var data = rows.map(function (r) { return [name(r.e), r.e.department || '', r.unpaid, r.over, r.pen].concat(hasBio ? [r.bioAbs, r.bioLate] : []).concat([r.days, r.base || '—', r.amount == null ? '—' : r.amount]); });
         var text = 'كشف خصومات شهر ' + m + ' — قسم ' + (c.settings().org_name || 'بي أونلاين') + '\n' + (rows.length ? rows.map(function (r, i) { return (i + 1) + '. ' + name(r.e) + ': ' + r.days + ' يوم' + (r.amount ? ' (' + r.amount + ' د.ع)' : ''); }).join('\n') : 'لا خصومات هذا الشهر.') + '\nمن الموارد البشرية.';
         var send = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الكشف للحسابات بالواتساب');
         send.addEventListener('click', function () {
@@ -224,8 +228,11 @@
           h('div', { class: 'card section no-print' }, ui.field('رقم واتساب الحسابات', waNum), send, h('p', { class: 'muted small' }, 'يفتح الواتساب برسالة الكشف جاهزة، ولا يُرسل شيء إلا حين تضغط إرسال فيه.')),
           h('p', { class: 'muted small' }, 'يُحسب من الإجازات المعتمدة (بدون راتب، وتجاوز رصيد الاعتيادية والزمنية) وعقوبات الخصم. الغياب والتأخير من البصمة يُضافان بعد ربط تقرير BioTime الشهري.')]);
       }
+      var bioCb = h('input', { type: 'checkbox' }); bioCb.checked = bioDeduct();
+      bioCb.addEventListener('change', function () { localStorage.setItem('hr313_bio_deduct', bioCb.checked ? '1' : '0'); build(); });
       monthSel.addEventListener('change', build); build();
-      return h('div', null, h('div', { class: 'filters no-print' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الشهر'), monthSel)), h('h2', { class: 'print-only' }, 'كشف الخصومات الشهري'), out);
+      return h('div', null, h('div', { class: 'filters no-print' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الشهر'), monthSel), h('label', { class: 'check' }, bioCb, h('span', null, 'احتساب غياب البصمة ضمن أيام الخصم'))),
+        h('p', { class: 'muted small no-print' }, 'غياب البصمة والتأخير يظهران بعد حفظ «تقرير البصمة الشهري» للشهر نفسه.'), h('h2', { class: 'print-only' }, 'كشف الخصومات الشهري'), out);
     }
 
     // ===================== 7) الدوام والتغطية =====================
@@ -1196,7 +1203,308 @@
       return h('div', null, box, h('div', { class: 'section' }, preview), h('p', { class: 'muted small' }, 'تظهر هنا الأوامر الإدارية للموظفين الذين أنت مسؤولهم المباشر. التوقيع يسجّل اسمك وتاريخ اليوم على الأمر.'));
     }
 
+    // ===================== 29) تقرير الحضور الشهري من ملف BioTime =====================
+    function bioDocs() { return docs().filter(function (d) { return d.category === 'تقرير بصمة' && d.bio; }); }
+    function bioDoc(m) { return bioDocs().filter(function (d) { return d.bio.month === m; })[0] || null; }
+    function bioRowOf(m, id) { var d = bioDoc(m); if (!d) return null; for (var i = 0; i < d.bio.rows.length; i++) if (d.bio.rows[i].employee_id === id) return d.bio.rows[i]; return null; }
+    function bioDeduct() { return localStorage.getItem('hr313_bio_deduct') === '1'; }
+    function hm(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function normDate(v) {
+      var s = String(v || '').trim(), m;
+      if ((m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+      if ((m = s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/))) { var a = +m[1], b = +m[2]; if (a <= 12 && b > 12) { var t = a; a = b; b = t; } return m[3] + '-' + pad(b) + '-' + pad(a); }
+      return null;
+    }
+    function normTime(v) { var m = String(v || '').match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|ص|م)?/i); if (!m) return null; var hh = +m[1]; if (m[3] && /pm|م/i.test(m[3]) && hh < 12) hh += 12; if (m[3] && /am|ص/i.test(m[3]) && hh === 12) hh = 0; return pad(hh) + ':' + m[2]; }
+    var BIO_COLS = {
+      code: ['employee id', 'emp id', 'personnel id', 'person id', 'emp code', 'employee code', 'emp no', 'employee no', 'ac-no', 'user id', 'id', 'no.', 'رقم الموظف', 'رقم البصمة', 'الرقم الوظيفي', 'الرمز', 'الرقم'],
+      first: ['first name', 'employee name', 'name', 'الاسم الأول', 'اسم الموظف', 'الاسم'], last: ['last name', 'الاسم الأخير'],
+      dt: ['punch time', 'check time', 'datetime', 'date time', 'punch date time', 'وقت البصمة', 'التاريخ والوقت'], date: ['punch date', 'date', 'التاريخ'], time: ['punch time', 'time', 'الوقت']
+    };
+    function parseBio(rows) {
+      var hi = -1, idx = {};
+      for (var i = 0; i < Math.min(rows.length, 15) && hi < 0; i++) {
+        var low = rows[i].map(function (x) { return String(x || '').trim().toLowerCase(); });
+        function find(cands, used) { for (var k = 0; k < cands.length; k++) for (var j = 0; j < low.length; j++) if (used.indexOf(j) < 0 && low[j] === cands[k]) return j; for (k = 0; k < cands.length; k++) for (j = 0; j < low.length; j++) if (used.indexOf(j) < 0 && cands[k].length > 3 && low[j].indexOf(cands[k]) >= 0) return j; return -1; }
+        var code = find(BIO_COLS.code, []); if (code < 0) continue;
+        var used = [code], dt = -1, d = find(BIO_COLS.date, used), t;
+        if (d >= 0) used.push(d);
+        t = find(BIO_COLS.time, used);
+        if (d >= 0 && t < 0) { dt = d; d = -1; }
+        if (d < 0 && dt < 0) { dt = find(BIO_COLS.dt, used); if (dt < 0) continue; }
+        var f = find(BIO_COLS.first, used.concat([t, dt])), l = find(BIO_COLS.last, used.concat([t, dt, f]));
+        hi = i; idx = { code: code, first: f, last: l, date: d, time: t, dt: dt };
+      }
+      if (hi < 0) throw new Error('لم أجد أعمدة رقم الموظف والتاريخ والوقت في الملف. صدّر من BioTime تقرير الحركات (Transaction) بصيغة Excel أو CSV.');
+      var out = [];
+      rows.slice(hi + 1).forEach(function (r) {
+        var code = String(r[idx.code] || '').trim(); if (!code) return;
+        var date, time;
+        if (idx.dt >= 0) { date = normDate(r[idx.dt]); time = normTime(r[idx.dt]); } else { date = normDate(r[idx.date]); time = normTime(r[idx.time]); }
+        if (!date || !time) return;
+        out.push({ code: code, name: [r[idx.first], idx.last >= 0 ? r[idx.last] : ''].filter(Boolean).join(' ').trim(), date: date, time: time });
+      });
+      if (!out.length) throw new Error('الملف لا يحوي حركات بصمة مقروءة.');
+      return out;
+    }
+    function readBioFile(file) {
+      return ui.loadScript('vendor/xlsx/xlsx.full.min.js').then(function () {
+        return new Promise(function (res, rej) {
+          var r = new FileReader();
+          r.onerror = function () { rej(new Error('تعذّرت قراءة الملف.')); };
+          r.onload = function () {
+            try {
+              var wb = /\.csv$|\.txt$/i.test(file.name) ? XLSX.read(r.result, { type: 'string', raw: true }) : XLSX.read(new Uint8Array(r.result), { type: 'array' });
+              var all = [];
+              wb.SheetNames.forEach(function (n) { all = all.concat(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, dateNF: 'yyyy-mm-dd hh:mm:ss', defval: '' })); });
+              res(parseBio(all));
+            } catch (e) { rej(e instanceof Error ? e : new Error('تعذّرت قراءة الملف.')); }
+          };
+          if (/\.csv$|\.txt$/i.test(file.name)) r.readAsText(file); else r.readAsArrayBuffer(file);
+        });
+      });
+    }
+    function bioCompute(punches, m) {
+      var st = c.settings(), grace = Number(st.late_grace_min); if (!(grace >= 0)) grace = 10;
+      var wk = (st.weekend_days || [5]).map(Number), a = m + '-01', end = monthEnd(m), lastDay = end < c.today() ? end : c.today();
+      var byCode = {}, unmatched = {}, codeToEmp = {}, maxDate = '';
+      act().forEach(function (e) { if (e.biotime_id) codeToEmp[String(e.biotime_id).trim()] = e; });
+      punches.forEach(function (p) {
+        if (p.date.slice(0, 7) !== m) return;
+        if (p.date > maxDate) maxDate = p.date;
+        var e = codeToEmp[p.code];
+        if (!e) { var u = unmatched[p.code] || (unmatched[p.code] = { code: p.code, name: p.name, n: 0 }); u.n++; return; }
+        var d = (byCode[e.id] || (byCode[e.id] = {})); (d[p.date] || (d[p.date] = [])).push(p.time);
+      });
+      var until = maxDate && maxDate < lastDay ? maxDate : lastDay;
+      var rows = act().filter(function (e) { return e.biotime_id; }).map(function (e) {
+        var days = byCode[e.id] || {}, start = hm(e.shift_start) != null ? hm(e.shift_start) : (hm(st.shift_morning) != null ? hm(st.shift_morning) : 540), endT = hm(e.shift_end);
+        var lv = c.leaves().filter(function (l) { return l.employee_id === e.id && l.status === R.STATUS.approved && l.type !== 'زمنية'; });
+        var r = { employee_id: e.id, work: 0, present: 0, absent: 0, leave: 0, late_n: 0, late_min: 0, early_n: 0, absent_dates: [], late_dates: [] };
+        for (var dt = a; dt <= until; dt = addDays(dt, 1)) {
+          var wd = new Date(dt + 'T00:00:00Z').getUTCDay();
+          var t = (days[dt] || []).slice().sort();
+          if (wk.indexOf(wd) >= 0 && !t.length) continue;
+          if (e.start_date && dt < e.start_date) continue;
+          r.work++;
+          if (!t.length) {
+            if (lv.some(function (l) { return l.start_date <= dt && (l.end_date || l.start_date) >= dt; })) r.leave++; else { r.absent++; r.absent_dates.push(dt); }
+            continue;
+          }
+          r.present++;
+          var inT = hm(t[0]), outT = hm(t[t.length - 1]);
+          if (inT > start + grace && inT - start < 600) { r.late_n++; r.late_min += inT - start; r.late_dates.push(dt.slice(8) + ' (' + t[0] + ')'); }
+          if (endT != null && t.length > 1 && outT < endT) r.early_n++;
+        }
+        return r;
+      });
+      return { month: m, rows: rows, until: until, unmatched: Object.keys(unmatched).map(function (k) { return unmatched[k]; }).sort(function (x, y) { return y.n - x.n; }), notLinked: act().filter(function (e) { return !e.biotime_id; }).length };
+    }
+    function bioTable(res) {
+      var head = ['الموظف', 'أيام الدوام', 'حضر', 'إجازة', 'غياب', 'مرات التأخير', 'دقائق التأخير', 'خروج مبكر', 'أيام الغياب'];
+      var data = res.rows.slice().sort(function (x, y) { return (y.absent * 1000 + y.late_min) - (x.absent * 1000 + x.late_min); }).map(function (r) {
+        return [name(c.empById(r.employee_id)), r.work, r.present, r.leave, r.absent, r.late_n, r.late_min, r.early_n, r.present === 0 && r.absent > 0 ? 'لا بصمات له في الملف؛ تأكد أن الملف يشمله وأن رقمه صحيح' : r.absent_dates.map(function (d) { return d.slice(8); }).join('، ')];
+      });
+      return { head: head, data: data, el: table(head, data.map(function (r) { return h('tr', null, r.map(function (x, i) { return h('td', null, i === 4 && x > 0 ? h('span', { class: 'pill bad' }, String(x)) : String(x)); })); }), 'report') };
+    }
+    function viewBio() {
+      var monthSel = ui.select(c.monthsBack(12), c.monthNow()), file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.txt' }), msg = h('div', { class: 'form-msg', role: 'alert' }), out = h('div'), punches = null, fname = '';
+      function draw() {
+        if (!punches) { var d = bioDoc(monthSel.value); ui.mount(out, d ? showSaved(d) : h('p', { class: 'muted' }, 'لا تقرير محفوظ لهذا الشهر. ارفع ملف BioTime.')); return; }
+        var res = bioCompute(punches, monthSel.value), t = bioTable(res);
+        var link = res.unmatched.length ? h('div', { class: 'card section' }, h('h3', null, 'أرقام في الملف غير مربوطة بموظف (' + res.unmatched.length + ')'), h('p', { class: 'muted small' }, 'اربط كل رقم بالموظف مرة واحدة، ويُحفظ في سجله فلا تحتاج ربطه مرة أخرى.'),
+          table(['الرقم في البصمة', 'الاسم في البصمة', 'الحركات', 'الموظف'], res.unmatched.slice(0, 80).map(function (u) {
+            var sel = h('select', null, h('option', { value: '' }, 'اختر الموظف'), act().filter(function (e) { return !e.biotime_id; }).sort(function (x, y) { return name(x).localeCompare(name(y), 'ar'); }).map(function (e) { return h('option', { value: e.id }, name(e)); }));
+            var b = h('button', { type: 'button', class: 'btn small' }, 'ربط');
+            b.addEventListener('click', function () {
+              var e = c.empById(sel.value); if (!e) return;
+              ui.busy(b, true); api.op('employees', 'update', { biotime_id: u.code }, e.id).then(function () { return c.loadData(); }).then(function () { ui.toast('رُبط ' + u.code + ' بـ ' + name(e) + '.', 'ok'); draw(); }, function (er) { ui.busy(b, false); ui.toast(c.errMsg(er), 'err'); });
+            });
+            return h('tr', null, h('td', { dir: 'ltr' }, u.code), h('td', { dir: 'ltr' }, u.name || ''), h('td', null, String(u.n)), h('td', null, sel, ' ', b));
+          }))) : null;
+        var save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ التقرير في النظام');
+        save.addEventListener('click', function () {
+          var old = bioDoc(res.month), body = { month: res.month, until: res.until, rows: res.rows, file: fname, by: S.profile.full_name, at: new Date().toISOString() };
+          ui.busy(save, true);
+          (old ? api.op('documents', 'update', { bio: body, doc_date: res.until }, old.id) : api.op('documents', 'insert', { id: c.uuid(), category: 'تقرير بصمة', title: 'تقرير البصمة ' + res.month, doc_date: res.until, employee_id: null, bio: body }))
+            .then(function () { return c.loadData(); }).then(function () { ui.toast('حُفظ تقرير ' + res.month + '، ويظهر في كشف الخصومات.', 'ok'); ui.busy(save, false); }, function (er) { ui.busy(save, false); ui.toast(c.errMsg(er), 'err'); });
+        });
+        var tot = res.rows.reduce(function (s, r) { s.a += r.absent; s.l += r.late_min; return s; }, { a: 0, l: 0 });
+        ui.mount(out, [h('div', { class: 'stats' }, c.stat('موظفون في التقرير', res.rows.length), c.stat('مجموع أيام الغياب', tot.a), c.stat('مجموع دقائق التأخير', tot.l), c.stat('غير مربوطين برقم بصمة', res.notLinked)),
+          h('p', { class: 'muted small' }, 'التقرير حتى ' + ui.fmtDateAr(res.until) + '. التأخير بعد ' + (Number(c.settings().late_grace_min) >= 0 ? Number(c.settings().late_grace_min) : 10) + ' دقائق من بداية دوام الموظف في سجله (أو دوام الصباح العام). الغياب: يوم عمل بلا بصمة ولا إجازة معتمدة.'),
+          link, t.el, h('div', { class: 'actions section no-print' }, save, h('button', { type: 'button', class: 'btn', onclick: function () { csv('تقرير-البصمة-' + res.month + '.csv', t.head, t.data); } }, 'تنزيل Excel (CSV)'), h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة'))]);
+      }
+      function showSaved(d) {
+        var t = bioTable(d.bio);
+        return h('div', null, h('p', { class: 'muted small' }, 'تقرير محفوظ حتى ' + ui.fmtDateAr(d.bio.until) + ' — حفظه ' + (d.bio.by || '') + '. لتحديثه ارفع ملفاً أحدث.'), t.el,
+          h('div', { class: 'actions section no-print' }, h('button', { type: 'button', class: 'btn', onclick: function () { csv('تقرير-البصمة-' + d.bio.month + '.csv', t.head, t.data); } }, 'تنزيل Excel (CSV)'), h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة')));
+      }
+      file.addEventListener('change', function () {
+        var f = file.files[0]; if (!f) return; msg.textContent = 'جارٍ قراءة الملف...';
+        readBioFile(f).then(function (p) {
+          punches = p; fname = f.name; msg.textContent = '';
+          var cnt = {}; p.forEach(function (x) { var k = x.date.slice(0, 7); cnt[k] = (cnt[k] || 0) + 1; });
+          var best = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x]; })[0];
+          if (best && [].some.call(monthSel.options, function (o) { return o.value === best; })) monthSel.value = best;
+          draw();
+        }, function (e) { punches = null; msg.textContent = c.errMsg(e); });
+      });
+      monthSel.addEventListener('change', draw); draw();
+      return h('div', null, h('div', { class: 'card form-grid no-print' }, ui.field('الشهر', monthSel), ui.field('ملف BioTime (Excel أو CSV)', file), h('div', { class: 'wide' }, msg),
+        h('p', { class: 'muted small wide' }, 'من BioTime: الحضور ← التقارير ← الحركات (Transaction)، اختر الشهر ثم صدّر Excel. الملف يُقرأ على جهازك، ولا يُحفظ في النظام إلا ملخص التقرير عند ضغط «حفظ».')),
+        h('h2', { class: 'print-only' }, 'تقرير الحضور الشهري'), out);
+    }
+
+    // ===================== 30) سجل العقوبات والإنذارات =====================
+    function viewWarnings() {
+      var monthSel = ui.select([{ value: '', label: 'كل الأشهر' }].concat(c.monthsBack(12).map(function (m) { return { value: m, label: m }; })), ''), kindSel = ui.select([{ value: '', label: 'كل الأنواع' }].concat(WARN_KINDS.map(function (k) { return { value: k, label: k }; })), ''),
+        q = h('input', { type: 'search', placeholder: 'بحث بالاسم أو السبب' }), out = h('div');
+      var list = act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+      var emp = h('select', null, h('option', { value: '' }, 'اختر الموظف'), list.map(function (e) { return h('option', { value: e.id }, name(e)); })), kind = ui.select(WARN_KINDS, 'لفت نظر'), date = h('input', { type: 'date', value: c.today() }),
+        reason = h('input', { type: 'text', maxlength: 300, placeholder: 'مثل: تأخر متكرر ثلاث مرات هذا الشهر' }), days = h('input', { type: 'number', min: 0, max: 30, step: 0.5, placeholder: '0' }), msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'button', class: 'btn primary' }, 'تسجيل');
+      btn.addEventListener('click', function () {
+        var e = c.empById(emp.value), r = R.cleanText(reason.value);
+        if (!e) { msg.textContent = 'اختر الموظف.'; return; } if (!r) { msg.textContent = 'اكتب السبب.'; return; }
+        var row = { id: c.uuid(), employee_id: e.id, kind: kind.value, issued_on: date.value || c.today(), reason: r, by: S.profile.full_name };
+        if (kind.value === 'عقوبة خصم' && Number(days.value) > 0) row.deduct_days = Number(days.value);
+        ui.busy(btn, true);
+        api.op('warnings', 'insert', row).then(function () { ui.toast('سُجّل ' + kind.value + ' لـ ' + name(e) + '.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('warnings'); }, function (er) { ui.busy(btn, false); msg.textContent = c.errMsg(er); });
+      });
+      function draw() {
+        var t = R.cleanText(q.value), rows = warns().filter(function (w) { return (!monthSel.value || String(w.issued_on).slice(0, 7) === monthSel.value) && (!kindSel.value || w.kind === kindSel.value) && (!t || name(c.empById(w.employee_id)).indexOf(t) >= 0 || String(w.reason || '').indexOf(t) >= 0); })
+          .sort(function (a, b) { return String(b.issued_on).localeCompare(String(a.issued_on)); });
+        var head = ['التاريخ', 'الموظف', 'النوع', 'السبب', 'الخصم', 'سجّله'], data = rows.map(function (w) { return [w.issued_on, name(c.empById(w.employee_id)), w.kind, w.reason || '', w.deduct_days ? w.deduct_days + ' يوم' : '', w.by || '']; });
+        var per = {}; rows.forEach(function (w) { per[w.employee_id] = (per[w.employee_id] || 0) + 1; });
+        var rep = Object.keys(per).filter(function (k) { return per[k] >= 3; });
+        ui.mount(out, [h('div', { class: 'stats' }, c.stat('المسجّل', rows.length), c.stat('إنذارات', rows.filter(function (w) { return /إنذار/.test(w.kind); }).length), c.stat('أيام خصم', rows.reduce(function (s, w) { return s + (Number(w.deduct_days) || 0); }, 0)), c.stat('موظفون تكرر لهم 3 أو أكثر', rep.length)),
+          rows.length ? table(head.concat(['']), rows.map(function (w, i) {
+            var openB = h('button', { type: 'button', class: 'btn small' }, 'ملف الموظف'); openB.addEventListener('click', function () { var e = c.empById(w.employee_id); if (e) c.openEmployee(e); });
+            return h('tr', null, data[i].map(function (x, j) { return h('td', null, j === 0 ? ui.fmtDateAr(x) : x); }), h('td', { class: 'no-print' }, openB));
+          }), 'report') : h('p', { class: 'muted' }, 'لا شيء مسجّل بهذه التصفية.'),
+          h('div', { class: 'actions section no-print' }, h('button', { type: 'button', class: 'btn', onclick: function () { csv('العقوبات-والإنذارات.csv', head, data); } }, 'تنزيل Excel (CSV)'), h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة'))]);
+      }
+      [monthSel, kindSel].forEach(function (x) { x.addEventListener('change', draw); }); q.addEventListener('input', draw); draw();
+      return h('div', null, h('details', { class: 'card section no-print' }, h('summary', null, 'تسجيل لفت نظر أو إنذار أو عقوبة'), h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('النوع', kind), ui.field('التاريخ', date), ui.field('أيام الخصم (لعقوبة الخصم فقط)', days), ui.field('السبب', reason, { wide: true }), h('div', { class: 'wide' }, msg, btn))),
+        h('div', { class: 'filters no-print' }, monthSel, kindSel, q), h('h2', { class: 'print-only' }, 'سجل العقوبات والإنذارات'), out,
+        h('p', { class: 'muted small no-print' }, 'تظهر للموارد البشرية فقط، وتُعرض في تقييم الموظف للشهر نفسه، وأيام الخصم تدخل في كشف الخصومات. الحذف من ملف الموظف.'));
+    }
+
+    // ===================== 31) لوحة الموارد البشرية (في الرئيسية) =====================
+    function hrBoard() {
+      if (!c.isStaff()) return null;
+      var t = c.today(), all = act(), m = t.slice(0, 7), bd = bioDoc(m);
+      var onLeave = c.leaves().filter(function (l) { return l.status === R.STATUS.approved && l.type !== 'زمنية' && l.start_date <= t && (l.end_date || l.start_date) >= t; });
+      var absentToday = bd && bd.bio.until === t ? bd.bio.rows.filter(function (r) { return r.absent_dates.indexOf(t) >= 0; }) : null;
+      var lateToday = bd && bd.bio.until === t ? bd.bio.rows.filter(function (r) { return (r.late_dates || []).some(function (x) { return x.indexOf(t.slice(8) + ' ') === 0; }); }) : null;
+      var newOnes = all.filter(function (e) { return onbOpen(e); }), custN = 0; all.forEach(function (e) { custN += openCustody(e).length; });
+      function go(view, el) { var b = h('button', { type: 'button', class: 'stat card linkish' }, el); b.addEventListener('click', function () { c.renderShell(view); }); return b; }
+      function st(n, label) { return [h('div', { class: 'stat-n' }, String(n)), h('div', { class: 'muted' }, label)]; }
+      return h('div', { class: 'section' }, h('h2', null, 'لوحة اليوم'),
+        h('div', { class: 'stats' }, go('employees', st(all.length, 'الموظفون المستمرون')), go('leaves', st(onLeave.length, 'في إجازة اليوم')),
+          go('bio', st(absentToday ? absentToday.length : '—', absentToday ? 'غائبون اليوم (من البصمة)' : 'الغياب: ارفع بصمة اليوم')), go('bio', st(lateToday ? lateToday.length : '—', 'متأخرون اليوم')),
+          go('alerts', st(expiryItems(30).length, 'مستمسكات تنتهي خلال شهر')), go('onboarding', st(newOnes.length, 'موظفون جدد قيد التهيئة')), go('custody', st(custN, 'مواد في ذمم الموظفين')), go('warnings', st(warns().filter(function (w) { return String(w.issued_on).slice(0, 7) === m; }).length, 'عقوبات وإنذارات هذا الشهر'))),
+        absentToday && absentToday.length ? h('p', { class: 'small' }, h('strong', null, 'الغائبون اليوم: '), absentToday.map(function (r) { return name(c.empById(r.employee_id)); }).join('، ')) : null);
+    }
+
+    // ===================== 32) تهيئة الموظف الجديد =====================
+    var ONB = [['docs', 'استلام المستمسكات (البطاقة الوطنية، الشهادة، الصور)'], ['contract', 'توقيع العقد ورفعه إلى الأضبارة'], ['info', 'إكمال معلوماته في النظام وتسليمه حساب الدخول'], ['bio', 'تسجيل بصمته في جهاز BioTime وربط رقمه'],
+      ['custody', 'تسليم العهد وتسجيلها في ذمته'], ['uniform', 'استلام الزي الموحد والباج'], ['team', 'التعريف بالقسم والهيكلية وقائد فريقه'], ['rules', 'شرح الدوام والإجازات والتعليمات وقراءة التعاميم'], ['training', 'تدريب الأسبوع الأول مع قائد الفريق'], ['probation', 'إبلاغه بفترة التجربة وموعد تقييمها']];
+    function onbOpen(e) { var o = e.onboarding; if (o && o.done_on) return false; if (o && o.started) return true; return !!(e.start_date && e.start_date >= addDays(c.today(), -60)); }
+    function onbCard(e) {
+      var o = Object.assign({ items: {} }, e.onboarding || {}), done = ONB.filter(function (k) { return o.items[k[0]]; }).length, cust = openCustody(e).length;
+      var bar = h('div', { class: 'progress' }, h('div', { class: 'progress-bar' })); bar.firstChild.style.width = Math.round(done * 100 / ONB.length) + '%';
+      var list = h('div', { class: 'kpi-list' }, ONB.map(function (k) {
+        var cb = h('input', { type: 'checkbox' }); cb.checked = !!o.items[k[0]];
+        cb.addEventListener('change', function () {
+          cb.disabled = true;
+          var items = Object.assign({}, o.items); if (cb.checked) items[k[0]] = { on: c.today(), by: S.profile.full_name }; else delete items[k[0]];
+          var all = ONB.every(function (x) { return items[x[0]]; });
+          api.op('employees', 'update', { onboarding: { started: o.started || c.today(), items: items, done_on: all ? c.today() : null } }, e.id).then(function () { return c.loadData(); }).then(function () { if (all) ui.toast('اكتملت تهيئة ' + name(e) + '.', 'ok'); c.renderShell('onboarding'); }, function (er) { cb.disabled = false; cb.checked = !cb.checked; ui.toast(c.errMsg(er), 'err'); });
+        });
+        var extra = k[0] === 'custody' ? h('span', { class: 'muted small' }, ' (في ذمته الآن: ' + cust + ')') : k[0] === 'bio' && e.biotime_id ? h('span', { class: 'muted small' }, ' (الرقم: ' + e.biotime_id + ')') : null;
+        return h('label', { class: 'check' }, cb, h('span', null, k[1]), extra, o.items[k[0]] ? h('span', { class: 'muted small' }, ' · ' + ui.fmtDateAr(o.items[k[0]].on)) : null);
+      }));
+      var openB = h('button', { type: 'button', class: 'btn small no-print' }, 'ملف الموظف'); openB.addEventListener('click', function () { c.openEmployee(e); });
+      var lead = c.empById(e.team_leader_id);
+      return h('div', { class: 'card onb' }, h('div', { class: 'row-between' }, h('div', null, h('strong', null, name(e)), h('div', { class: 'muted small' }, (e.job_title || '') + (lead ? ' · فريق ' + name(lead).split(' ')[0] : '') + (e.start_date ? ' · باشر ' + ui.fmtDateAr(e.start_date) : ''))), h('span', { class: 'pill ' + (done === ONB.length ? 'ok' : 'wait') }, done + ' من ' + ONB.length)), bar, list, openB);
+    }
+    function viewOnboarding() {
+      var all = act().sort(function (a, b) { return String(b.start_date || '').localeCompare(String(a.start_date || '')); }), open = all.filter(onbOpen);
+      var pick = h('select', null, h('option', { value: '' }, 'بدء التهيئة لموظف آخر...'), all.filter(function (e) { return !onbOpen(e); }).map(function (e) { return h('option', { value: e.id }, name(e)); }));
+      pick.addEventListener('change', function () {
+        var e = c.empById(pick.value); if (!e) return; pick.disabled = true;
+        api.op('employees', 'update', { onboarding: { started: c.today(), items: (e.onboarding && e.onboarding.items) || {}, done_on: null } }, e.id).then(function () { return c.loadData(); }).then(function () { c.renderShell('onboarding'); }, function (er) { pick.disabled = false; ui.toast(c.errMsg(er), 'err'); });
+      });
+      var doneRecent = all.filter(function (e) { return e.onboarding && e.onboarding.done_on && e.onboarding.done_on >= addDays(c.today(), -90); });
+      return h('div', null, h('div', { class: 'filters no-print' }, pick, h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة القوائم')),
+        open.length ? h('div', { class: 'cards' }, open.map(onbCard)) : h('p', { class: 'muted' }, 'لا موظفين جدد قيد التهيئة. يظهر هنا تلقائياً كل من باشر خلال آخر 60 يوماً.'),
+        doneRecent.length ? h('div', { class: 'section no-print' }, h('h2', null, 'اكتملت تهيئتهم مؤخراً'), h('p', { class: 'muted small' }, doneRecent.map(function (e) { return name(e) + ' (' + ui.fmtDateAr(e.onboarding.done_on) + ')'; }).join('، '))) : null,
+        h('p', { class: 'muted small no-print' }, 'كل علامة تُحفظ فوراً باسمك وتاريخها. بند العهد يربط بـ«ذمم الموظفين»، وبند البصمة يربط برقم الموظف في جهاز البصمة.'));
+    }
+
+    // ===================== 33) أرشيف الكتب الرسمية (الصادر والوارد) =====================
+    // يُحفظ في جدول المستندات: category «كتاب صادر» أو «كتاب وارد» مع letter{}؛ والأوامر الإدارية تظهر ضمن الصادر.
+    function letters() { return docs().filter(function (d) { return (d.category === 'كتاب صادر' || d.category === 'كتاب وارد') && d.letter; }); }
+    function nextLetterNo(dir) {
+      var y = c.today().slice(0, 4), pre = dir === 'وارد' ? 'و/' + y + '/' : y + '/', n = 0;
+      letters().forEach(function (d) { var no = String(d.letter.no || ''); if (d.letter.dir === dir && no.indexOf(pre) === 0) n = Math.max(n, Number(no.slice(pre.length)) || 0); });
+      return pre + String(n + 1).padStart(3, '0');
+    }
+    function archiveRows() {
+      var out = letters().map(function (d) { return { d: d, dir: d.letter.dir, no: d.letter.no, date: d.letter.date || d.doc_date, subject: d.letter.subject, party: d.letter.party || '', note: d.letter.note || '', emp: d.employee_id }; });
+      orders().forEach(function (d) { out.push({ d: d, dir: 'صادر', kind: 'أمر إداري', no: d.order.no, date: d.order.date, subject: 'أمر إداري: ' + d.order.subject, party: name(c.empById(d.employee_id)), note: d.order.signed_on ? 'وقّعه ' + (d.order.signed_by || '') + ' في ' + d.order.signed_on : 'غير موقّع بعد', emp: d.employee_id, order: true }); });
+      return out.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')) || String(b.no).localeCompare(String(a.no)); });
+    }
+    function viewArchive() {
+      var dir = ui.select(['صادر', 'وارد'], 'صادر'), no = h('input', { type: 'text', dir: 'ltr', maxlength: 30 }), date = h('input', { type: 'date', value: c.today() }),
+        subject = h('input', { type: 'text', maxlength: 200, placeholder: 'موضوع الكتاب' }), party = h('input', { type: 'text', maxlength: 150, placeholder: 'الجهة المرسل إليها أو منها' }),
+        theirNo = h('input', { type: 'text', maxlength: 40, placeholder: 'للوارد: عدد الكتاب وتاريخه لدى الجهة' }), note = h('input', { type: 'text', maxlength: 300, placeholder: 'ملاحظة أو الإجراء المتخذ' }),
+        emp = h('select', null, h('option', { value: '' }, 'لا يخص موظفاً معيناً'), act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }).map(function (e) { return h('option', { value: e.id }, name(e)); })),
+        file = h('input', { type: 'file', accept: 'image/*,application/pdf,.doc,.docx' }), msg = h('div', { class: 'form-msg', role: 'alert' }), save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ في الأرشيف');
+      function setNo() { no.value = nextLetterNo(dir.value); theirNo.parentNode && (theirNo.closest('.field').style.display = dir.value === 'وارد' ? '' : 'none'); }
+      dir.addEventListener('change', setNo);
+      save.addEventListener('click', function () {
+        var sub = R.cleanText(subject.value); if (!sub) { msg.textContent = 'اكتب موضوع الكتاب.'; return; }
+        var n = R.cleanText(no.value) || nextLetterNo(dir.value);
+        if (letters().some(function (d) { return d.letter.dir === dir.value && d.letter.no === n; })) { msg.textContent = 'الرقم ' + n + ' مستعمل في ' + dir.value + '. اتركه للترقيم التلقائي.'; return; }
+        ui.busy(save, true); msg.textContent = '';
+        var f = file.files[0], p = f ? readAny(f, 6 * 1048576) : Promise.resolve(null);
+        p.then(function (data) {
+          var row = { id: c.uuid(), category: 'كتاب ' + dir.value, title: (dir.value === 'صادر' ? 'صادر ' : 'وارد ') + n + ' — ' + sub, doc_date: date.value || c.today(), employee_id: emp.value || null, archive_no: n,
+            letter: { dir: dir.value, no: n, date: date.value || c.today(), subject: sub, party: R.cleanText(party.value), their_no: R.cleanText(theirNo.value), note: R.cleanText(note.value), by: S.profile.full_name, at: new Date().toISOString() },
+            uploaded_by: S.profile.full_name, uploaded_at: new Date().toISOString() };
+          if (data) { row.file = data; row.mime = f.type; row.size = f.size; }
+          return api.op('documents', 'insert', row);
+        }).then(function () { ui.toast('حُفظ الكتاب ' + n + ' في الأرشيف.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('archive'); })
+          .catch(function (er) { ui.busy(save, false); msg.textContent = c.errMsg(er); });
+      });
+      var q = h('input', { type: 'search', placeholder: 'بحث بالموضوع أو الجهة أو الرقم' }), fDir = ui.select([{ value: '', label: 'الصادر والوارد' }, { value: 'صادر', label: 'الصادر فقط' }, { value: 'وارد', label: 'الوارد فقط' }], ''),
+        from = h('input', { type: 'date' }), to = h('input', { type: 'date' }), out = h('div'), preview = h('div');
+      function draw() {
+        var t = R.cleanText(q.value), rows = archiveRows().filter(function (r) {
+          return (!fDir.value || r.dir === fDir.value) && (!from.value || r.date >= from.value) && (!to.value || r.date <= to.value) && (!t || [r.no, r.subject, r.party, r.note].join(' ').indexOf(t) >= 0);
+        });
+        var head = ['النوع', 'العدد', 'التاريخ', 'الموضوع', 'الجهة أو الموظف', 'ملاحظة'], data = rows.map(function (r) { return [r.dir, r.no, r.date, r.subject, r.party, r.note]; });
+        ui.mount(out, [h('div', { class: 'stats' }, c.stat('صادر', rows.filter(function (r) { return r.dir === 'صادر'; }).length), c.stat('وارد', rows.filter(function (r) { return r.dir === 'وارد'; }).length)),
+          rows.length ? table(head.concat(['']), rows.map(function (r, i) {
+            var cell = h('td', { class: 'no-print' });
+            if (r.order) { var v = h('button', { type: 'button', class: 'btn small' }, 'عرض'); v.addEventListener('click', function () { ui.mount(preview, orderSheet(r.d.order, c.empById(r.emp))); preview.scrollIntoView(); }); cell.appendChild(v); }
+            else if (r.d.mime || r.d.size) { var o = h('button', { type: 'button', class: 'btn small' }, 'فتح المرفق'); o.addEventListener('click', function () { openDoc(r.d, o); }); cell.appendChild(o); }
+            return h('tr', null, h('td', null, h('span', { class: 'pill ' + (r.dir === 'صادر' ? 'ok' : 'wait') }, r.order ? 'أمر إداري' : r.dir)), h('td', { dir: 'ltr' }, r.no), h('td', null, ui.fmtDateAr(r.date)), h('td', null, r.subject), h('td', null, r.party), h('td', null, r.note), cell);
+          }), 'report') : h('p', { class: 'muted' }, 'لا كتب بهذه التصفية.'),
+          h('div', { class: 'actions section no-print' }, h('button', { type: 'button', class: 'btn', onclick: function () { csv('أرشيف-الكتب-' + c.today() + '.csv', head, data); } }, 'تنزيل Excel (CSV)'), h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, 'طباعة السجل'))]);
+      }
+      [fDir, from, to].forEach(function (x) { x.addEventListener('change', draw); }); q.addEventListener('input', draw);
+      var form = h('details', { class: 'card section no-print' }, h('summary', null, 'تسجيل كتاب صادر أو وارد'), h('div', { class: 'form-grid' }, ui.field('النوع', dir), ui.field('العدد (تلقائي)', no), ui.field('التاريخ', date), ui.field('الموضوع', subject, { wide: true }),
+        ui.field('الجهة', party), ui.field('عدد الكتاب لدى الجهة', theirNo), ui.field('يخص الموظف', emp), ui.field('ملاحظة', note), ui.field('صورة الكتاب (اختياري، حتى 6 م.ب)', file), h('div', { class: 'wide' }, msg, save)));
+      setNo(); draw();
+      return h('div', null, form, h('div', { class: 'filters no-print' }, q, fDir, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'من'), from), h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'إلى'), to)),
+        h('h2', { class: 'print-only' }, 'سجل الكتب الرسمية'), out, h('div', { class: 'section' }, preview),
+        h('p', { class: 'muted small no-print' }, 'الترقيم تلقائي لكل سنة: الصادر 2026/001، والوارد و/2026/001. الأوامر الإدارية تظهر هنا ضمن الصادر بأرقامها وحالة توقيعها. الكتاب الذي يخص موظفاً يظهر أيضاً في أضبارته.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive };
   };
 })();
