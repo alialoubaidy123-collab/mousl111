@@ -193,13 +193,6 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .plan-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; margin-bottom: .5rem; }
 .plan-row .field { min-inline-size: 9rem; flex: 1; }
 .plan-canvas { max-inline-size: 100%; height: auto; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
-.chat { display: grid; grid-template-columns: 15rem 1fr; gap: 1rem; }
-.chat-side { display: grid; gap: .4rem; align-content: start; }
-.chat-list { max-block-size: 55vh; overflow-y: auto; display: grid; gap: .5rem; padding: .5rem 0; }
-.chat-msg { background: var(--surface-2, #f2f5f6); border-radius: 12px; padding: .5rem .8rem; max-inline-size: 80%; }
-.chat-msg.mine { background: #e1f1f4; justify-self: end; }
-.chat-send { display: flex; gap: .5rem; align-items: end; } .chat-send textarea { flex: 1; }
-@media (max-width: 700px) { .chat { grid-template-columns: 1fr; } }
 /* 3.12.2 التعاميم والشكاوى */
 .pre { white-space: pre-wrap; }
 .circ.unread { border-inline-start: 4px solid var(--accent, #1f6feb); }
@@ -307,3 +300,7 @@ html[dir="ltr"] body{direction:ltr}
 .ann-condolence .like-btn.on { background: rgba(92, 102, 112, .15); border-color: #5c6670; color: inherit; }
 .like-row { margin-top: .4rem; align-items: center; }
 .wa-btn { background: #25d366; color: #fff; border-color: #1ebe5b; } .wa-btn:hover { background: #1ebe5b; }
+.export-row { justify-content: flex-end; margin-block-end: .4rem; }
+.org-node.guard { border-color: #8a6d3b; } .guard-p { text-align: start; }
+.notif-bar { position: fixed; inset-inline: .75rem; inset-block-end: .75rem; z-index: 60; background: var(--surface, #fff); border: 1px solid var(--line, #cfd8dc); border-radius: 12px; padding: .6rem .8rem; display: flex; gap: .6rem; align-items: center; justify-content: space-between; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.notif-bar[hidden] { display: none; }

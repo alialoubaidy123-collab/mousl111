@@ -512,7 +512,7 @@
       return h('div', null, list.length ? table(['العهدة', 'النوع', 'الرقم التسلسلي', 'تاريخ الاستلام', 'الحالة'], list.map(function (x) {
         return h('tr', null, h('td', null, x.item), h('td', null, x.kind || ''), h('td', { dir: 'ltr' }, x.serial || ''), h('td', null, ui.fmtDateAr(x.given_on)), h('td', null, x.returned_on ? h('span', { class: 'pill ok' }, 'أُعيدت ' + ui.fmtDateAr(x.returned_on)) : h('span', { class: 'pill wait' }, 'في ذمتك')));
       })) : h('p', { class: 'muted' }, 'لا شيء في ذمتك حالياً.'), list.length ? pr : null, holder,
-        h('p', { class: 'muted small' }, 'إذا كان شيء هنا غير صحيح، أخبر الموارد البشرية من «المحادثات».'));
+        h('p', { class: 'muted small' }, 'إذا كان شيء هنا غير صحيح، أخبر الموارد البشرية.'));
     }
 
     // ===================== 12) التدريب والدورات =====================
@@ -797,7 +797,7 @@
         }), 'report'));
       }
       q.addEventListener('input', build); roleF.addEventListener('change', build); build();
-      return h('div', null, h('div', { class: 'stats' }, ROLES.filter(function (r) { return count[r[0]]; }).map(function (r) { return c.stat(r[1], count[r[0]]); })), tfa,
+      return h('div', null, h('div', { class: 'stats' }, ROLES.filter(function (r) { return count[r[0]]; }).map(function (r) { return c.stat(r[1], count[r[0]]); })), tfa, storeGrantCard(),
         h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'بحث'), q), h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الدور'), roleF)), out,
         h('p', { class: 'muted small' }, 'كل تغيير يُسجَّل في «سجل العمليات». دور «مدير النظام» يمنحه مدير النظام فقط.'));
     }
@@ -873,7 +873,7 @@
     function planText(pl) {
       var d = pl.design, sh = d.show || {}, lead = c.empById(pl.leader_id);
       if (d.layout === 'sheet' || d.layout === 'daily') {
-        var mg = d.merge || {}, mv = d.mv || {}, cols = sheetCols(d), dn = dutyNames(pl.date), out = ['*' + (d.title || 'خطة العمل') + '*', dayName(pl.date) + ' ' + dmy(pl.date)];
+        var mg = d.merge || {}, mv = d.mv || {}, cols = sheetCols(d, pl.rows), dn = dutyNames(pl.date), out = ['*' + (d.title || 'خطة العمل') + '*', dayName(pl.date) + ' ' + dmy(pl.date)];
         cols.forEach(function (c0) { if (OPT[c0[0]] && mg[c0[0]] && (c0[0] === 'price' ? mv.price : mv[c0[0]])) out.push(c0[1] + ': ' + (c0[0] === 'price' ? cellVal('price', { price: mv.price }) : mv[c0[0]])); });
         (pl.rows || []).forEach(function (r, i) {
           out.push(cols.filter(function (c0) { return !(OPT[c0[0]] && mg[c0[0]]); }).map(function (c0) { var v = cellVal(c0[0], r, i); return c0[0] === 'team' ? v : v ? c0[1] + ': ' + v + (isDuty(dn, r[c0[0]]) && /^(lead|tech|driver|promoter)$/.test(c0[0]) ? ' (خفر)' : '') : ''; }).filter(Boolean).join(' — '));
@@ -911,9 +911,12 @@
       daily: { head: '#9dc3e6', th: '#bdd7ee', row: '#f4b183', team: '#bdd7ee', hl: '#ffff00', line: '#1d1d1d' }
     };
     var OPT = { area: 'المنطقة', promoter: 'المروّج', offer_txt: 'العروض', price: 'السعر' };
-    function sheetCols(d) {
+    function sheetCols(d, rows) {
       var sh = d.show || {}, daily = d.layout === 'daily';
       var base = daily ? [['team', 'TEAM'], ['lead', 'اسم المفعّل'], ['driver', 'اسم السائق']] : [['team', 'ت'], ['lead', 'قائد الفريق / مفيش مفعل'], ['tech', 'مفيش / صاعود'], ['car', 'السيارة']];
+      // الفرقة ليست ثابتة على شخصين: القائد يضيف شخصاً ثالثاً ورابعاً، ويظهر عمودهما عند وجود اسم فيهما
+      var extra = [['p3', 'الشخص الثالث'], ['p4', 'الشخص الرابع']].filter(function (x) { return (rows || []).some(function (r) { return r && r[x[0]]; }); });
+      base = base.slice(0, daily ? 3 : 3).concat(extra, base.slice(3));
       var opt = (daily ? ['area', 'promoter', 'offer_txt', 'price'] : ['promoter', 'area', 'offer_txt', 'price']).filter(function (k) { return sh[k] || (k === 'offer_txt' && sh.offer); })
         .map(function (k) { return [k, daily && k === 'area' ? 'منطقة العمل' : OPT[k]]; });
       return base.concat(opt);
@@ -932,7 +935,7 @@
       return r[k] || '';
     }
     function sheetCanvas(pl) {
-      var d = pl.design, daily = d.layout === 'daily', K = SKIN[daily ? 'daily' : 'sheet'], cols = sheetCols(d), rows = pl.rows || [], mg = d.merge || {}, mv = d.mv || {};
+      var d = pl.design, daily = d.layout === 'daily', K = SKIN[daily ? 'daily' : 'sheet'], cols = sheetCols(d, pl.rows), rows = pl.rows || [], mg = d.merge || {}, mv = d.mv || {};
       var photos = rows.some(function (r) { return r.car_photo; });
       var W = 1080, top = 20, titleH = 62, thH = 50, rowH = photos ? 64 : 50, H = top + titleH + thH + Math.max(1, rows.length) * rowH + (d.note || Object.keys(dutyNames(pl.date)).length ? 70 : 24);
       var wts = cols.map(function (c0) { var k = c0[0]; return k === 'team' ? 0.75 : k === 'car' ? (photos ? 1.3 : 0.85) : k === 'price' ? 0.8 : (mg[k] ? 1.3 : 1.4); });
@@ -964,7 +967,7 @@
         }
         rows.forEach(function (r, ri) {
           var yy = y + ri * rowH;
-          var duty = /^(lead|tech|driver|promoter)$/.test(k) && isDuty(dn, r[k]); if (duty) anyDuty = true;
+          var duty = /^(lead|tech|driver|promoter|p3|p4)$/.test(k) && isDuty(dn, r[k]); if (duty) anyDuty = true;
           g.fillStyle = k === 'team' ? K.team : duty ? DUTY_BG : (r.hl && r.hl[k] ? K.hl : K.row); g.fillRect(xs[i], yy, cw[i], rowH); g.strokeRect(xs[i], yy, cw[i], rowH);
           var im = (k === 'car' || (daily && k === 'driver')) ? planImg(r.car_photo) : null, tw = cw[i];
           if (im) { var ih = rowH - 8, iw = Math.min(ih * im.naturalWidth / im.naturalHeight, cw[i] * 0.45); g.drawImage(im, xs[i] + 4, yy + 4, iw, ih); tw = cw[i] - iw - 8; txt(cellVal(k, r, ri), xs[i] + iw + 8 + tw / 2, tw, yy + rowH / 2 + 2, 22, k === 'team'); }
@@ -1008,7 +1011,7 @@
         var m = String(e.team_role || '').match(/team\s*(\d+)/i); if (!m) return;
         var n = +m[1], r = by[n] || (by[n] = { team: 'Team ' + n, lead: '', tech: '', car: '' });
         var role = String(e.team_role || ''), lead = /مفع|مبرمج/.test(role);
-        if (lead && !r.lead) r.lead = name(e); else if (!r.tech) r.tech = name(e); else if (!r.lead) r.lead = name(e);
+        if (lead && !r.lead) r.lead = name(e); else if (!r.tech) r.tech = name(e); else if (!r.lead) r.lead = name(e); else if (!r.p3) r.p3 = name(e); else if (!r.p4) r.p4 = name(e);
         if (e.has_car === true && !r.car) r.car = 'سيارة خاصة';
       });
       return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return by[k]; });
@@ -1102,6 +1105,9 @@
               ui.field(daily ? 'اسم المفعّل' : 'قائد الفريق / مفيش مفعل', h('div', null, inp('lead', { list: dlm, maxlength: 60 }), yl('lead'))),
               daily ? ui.field('اسم السائق', h('div', null, inp('driver', { list: dlm, maxlength: 60 }), yl('driver')))
                 : ui.field('مفيش / صاعود', h('div', null, inp('tech', { list: dlm, maxlength: 60 }), yl('tech'))),
+              (r.n3 || r.p3) ? ui.field('الشخص الثالث', inp('p3', { list: dlm, maxlength: 60 })) : null,
+              (r.n4 || r.p4) ? ui.field('الشخص الرابع', inp('p4', { list: dlm, maxlength: 60 })) : null,
+              (r.n4 || r.p4) ? null : (function () { var b = h('button', { type: 'button', class: 'btn small' }, (r.n3 || r.p3) ? '+ شخص رابع' : '+ شخص ثالث'); b.addEventListener('click', function () { if (r.n3 || r.p3) r.n4 = true; else r.n3 = true; drawRows(); }); return h('div', { class: 'field' }, b); })(),
               daily ? null : ui.field('السيارة', inp('car', { maxlength: 30, list: 'dl-cars' })),
               ui.field('صورة السيارة', h('div', null, pick, file, thumb)),
               opt('area', daily ? 'منطقة العمل' : 'المنطقة', { maxlength: 60 }), opt('promoter', 'المروّج', { list: dlm, maxlength: 60 }),
@@ -1131,7 +1137,7 @@
         if (bad.length || (d.mv.price && !/^\d{1,9}$/.test(String(d.mv.price).replace(/[,٬\s]/g, '')))) { msg.textContent = 'اكتب السعر بالأرقام فقط.'; return; }
         var size = JSON.stringify(pl.rows).length; if (size > 600000) { msg.textContent = 'صور السيارات كثيرة أو كبيرة. احذف بعضها ثم احفظ.'; return; }
         var row = { date: pl.date, groups: (existing && existing.groups) || [], design: d, rows: pl.rows.map(function (r) {
-          return { team: r.team || '', lead: r.lead || '', tech: r.tech || '', driver: r.driver || '', car: r.car || '', car_photo: r.car_photo || undefined,
+          return { team: r.team || '', lead: r.lead || '', tech: r.tech || '', p3: r.p3 || undefined, p4: r.p4 || undefined, driver: r.driver || '', car: r.car || '', car_photo: r.car_photo || undefined,
             hl: r.hl && (r.hl.lead || r.hl.tech || r.hl.driver) ? { lead: !!r.hl.lead, tech: !!r.hl.tech, driver: !!r.hl.driver } : undefined,
             promoter: r.promoter || '', area: r.area || '', offer: r.offer || '', offer_txt: r.offer_txt || '', price: r.price ? String(r.price).replace(/[,٬\s]/g, '') : '', note: r.note || '' }; }) };
         if (staff) row.leader_id = pl.leader_id;
@@ -1374,50 +1380,8 @@
       return msgs.length ? h('div', { class: 'card section eom' }, msgs.map(function (m) { return h('p', null, m); })) : null;
     }
 
-    // ===================== 23) المحادثات =====================
-    var chatTimer = null;
+    // ===================== 23) (أُزيلت المحادثات في 3.21.0 بطلب علي) =====================
     function needsDb(box, what) { ui.mount(box, h('div', { class: 'card' }, h('p', null, what + ' يعمل بعد أن يوافق علي على تعديل القاعدة الخاص به (حفظ الرسائل والطلبات على الخادم).'))); }
-    function channelLabel(ch) {
-      var p = String(ch).split(':'), e = c.empById(p[1]);
-      if (p[0] === 'team') return 'فريق ' + (e ? name(e).split(' ')[0] : '');
-      return c.isStaff() ? 'الموارد البشرية ↔ ' + (e ? name(e) : '') : 'الموارد البشرية';
-    }
-    function viewChat() {
-      var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), cur = null;
-      if (chatTimer) { clearInterval(chatTimer); chatTimer = null; }
-      function openCh(ch, side, pane) {
-        cur = ch;
-        var listEl = h('div', { class: 'chat-list' }), txt = h('textarea', { rows: 2, maxlength: 1000, placeholder: 'اكتب رسالتك' }), send = h('button', { type: 'button', class: 'btn primary' }, 'إرسال');
-        function load() {
-          if (cur !== ch || !document.body.contains(listEl)) { clearInterval(chatTimer); chatTimer = null; return; }
-          api.x('chat_list', { p_channel: ch }).then(function (msgs) {
-            var me = S.profile.employee_id || S.profile.id;
-            ui.mount(listEl, (msgs || []).map(function (m) { return h('div', { class: 'chat-msg' + (m.from_id === me ? ' mine' : '') }, h('div', { class: 'small muted' }, (m.from_name || '') + ' · ' + new Date(m.at).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' })), h('div', null, m.text)); }));
-            listEl.scrollTop = listEl.scrollHeight;
-          });
-        }
-        send.addEventListener('click', function () {
-          var t = R.cleanText(txt.value); if (!t) return;
-          ui.busy(send, true); api.x('chat_send', { p_channel: ch, p_text: t }).then(function () { txt.value = ''; ui.busy(send, false); load(); }, function (e) { ui.busy(send, false); ui.toast(c.errMsg(e), 'err'); });
-        });
-        ui.mount(pane, [h('h3', null, channelLabel(ch)), listEl, h('div', { class: 'chat-send' }, txt, send)]);
-        load(); chatTimer = setInterval(load, 15000);
-      }
-      api.x('chat_channels', {}).then(function (chs) {
-        var pane = h('div', { class: 'card chat-pane' }), side = h('div', { class: 'chat-side' });
-        chs = chs || [];
-        if (c.isStaff()) {
-          var who = h('select', null, h('option', { value: '' }, 'محادثة جديدة مع موظف...'), act().sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }).map(function (e) { return h('option', { value: 'hr:' + e.id }, name(e)); }));
-          who.addEventListener('change', function () { if (who.value) openCh(who.value, side, pane); });
-          side.appendChild(who);
-          act().filter(function (e) { return e.is_leader; }).forEach(function (e) { if (chs.indexOf('team:' + e.id) < 0) chs.push('team:' + e.id); });
-        }
-        chs.forEach(function (ch) { side.appendChild(h('button', { type: 'button', class: 'btn block', onclick: function () { openCh(ch, side, pane); } }, channelLabel(ch))); });
-        ui.mount(box, h('div', { class: 'chat' }, side, pane));
-        if (chs[0]) openCh(chs[0], side, pane); else ui.mount(pane, h('p', { class: 'muted' }, 'اختر محادثة.'));
-      }, function () { needsDb(box, 'المحادثات'); });
-      return h('div', null, box, h('p', { class: 'muted small' }, 'محادثة الفريق: القائد وأعضاء فريقه. محادثة الموارد البشرية: بينك وبين الموارد البشرية فقط. تتحدث كل 15 ثانية.'));
-    }
 
     // ===================== 24) طلبات الشراء (للموارد البشرية فقط) =====================
     // تُحفظ في جدول المستندات الموجود (category = 'طلب شراء') فلا تحتاج تعديلاً على القاعدة.
@@ -2052,6 +2016,12 @@
     // ===================== 34) الهيكل التنظيمي الكامل (يُبنى من بيانات الموظفين تلقائياً) =====================
     function crewOf(e) { var m = String(e.team_role || '').match(/team\s*(\d+)/i); return m ? Number(m[1]) : null; }
     function roleOf(e) { var r = String(e.team_role || ''); var i = r.indexOf('—'); return R.cleanText(i >= 0 ? r.slice(i + 1) : (/team/i.test(r) ? '' : r)) || R.cleanText(e.job_title) || ''; }
+    // الحارس: خانة مستقلة عن الفرق، تظهر للموارد البشرية فقط (الهيكل وقائمة الموظفين شاشتان للموارد البشرية)
+    function isGuard(e) { return !!e && /حارس|حراس|حراسة|حرس|ناطور/.test([e.job_title, e.actual_role, e.department, e.team_role].join(' ')); }
+    function guardCard(e) {
+      var rows = [['العنوان الوظيفي', e.job_title || e.actual_role], ['الهاتف', e.phone], ['مكان العمل', e.work_location || e.work_site], ['الدوام', e.shift || ((e.shift_start || '') + (e.shift_end ? ' - ' + e.shift_end : ''))], ['تاريخ المباشرة', e.start_date], ['نوع التعيين', e.employment_type], ['الحالة', e.status]].filter(function (x) { return x[1]; });
+      return h('div', { class: 'org-p guard-p' }, h('strong', null, name(e)), rows.map(function (x) { return h('div', { class: 'small' }, h('span', { class: 'muted' }, x[0] + ': '), x[0] === 'الهاتف' ? h('span', { dir: 'ltr' }, x[1]) : String(x[1])); }));
+    }
     function supportGroup(e) {
       var t = [e.job_title, e.department, e.team_role].join(' ');
       if (/مخزن|مخازن|المخزن/.test(t)) return 'المخازن';
@@ -2066,6 +2036,7 @@
       var topId = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0], top = c.empById(topId);
       var hrIds = {}; profs.forEach(function (p) { if (/^(hr|hrmanager|admin)$/.test(p.role) && p.employee_id) hrIds[p.employee_id] = p.role; });
       var hrs = all.filter(function (e) { return hrIds[e.id] && e.id !== topId; });
+      var guards = all.filter(function (e) { return isGuard(e) && e.id !== topId && !hrIds[e.id]; }); all = all.filter(function (e) { return guards.indexOf(e) < 0; });
       var leaders = all.filter(function (e) { return e.is_leader || all.some(function (x) { return x.team_leader_id === e.id; }); }).filter(function (e) { return e.id !== topId && !hrIds[e.id]; });
       var lIds = {}; leaders.forEach(function (l) { lIds[l.id] = true; });
       var teams = leaders.sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }).map(function (l) {
@@ -2076,7 +2047,7 @@
       var rest = all.filter(function (e) { return e.id !== topId && !hrIds[e.id] && !lIds[e.id] && !lIds[e.team_leader_id]; }), groups = {};
       rest.forEach(function (e) { var g = supportGroup(e); (groups[g] || (groups[g] = [])).push(e); });
       var hrProfiles = profs.filter(function (p) { return /^(hr|hrmanager)$/.test(p.role) && p.full_name && !/تجريبي|test/i.test(p.username || ''); });
-      return { top: top, topId: topId, hrs: hrs, hrProfiles: hrProfiles, hrRole: hrIds, teams: teams, groups: groups, total: all.length };
+      return { top: top, topId: topId, hrs: hrs, hrProfiles: hrProfiles, hrRole: hrIds, teams: teams, groups: groups, guards: guards, total: all.length + guards.length };
     }
     function orgPerson(e, sub) { return h('div', { class: 'org-p' }, h('strong', null, name(e)), sub ? h('div', { class: 'muted small' }, sub) : null); }
     function viewOrg() {
@@ -2100,6 +2071,8 @@
                 return h('div', { class: 'org-crew' }, h('div', { class: 'org-ct' }, 'Team ' + cr.no), cr.people.map(function (e) { return person(e, roleOf(e)); }));
               }), tm.loose.length ? h('div', { class: 'org-crew' }, h('div', { class: 'org-ct' }, 'بدون فرقة محددة'), tm.loose.map(function (e) { return person(e, roleOf(e)); })) : null));
           })),
+          h('div', { class: 'org-line' }),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node support guard' }, h('div', { class: 'org-t' }, '🛡️ الحارس · ' + M.guards.length), M.guards.length ? M.guards.map(function (e) { var d = guardCard(e); if (hit(e)) d.classList.add('org-hit'); return d; }) : h('p', { class: 'muted small' }, 'لا يوجد حارس في السجلات بعد. اكتب «حارس» في العنوان الوظيفي لسجله ليظهر هنا.'))),
           Object.keys(M.groups).length ? h('div', { class: 'org-line' }) : null,
           h('div', { class: 'org-teams' }, Object.keys(M.groups).sort().map(function (g) {
             return h('div', { class: 'org-node support' }, h('div', { class: 'org-t' }, g + ' · ' + M.groups[g].length), compact.checked ? null : M.groups[g].map(function (e) { return person(e, e.job_title || ''); }));
@@ -2114,6 +2087,7 @@
         if (M.top) rows.push(['المسؤول المباشر', '', '', name(M.top), M.top.job_title || '']);
         M.hrs.forEach(function (e) { rows.push(['الموارد البشرية', '', '', name(e), e.job_title || '']); });
         M.teams.forEach(function (tm) { rows.push(['قائد فريق', name(tm.leader), '', name(tm.leader), tm.leader.job_title || '']); tm.crews.forEach(function (cr) { cr.people.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), 'Team ' + cr.no, name(e), roleOf(e)]); }); }); tm.loose.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), '', name(e), roleOf(e)]); }); });
+        M.guards.forEach(function (e) { rows.push(['الحارس', '', '', name(e), e.job_title || '']); });
         Object.keys(M.groups).forEach(function (g) { M.groups[g].forEach(function (e) { rows.push([g, '', '', name(e), e.job_title || '']); }); });
         csv('الهيكل-التنظيمي-' + c.today() + '.csv', ['المستوى', 'قائد الفريق', 'الفرقة', 'الاسم', 'العمل'], rows);
       });
@@ -2312,8 +2286,7 @@
         if (!n) { if (bar) bar.remove(); advLast = 0; return; }
         if (!bar) { bar = h('div', { id: 'adv-bar', class: 'upd-bar', role: 'status' }); document.body.appendChild(bar); }
         ui.mount(bar, ['لديك ' + n + ' طلب سلفة بانتظار موافقتك. ', h('button', { type: 'button', class: 'btn small primary', onclick: function () { c.renderShell('advances'); } }, 'فتح الطلبات')]);
-        if (n > advLast && advLast >= 0 && HR.sound) HR.sound.play('note');
-        if (n > advLast && advLast >= 0 && window.Notification && Notification.permission === 'granted') { try { new Notification('طلب سلفة جديد', { body: 'لديك ' + n + ' طلب سلفة بانتظار موافقتك.', icon: 'img/mark-192.png', tag: 'hr-adv' }); } catch (e) {} }
+        if (n > advLast && advLast >= 0 && HR.notify) HR.notify('طلب سلفة جديد', 'لديك ' + n + ' طلب سلفة بانتظار موافقتك.', 'hr-adv');
         if (advLast < 0 && window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(function () {});
         advLast = n;
       }, function () { S.advReady = false; });
@@ -2323,6 +2296,41 @@
 
     // زر مشاركة على واتساب: يفتح واتساب والنص جاهز، والمستخدم يختار لمن يرسله (لا يُرسل شيء تلقائياً)
     function waBtn(text, label) { return h('a', { class: 'btn small wa-btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(String(text || '').slice(0, 3500)) }, label || 'إرسال على واتساب'); }
+
+    // ===================== ذمم المخزن: حساب المخزن يضيف عهدة لأي موظف ويرى الأسماء فقط =====================
+    function probeStore() {
+      if (c.isStaff() || !S.profile) return;
+      api.custody('people', {}).then(function (p) { S.storePeople = p || []; if (!S.storeReady) { S.storeReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.storeReady = false; });
+    }
+    function viewStore() {
+      var people = S.storePeople || [], f = custodyInputs(), msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إضافة للذمة'), done = h('div');
+      var q = h('input', { type: 'search', placeholder: 'ابحث عن الموظف بالاسم' }), emp = h('select', null);
+      function fill() { var t = R.cleanText(q.value); ui.mount(emp, [h('option', { value: '' }, 'اختر الموظف')].concat(people.filter(function (x) { return !t || String(x.name).indexOf(t) >= 0; }).map(function (x) { return h('option', { value: x.id }, x.name); }))); }
+      q.addEventListener('input', fill); fill();
+      go.addEventListener('click', function () {
+        var b = f.read(); msg.textContent = '';
+        if (!emp.value) { msg.textContent = 'اختر الموظف.'; return; } if (!b) { msg.textContent = 'اكتب اسم العهدة.'; return; }
+        ui.busy(go, true);
+        api.custody('add', { p_emp: emp.value, p_item: b.item, p_kind: b.kind, p_serial: b.serial, p_value: b.value == null ? '' : String(b.value), p_date: b.given_on, p_note: b.note }).then(function (it) {
+          ui.busy(go, false); var nm = (people.filter(function (x) { return x.id === emp.value; })[0] || {}).name;
+          done.insertBefore(h('p', { class: 'small' }, '✓ أُضيفت «' + it.item + '» إلى ذمة ' + nm + '.'), done.firstChild);
+          f.item.value = ''; f.serial.value = ''; f.value.value = ''; f.note.value = '';
+          ui.toast('أُضيفت العهدة.', 'ok');
+        }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
+      });
+      return h('div', null, h('div', { class: 'card form-grid' }, h('h3', { class: 'wide' }, 'إضافة عهدة إلى ذمة موظف'), ui.field('بحث', q), ui.field('الموظف', emp), f.fields, h('div', { class: 'wide' }, msg, go)), done,
+        h('p', { class: 'muted small' }, 'تظهر لك أسماء الموظفين فقط. تُسجَّل العهدة باسمك وتراها الموارد البشرية في «ذمم الموظفين».'));
+    }
+    function storeGrantCard() {
+      var profs = ((S.data && S.data.profiles) || []).filter(function (p) { return p && !/^(admin|hr|hrmanager|kiosk)$/.test(p.role); }).sort(function (a, b) { return String(a.full_name || a.username).localeCompare(String(b.full_name || b.username), 'ar'); });
+      var sel = h('select', null, h('option', { value: '' }, 'اختر حساب المخزن'), profs.map(function (p) { return h('option', { value: p.id }, (p.full_name || p.username) + (p.perm_custody ? ' ✓' : '')); }));
+      var on = h('button', { type: 'button', class: 'btn small primary' }, 'منح الصلاحية'), off = h('button', { type: 'button', class: 'btn small ghost' }, 'سحب الصلاحية');
+      function set(v, b) { if (!sel.value) return; ui.busy(b, true); api.custody('grant', { p_profile: sel.value, p_on: v }).then(function () { ui.toast(v ? 'مُنحت صلاحية ذمم المخزن.' : 'سُحبت الصلاحية.', 'ok'); return c.loadData(); }).then(function () { c.renderShell('perms'); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); }); }
+      on.addEventListener('click', function () { set(true, on); }); off.addEventListener('click', function () { set(false, off); });
+      var has = profs.filter(function (p) { return p.perm_custody; });
+      return h('div', { class: 'card section' }, h('h3', null, 'صلاحية ذمم المخزن'), h('p', { class: 'small' }, 'الحساب الممنوح يضيف عهدة لذمة أي موظف ويرى الأسماء فقط. ', has.length ? 'لديهم الصلاحية: ' + has.map(function (p) { return p.full_name || p.username; }).join('، ') : 'لا أحد لديه الصلاحية الآن.'),
+        h('div', { class: 'actions' }, sel, on, off));
+    }
     // ===================== تنبيه منو لم يحضر =====================
     // بعد بداية دوام كل موظف بمهلة (الإعدادات، افتراضياً 30 دقيقة): من لم يبصم ولم يسجّل حضوره من التطبيق، وليس في إجازة أو عطلة.
     // يصل للموارد البشرية فقط عن الكل، ما دام النظام مفتوحاً على الجهاز. يُفحص كل 5 دقائق، والاسم ينبّه مرة واحدة باليوم.
@@ -2432,7 +2440,13 @@
     function trkSend() {
       if (!navigator.geolocation || !trk.win) return;
       navigator.geolocation.getCurrentPosition(function (pos) {
-        api.trk('ping', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_acc: pos.coords.accuracy }).then(function (r) { if (r && r.stop) trkStop(); }, function () {});
+        var mock = !!(pos.mocked || pos.coords.mocked || pos.coords.isMock || pos.isFromMockProvider);
+        api.trk('ping', { p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_acc: pos.coords.accuracy, p_mock: mock }).then(function (r) {
+          if (r && r.stop) return trkStop();
+          var b = document.getElementById('trk-bar');
+          if (r && r.ok === false && r.error && b) { b.classList.add('bad'); ui.mount(b, '⚠️ ' + r.error); if (HR.sound) HR.sound.play('note'); }
+          else if (b && b.classList.contains('bad') && r && r.ok) { b.classList.remove('bad'); trkBar(trk.win); }
+        }, function () {});
       }, function () {}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
     }
     function trkCheck() {
@@ -2510,28 +2524,57 @@
       window.addEventListener('hr-live-track', kick);
       var tick = setInterval(kick, 30000);
       var again = h('button', { type: 'button', class: 'btn small' }, 'كل الفريق الآن'); again.addEventListener('click', function () { if (pathLine) { layer.removeLayer(pathLine); pathLine = null; } fitted = false; showNow(); });
+      // المواقع المرفوضة (مزيف، قفزة، دقة ضعيفة، خارج الموقع) خلال آخر 7 أيام: للموارد البشرية فقط
+      var flagsBox = c.isStaff() ? h('div', { class: 'card section' }, h('p', { class: 'muted' }, 'جارٍ تحميل المواقع المرفوضة...')) : null;
+      if (flagsBox) {
+        var RS = { mock: 'برنامج موقع مزيف', jump: 'قفزة غير طبيعية', acc0: 'دقة غير طبيعية', accuracy: 'إشارة ضعيفة', outside: 'خارج موقع العمل', face: 'الوجه لا يطابق', origin: 'من غير التطبيق الرسمي', noface: 'بلا بصمة وجه', nosite: 'لا موقع عمل', holiday: 'يوم عطلة', limit: 'محاولات كثيرة', closed: 'خارج وقت البصمة' };
+        api.trk('flags', {}).then(function (rows) {
+          rows = (rows || []).map(function (x) { var nd = x.new_data || {}; return { at: x.at, emp: nd.employee_id || x.row_id, kind: x.action === 'TRK_FAIL' ? 'نبضة متابعة' : 'تسجيل حضور', reason: x.reason || nd.reason, nd: nd }; });
+          var fake = rows.filter(function (r) { return /^(mock|jump|acc0)$/.test(r.reason); });
+          ui.mount(flagsBox, [h('h3', null, 'المواقع المرفوضة خلال 7 أيام (' + rows.length + ')'), h('p', { class: 'small' }, 'منها مشبوهة بالتزييف: ', h('strong', null, String(fake.length))),
+            rows.length ? table(['الوقت', 'الموظف', 'النوع', 'السبب', 'التفاصيل'], rows.slice(0, 100).map(function (r) {
+              var d = []; if (r.nd.dist != null) d.push('يبعد ' + r.nd.dist + ' م'); if (r.nd.acc != null) d.push('دقة ±' + Math.round(r.nd.acc) + ' م'); if (r.nd.kmh) d.push(r.nd.kmh + ' كم/س');
+              return h('tr', { class: /^(mock|jump|acc0)$/.test(r.reason) ? 'row-bad' : '' }, h('td', null, r.at ? new Date(r.at).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''), h('td', null, name(c.empById(r.emp)) || '—'), h('td', null, r.kind), h('td', null, RS[r.reason] || r.reason || ''), h('td', { class: 'small' }, d.join('، ')));
+            })) : h('p', { class: 'muted' }, 'لا مواقع مرفوضة.'),
+            h('p', { class: 'muted small' }, 'الإشارة الضعيفة جداً في نبضات المتابعة تُتجاهل ولا تُحسب غشاً. في تسجيل الحضور، الإشارة الأضعف من حد الإعدادات تُرفض ويُطلب من الموظف إعادة المحاولة.')]);
+        }, function (e) { ui.mount(flagsBox, h('p', { class: 'muted' }, c.errMsg(e))); });
+      }
       setTimeout(showNow, 0);
-      return h('div', null, h('div', { class: 'actions' }, again, stamp), box, list,
+      return h('div', null, h('div', { class: 'actions' }, again, stamp), box, list, flagsBox,
         h('p', { class: 'muted small' }, 'تتحرك النقاط على الخريطة فوراً مع كل نبضة موقع تصل (نحو كل دقيقتين لكل موظف). المتابعة أثناء الدوام بعد تسجيل الحضور، وأثناء الطلعات المعتمدة فقط. قائد الفريق يرى فريقه، والموارد البشرية الكل. تُحذف النبضات بعد 30 يوماً. من المتصفح قد تتوقف النبضات إذا أُغلقت الصفحة أو قُفل الهاتف.'));
     }
 
     // ===================== طلب طلعة خارج الموصل: القائد يقدّم ← المسؤول المباشر ← الموارد البشرية =====================
+    var NINEVEH_Q = ['الحمدانية', 'تلكيف', 'تلعفر', 'سنجار', 'الشيخان', 'الحضر', 'البعاج', 'مخمور', 'عقرة'];
+    var NINEVEH_N = ['برطلة', 'بعشيقة', 'النمرود', 'القوش', 'حمام العليل', 'القيارة', 'الشورة', 'ربيعة', 'زمار', 'وانة', 'القحطانية', 'الشمال', 'الكسك', 'المحلبية', 'العياضية', 'فايدة', 'بردرش', 'بادوش', 'القيروان', 'زيلكان', 'اسكي كلك'];
+    function isDriver(e) { return !!e && /سائق|سايق|صايق/.test([e.job_title, e.actual_role, e.team_role].join(' ')); }
     var NINEVEH_T = ['الحمدانية', 'تلكيف', 'تلعفر', 'سنجار', 'الشيخان', 'الحضر', 'البعاج', 'مخمور', 'عقرة', 'برطلة', 'بعشيقة', 'النمرود', 'القوش', 'حمام العليل', 'القيارة', 'الشورة', 'ربيعة', 'زمار', 'وانة', 'القحطانية', 'الشمال', 'الكسك', 'المحلبية', 'العياضية', 'فايدة', 'بردرش'];
     function tripStage(t) {
       if (t.status === R.STATUS.approved) return 'معتمدة';
       if (t.status === R.STATUS.rejected) return 'مرفوضة';
       if (t.mgr_status === 'موافق') return 'لدى الموارد البشرية';
+      var te = c.empById(t.employee_id) || {};
+      if (!t.lead_status && te.team_leader_id && te.team_leader_id !== te.id) return 'لدى قائد الفريق';
       return 'لدى المسؤول المباشر';
     }
     function viewTripRequests() {
       var r = c.role(), me = S.profile.employee_id, staff = c.isStaff(), box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
-      if (r === 'leader') {
-        var team = act().filter(function (e) { return e.team_leader_id === me || e.id === me; }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
-        var emp = ui.select(team.map(function (e) { return { value: e.id, label: name(e) }; }), me), dist = ui.select(NINEVEH_T, 'تلكيف'),
-          purpose = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: تنصيب مشتركين جدد' }), d1 = h('input', { type: 'date', value: c.today() }), d2 = h('input', { type: 'date', value: c.today() }),
+      var meE = c.empById(me), iDrive = !staff && isDriver(meE);
+      if (r === 'leader' || iDrive) {
+        // الطلعة الخارجية تُقدَّم عن طريق السائق: السائق يقدّمها باسمه، والقائد يختار سائق الفريق
+        var team = act().filter(function (e) { return e.id !== me && (r === 'leader' ? e.team_leader_id === me : (meE && e.team_leader_id === meE.team_leader_id)); }).sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); });
+        if (r === 'leader') team.unshift(meE || { id: me, full_name: S.profile.full_name });
+        var drivers = r === 'leader' ? team.filter(isDriver) : [meE || { id: me, full_name: S.profile.full_name }];
+        if (!drivers.length) drivers = team;
+        var emp = ui.select(drivers.map(function (e) { return { value: e.id, label: name(e) }; }), drivers[0] && drivers[0].id); if (iDrive) emp.disabled = true;
+        var dist = h('select', null, h('optgroup', { label: 'الأقضية' }, NINEVEH_Q.map(function (x) { return h('option', { value: x }, 'قضاء ' + x); })), h('optgroup', { label: 'النواحي' }, NINEVEH_N.map(function (x) { return h('option', { value: x }, 'ناحية ' + x); })));
+        dist.value = 'تلكيف';
+        var dl = h('datalist', { id: 'dl-trip-comp' }, act().filter(function (e) { return e.id !== me; }).map(function (e) { return h('option', { value: name(e) }); }));
+        var c1 = h('input', { type: 'text', list: 'dl-trip-comp', maxlength: 60, placeholder: 'اسم المرافق الأول' }), c2 = h('input', { type: 'text', list: 'dl-trip-comp', maxlength: 60, placeholder: 'اسم المرافق الثاني (اختياري)' });
+        var compOf = function (v) { v = R.cleanText(v); if (!v) return null; var hit = act().filter(function (e) { return name(e) === v; })[0]; return hit ? hit.id : v; };
+          var purpose = h('input', { type: 'text', maxlength: 200, placeholder: 'مثل: تنصيب مشتركين جدد' }), d1 = h('input', { type: 'date', value: c.today() }), d2 = h('input', { type: 'date', value: c.today() }),
           t1 = h('input', { type: 'time', value: '09:00' }), t2 = h('input', { type: 'time', value: '15:00' }),
-          comp = h('select', { multiple: true, size: 5 }, team.map(function (e) { return h('option', { value: e.id }, name(e)); })),
-          msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب للمسؤول المباشر');
+          msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال الطلب');
         // نوع السيارة: سيارة الشركة أو سيارة شخصية لأحد أعضاء الفريق (معلوماتها تُملأ فقط إذا وُجدت سيارة)
         var ctype = ui.select([{ value: 'personal', label: 'سيارة شخصية' }, { value: 'company', label: 'سيارة الشركة' }, { value: '', label: 'بدون سيارة' }], 'personal');
         var cowner = ui.select(team.map(function (e) { return { value: e.id, label: name(e) }; }), me), cmodel = h('input', { type: 'text', maxlength: 40, placeholder: 'مثل: كيا ريو' }),
@@ -2546,6 +2589,9 @@
         go.addEventListener('click', function () {
           msg.textContent = '';
           if (R.cleanText(purpose.value).length < 3) { msg.textContent = 'اكتب غرض الطلعة.'; return; }
+          var comps = [compOf(c1.value), compOf(c2.value)].filter(Boolean);
+          if (!comps.length) { msg.textContent = 'اكتب اسم مرافق واحد على الأقل (مرافق أو مرافقان).'; return; }
+          if (comps.length === 2 && comps[0] === comps[1]) { msg.textContent = 'المرافقان نفس الشخص.'; return; }
           if (d2.value && d2.value < d1.value) { msg.textContent = 'تاريخ العودة قبل تاريخ الذهاب.'; return; }
           var car = null;
           if (ctype.value) {
@@ -2557,27 +2603,29 @@
             if (cphoto) car.car_photo = cphoto;
           }
           ui.busy(go, true);
-          api.tripSubmit(Object.assign({ employee_id: emp.value, district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
-            companions: [].filter.call(comp.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) }, car || {}))
+          api.tripSubmit(Object.assign({ employee_id: emp.value, driver_id: emp.value, destination: NINEVEH_Q.indexOf(dist.value) >= 0 ? 'قضاء' : 'ناحية', district: dist.value, purpose: R.cleanText(purpose.value), start_date: d1.value, end_date: d2.value || d1.value, start_time: t1.value, end_time: t2.value,
+            companions: comps }, car || {}))
             .then(function () { ui.toast('أُرسل طلب الطلعة إلى المسؤول المباشر.', 'ok'); c.renderShell('triprq'); }, function (e) { ui.busy(go, false); msg.textContent = c.errMsg(e); });
         });
-        form = h('div', { class: 'card form-grid section' }, h('h3', { class: 'wide' }, 'طلب طلعة خارج الموصل'), ui.field('المسؤول عن الطلعة', emp), ui.field('الوجهة', dist), ui.field('الغرض', purpose, { wide: true }),
-          ui.field('تاريخ الذهاب', d1), ui.field('تاريخ العودة', d2), ui.field('وقت الخروج', t1), ui.field('وقت العودة', t2), ui.field('المرافقون', comp, { wide: true }),
+        form = h('div', { class: 'card form-grid section' }, h('h3', { class: 'wide' }, 'طلب طلعة خارج الموصل'), ui.field('السائق (مقدّم الطلعة)', emp), ui.field('الوجهة (قضاء أو ناحية)', dist), ui.field('الغرض', purpose, { wide: true }),
+          ui.field('تاريخ الذهاب', d1), ui.field('تاريخ العودة', d2), ui.field('وقت الخروج', t1), ui.field('وقت العودة', t2), ui.field('المرافق الأول', c1), ui.field('المرافق الثاني', c2), dl,
           ui.field('السيارة', ctype), carBox,
-          h('p', { class: 'muted small wide' }, 'يمر الطلب على المسؤول المباشر ثم الموارد البشرية. بعد الاعتماد تبدأ متابعة الطلعة تلقائياً في وقتها.'), h('div', { class: 'wide' }, msg, go));
+          h('p', { class: 'muted small wide' }, 'يمر الطلب على قائد الفريق ثم المسؤول المباشر ثم الموارد البشرية. بعد الاعتماد تبدأ متابعة الطلعة تلقائياً في وقتها.'), h('div', { class: 'wide' }, msg, go));
       }
       api.tripList(null).then(function (list) {
         list = (list || []).filter(function (t) { return t.requested_by !== undefined || true; });
         function mine(t) { // هل الطلب بانتظاري الآن؟
           if (t.status !== R.STATUS.pending) return false;
           if (staff) return t.mgr_status === 'موافق';
-          if (r === 'manager') return !t.mgr_status;
+          var te = c.empById(t.employee_id) || {};
+          if (r === 'leader' && te.team_leader_id === me && te.id !== me) return !t.lead_status && !t.mgr_status;
+          if (r === 'manager') return !t.mgr_status && (t.lead_status === 'موافق' || !te.team_leader_id || te.team_leader_id === te.id);
           return false;
         }
         var wait = list.filter(mine), rest = list.filter(function (t) { return !mine(t); });
         function row(t, act0) {
           return h('tr', null, h('td', null, ui.fmtDateAr(t.start_date) + (t.end_date && t.end_date !== t.start_date ? ' ← ' + ui.fmtDateAr(t.end_date) : '')), h('td', null, t.district || ''), h('td', null, name(c.empById(t.employee_id))),
-            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { return name(c.empById(id)); }).join('، ')), h('td', null, t.notes || '', t.car_photo && /^data:image\//.test(t.car_photo) ? h('span', { class: 'trip-car-thumb' }, ' ', (function () { var im = h('img', { alt: 'صورة السيارة', loading: 'lazy' }); im.src = t.car_photo; im.addEventListener('click', function () { im.classList.toggle('big'); }); return im; })()) : null),
+            h('td', null, t.purpose || ''), h('td', null, (t.companions || []).map(function (id) { var e = c.empById(id); return e ? name(e) : String(id).length < 40 && !/^[0-9a-f-]{20,}$/.test(id) ? id : ''; }).filter(Boolean).join('، ')), h('td', null, t.notes || '', t.car_photo && /^data:image\//.test(t.car_photo) ? h('span', { class: 'trip-car-thumb' }, ' ', (function () { var im = h('img', { alt: 'صورة السيارة', loading: 'lazy' }); im.src = t.car_photo; im.addEventListener('click', function () { im.classList.toggle('big'); }); return im; })()) : null),
             h('td', null, h('span', { class: 'pill ' + (t.status === R.STATUS.approved ? 'ok' : t.status === R.STATUS.rejected ? 'bad' : 'wait') }, tripStage(t))), h('td', null, act0 || null));
         }
         function decide(t) {
@@ -2602,6 +2650,6 @@
     function probeTrips() { api.tripList(c.today()).then(function () { if (!S.tripReady) { S.tripReady = true; if (document.querySelector('.shell') && !document.querySelector('.editing, .editing-soft')) c.renderShell(S.view); } }, function () { S.tripReady = false; }); }
 
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck, announceConfirm: announceConfirm, announceWelcome: announceWelcome };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices, viewAccounts: viewAccounts, viewAdvances: viewAdvances, advWatch: advWatch, viewTrack: viewTrack, trkStart: trkStart, trkStop: trkStop, viewTripRequests: viewTripRequests, probeTrips: probeTrips, absStart: absStart, absCheck: absCheck, announceConfirm: announceConfirm, announceWelcome: announceWelcome, probeStore: probeStore, viewStore: viewStore, storeGrantCard: storeGrantCard, isGuard: isGuard, guardCard: guardCard, isDriver: isDriver };
   };
 })();

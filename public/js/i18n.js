@@ -10,7 +10,7 @@
     'كشف الخصومات': 'Deductions sheet', 'الدوام والتغطية': 'Shifts & coverage', 'لوحة المؤشرات': 'Dashboard', 'فترة التجربة': 'Probation', 'ترك العمل': 'Exits',
     'التدريب والدورات': 'Training', 'موظف الشهر': 'Employee of the month', 'الأوامر الإدارية': 'Admin orders', 'تدقيق المعلومات': 'Data audit',
     'قاعدة بيانات الموظفين': 'Employee database', 'الصلاحيات': 'Permissions', 'سجل العمليات': 'Activity log', 'دليل الاستخدام': 'User guide', 'المناسبات': 'Occasions',
-    'المحادثات': 'Chats', 'طلبات الشراء': 'Purchase requests', 'التعاميم': 'Circulars', 'تبديل الدوام': 'Shift swaps', 'الشكاوى والمقترحات': 'Complaints & suggestions',
+    'طلبات الشراء': 'Purchase requests', 'التعاميم': 'Circulars', 'تبديل الدوام': 'Shift swaps', 'الشكاوى والمقترحات': 'Complaints & suggestions',
     'أوامر للتوقيع': 'Orders to sign', 'ذمم الموظفين': 'Employee custody', 'ذمتي': 'My custody', 'تقرير البصمة الشهري': 'Monthly fingerprint report',
     'العقوبات والإنذارات': 'Warnings & penalties', 'تهيئة الموظف الجديد': 'Onboarding', 'أرشيف الكتب الرسمية': 'Letters archive', 'بصمات الفريق': 'Team punches',
     'الهيكل التنظيمي': 'Org chart', 'توثيق الأجهزة': 'Device approval', 'الحسابات': 'Accounts', 'السلف': 'Advances', 'القائمة': 'Menu',

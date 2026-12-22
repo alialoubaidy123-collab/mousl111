@@ -175,7 +175,7 @@
   }
   function startRefresh() {
     clearInterval(S.timer);
-    liveStart(); X().advWatch(); X().absStart(); X().probeTrips(); X().trkStart(); notifCheck('chat'); setTimeout(apprCheck, 1500);
+    liveStart(); X().advWatch(); X().absStart(); X().probeTrips(); X().trkStart(); X().probeStore(); setTimeout(apprCheck, 1500);
     S.timer = setInterval(function () {
       X().advWatch();
       if (document.hidden || !api.getToken() || document.querySelector('.editing, .editing-soft')) return;
@@ -192,7 +192,7 @@
     'صاعدة': [[440, 0, .12], [554, .14, .12], [659, .28, .12], [880, .42, .2]],
     'هاتف قديم': [[440, 0, .9, 'square'], [480, 0, .9, 'square']]
   };
-  var SND_KINDS = { ring: 'رنين المكالمات', msg: 'الرسائل', note: 'الإشعارات' }, SND_DEF = { ring: { on: true, tone: 'جرس' }, msg: { on: true, tone: 'نغمتان' }, note: { on: true, tone: 'هادئة' }, vol: 0.6 };
+  var SND_KINDS = { note: 'الإشعارات الواردة', sent: 'الإشعارات الصادرة (عند الإرسال والحفظ)' }, SND_DEF = { note: { on: true, tone: 'هادئة' }, sent: { on: true, tone: 'نغمتان' }, vol: 0.6 };
   var actx = null;
   function sndCfg() { try { return Object.assign({}, SND_DEF, JSON.parse(localStorage.getItem('hr.snd') || '{}')); } catch (e) { return Object.assign({}, SND_DEF); } }
   function sndSave(c0) { try { localStorage.setItem('hr.snd', JSON.stringify(c0)); } catch (e) {} }
@@ -209,6 +209,19 @@
   function sound(kind) { var c0 = sndCfg(), k = c0[kind]; if (k && k.on) playTone(k.tone, c0.vol == null ? 0.6 : c0.vol); if (kind !== 'ring' && navigator.vibrate) try { navigator.vibrate(120); } catch (e) {} }
   document.addEventListener('pointerdown', function () { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !actx) try { actx = new AC(); } catch (e) {} }, { once: true, capture: true });
   HR.sound = { play: sound, tones: Object.keys(TONES), cfg: sndCfg };
+  // كل إشعار وارد: صوت + إشعار الجهاز + شريط داخل النظام فيه زر إرساله على واتساب (يرسله المستخدم بضغطة)
+  function notify(title, body, tag) {
+    sound('note');
+    if (window.Notification && Notification.permission === 'granted') try { new Notification(title, { body: body, icon: 'img/mark-192.png', tag: tag || 'hr' }); } catch (e) {}
+    var bar = document.getElementById('notif-bar');
+    if (!bar) { bar = h('div', { id: 'notif-bar', class: 'notif-bar no-print', role: 'status' }); document.body.appendChild(bar); }
+    var txt = '*' + title + '*\n' + body + '\n— نظام الموارد البشرية، الطائر الوطني';
+    var wa = h('a', { class: 'btn small wa-btn', href: 'https://wa.me/?text=' + encodeURIComponent(txt), target: '_blank', rel: 'noopener' }, 'إرسال على واتساب');
+    var x = h('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'إغلاق' }, '✕'); x.addEventListener('click', function () { bar.hidden = true; });
+    bar.hidden = false; ui.mount(bar, [h('div', null, h('strong', null, '🔔 ' + title), h('div', { class: 'small' }, body)), h('div', { class: 'actions' }, wa, x)]);
+    clearTimeout(notify.t); notify.t = setTimeout(function () { bar.hidden = true; }, 20000);
+  }
+  HR.notify = notify;
   function lookSettings() {
     var th = ui.select([{ value: 'auto', label: 'تلقائي (حسب الجهاز)' }, { value: 'light', label: 'نهاري' }, { value: 'dark', label: 'ليلي' }], HR.theme.get());
     th.addEventListener('change', function () { HR.theme.set(th.value); });
@@ -234,28 +247,19 @@
       perm.addEventListener('click', function () { Notification.requestPermission().then(function (r) { ui.toast(r === 'granted' ? 'فُعّلت إشعارات الجهاز.' : 'لم يُسمح بالإشعارات من المتصفح.', r === 'granted' ? 'ok' : 'err'); }); });
     }
     return h('div', { class: 'card section' }, h('h3', null, 'الأصوات والإشعارات'), rows, ui.field('مستوى الصوت', vol), perm,
-      h('p', { class: 'muted small' }, 'تُحفظ اختياراتك في هذا الجهاز. تسمع الصوت والنظام مفتوح.'));
+      h('p', { class: 'muted small' }, 'تُحفظ اختياراتك في هذا الجهاز. تسمع الصوت والنظام مفتوح. كل إشعار وارد يظهر معه زر «إرسال على واتساب»، والإرسال التلقائي بلا ضغطة يحتاج رقماً مربوطاً.'));
   }
   // ما يُسمع عند وصول تغيير مباشر: رسالة جديدة لك، تعميم جديد، أو طلب ينتظر موافقتك.
-  var notifSeen = { chat: null, appr: null };
+  var notifSeen = { appr: null };
   function notifCheck(tbl) {
     if (!S.profile) return;
     var me = S.profile.employee_id || S.profile.id;
-    if (tbl === 'chat') {
-      api.x('chat_channels', {}).then(function (chs) {
-        return Promise.all((chs || []).slice(0, 6).map(function (ch) { return api.x('chat_list', { p_channel: ch }).then(function (m) { m = m || []; var l = m[m.length - 1]; return l && l.from_id !== me ? String(l.at) : ''; }, function () { return ''; }); }));
-      }).then(function (ats) {
-        var newest = ats.sort().pop() || '';
-        if (notifSeen.chat !== null && newest > notifSeen.chat) { sound('msg'); if (S.view === 'chat') renderView(); }
-        notifSeen.chat = newest > (notifSeen.chat || '') ? newest : notifSeen.chat;
-      }, function () {});
-    } else if (tbl === 'circulars') sound('note');
+    if (tbl === 'circulars') notify('تعميم جديد', 'صدر تعميم جديد من الموارد البشرية. افتح «التعاميم» لقراءته.', 'hr-circ');
   }
   function apprCheck() {
     var n = 0; try { n = myApprovals().length; } catch (e) { return; }
     if (notifSeen.appr !== null && n > notifSeen.appr) {
-      sound('note');
-      if (window.Notification && Notification.permission === 'granted') try { new Notification('طلب ينتظر موافقتك', { body: 'لديك ' + n + ' طلب بانتظار موافقتك في نظام الموارد البشرية.', icon: 'img/mark-192.png', tag: 'hr-appr' }); } catch (e) {}
+      notify('طلب ينتظر موافقتك', 'لديك ' + n + ' طلب بانتظار موافقتك في نظام الموارد البشرية.', 'hr-appr');
     }
     notifSeen.appr = n;
   }
@@ -370,7 +374,6 @@
     perms: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
     auditlog: 'M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4',
     occasions: 'M4 10h16v10H4zM12 10v10M4 14h16M12 10c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1',
-    chat: 'M4 5h16v11H8l-4 4z',
     bio: 'M12 3a7 7 0 00-7 7v3M19 10a7 7 0 00-3-5.7M9 21c1-2 1-5 1-8a2 2 0 014 0c0 4-.5 6-1.5 8M16 20c.5-2 1-4 1-7',
     warnings: 'M12 3l10 18H2zM12 10v5M12 18h.01',
     archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
@@ -396,22 +399,24 @@
     return svg;
   }
 
-  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', chat: 'المحادثات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفريق', triprq: 'طلبات الطلعات' };
+  var TITLES = { home: 'الرئيسية', approve: 'بانتظار الاعتماد', leaves: 'الإجازات', submit: 'تقديم إجازة', employees: 'الموظفون', evals: 'تقييم الموظفين', attendance: 'الحضور', vehicles: 'المركبات', mycar: 'سيارتي', myinfo: 'معلوماتي', map: 'الخريطة', trips: 'الطلعات', reports: 'التقارير', plans: 'الخطط اليومية', balance: 'رصيدي', settings: 'الإعدادات', account: 'حسابي', alerts: 'تنبيهات المستمسكات', uniform: 'الزي الموحد', payroll: 'كشف الخصومات', coverage: 'الدوام والتغطية', dashboard: 'لوحة المؤشرات', probation: 'فترة التجربة', exits: 'ترك العمل', training: 'التدريب والدورات', eom: 'موظف الشهر', orders: 'الأوامر الإدارية', audit: 'تدقيق المعلومات', empdb: 'قاعدة بيانات الموظفين', perms: 'الصلاحيات', auditlog: 'سجل العمليات', help: 'دليل الاستخدام', occasions: 'المناسبات', purchases: 'طلبات الشراء', circulars: 'التعاميم', swaps: 'تبديل الدوام', feedback: 'الشكاوى والمقترحات', tosign: 'أوامر للتوقيع', store: 'ذمم المخزن', custody: 'ذمم الموظفين', mycustody: 'ذمتي', bio: 'تقرير البصمة الشهري', warnings: 'العقوبات والإنذارات', onboarding: 'تهيئة الموظف الجديد', archive: 'أرشيف الكتب الرسمية', teambio: 'بصمات الفريق', org: 'الهيكل التنظيمي', devices: 'توثيق الأجهزة', accounts: 'الحسابات', advances: 'السلف', track: 'متابعة الفرق', triprq: 'طلبات الطلعات' };
   function canEvaluate() { return isStaff() || /^(manager|leader)$/.test(role()) || evalExtra(); }
   function evalExtra() { var x = settings().eval_evaluators; return Array.isArray(x) && S.profile && x.indexOf(S.profile.employee_id) >= 0; }
 
   function tabs() {
     var r = role(), t = [];
-    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'teambio', 'map', 'trips', 'triprq', 'track', 'vehicles', 'custody', 'advances', 'bio', 'reports', 'plans', 'chat', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
-    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['map', 'plans', 'triprq', 'track'] : ['plans', 'triprq']).concat(['chat', 'circulars', 'swaps', 'tosign', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
+    if (isStaff()) t = ['home', 'approve', 'leaves', 'submit', 'employees', 'org', 'evals', 'attendance', 'teambio', 'trips', 'triprq', 'track', 'vehicles', 'custody', 'advances', 'bio', 'reports', 'plans', 'circulars', 'swaps', 'feedback', 'purchases', '-', 'audit', 'empdb', 'onboarding', 'warnings', 'occasions', 'alerts', 'orders', 'archive', 'payroll', 'coverage', 'dashboard', 'training', 'eom', 'uniform', 'probation', 'exits', '-', 'accounts', 'devices', 'perms', 'auditlog', 'settings', 'help', 'account'];
+    else if (r === 'leader' || r === 'manager') t = ['home', 'attendance', 'teambio', 'approve', 'leaves', 'submit', 'evals', 'vehicles'].concat(r === 'leader' ? ['plans', 'triprq', 'track'] : ['plans', 'triprq']).concat(['circulars', 'swaps', 'tosign', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account']);
     else if (r === 'management') t = ['home', 'dashboard', 'circulars', 'tosign', 'feedback', '-', 'help', 'account'];
     else {
-      t = ['attendance', 'leaves', 'submit', 'chat', 'circulars', 'swaps', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account'];
+      t = ['attendance', 'leaves', 'submit', 'circulars', 'swaps', 'feedback', 'advances', 'mycar', 'mycustody', 'myinfo', '-', 'help', 'account'];
       if (settings().emp_can_submit === false) t.splice(t.indexOf('submit'), 1);
       if (evalExtra()) t.splice(2, 0, 'evals');
+      if (X().isDriver(empById(S.profile.employee_id))) t.splice(t.indexOf('chat') >= 0 ? 3 : 2, 0, 'triprq'); // السائق يقدّم الطلعات الخارجية
     }
     if (!S.advReady) t = t.filter(function (k) { return k !== 'advances'; });
     if (!S.tripReady) t = t.filter(function (k) { return k !== 'triprq'; });
+    if (S.storeReady && !isStaff() && t.indexOf('store') < 0) t.splice(Math.max(0, t.indexOf('-')), 0, 'store');
     if (!S.trkReady) t = t.filter(function (k) { return k !== 'track'; }); // تظهر «السلف» بعد تفعيل جدولها في القاعدة فقط
     return t;
   }
@@ -477,12 +482,55 @@
   function renderView() {
     var v = document.getElementById('view');
     if (!v) return;
-    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, map: viewMap, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, chat: X().viewChat, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests }[S.view] || viewLeaves;
+    var fn = { home: viewHome, approve: viewApprove, leaves: viewLeaves, submit: viewSubmit, employees: viewEmployees, evals: viewEvals, attendance: viewAttendance, vehicles: viewVehicles, mycar: viewMyCar, myinfo: myInfoView, trips: viewTrips, reports: viewReports, plans: X().viewPlanDesigns, balance: viewBalance, settings: viewSettings, account: viewAccount, alerts: X().viewAlerts, uniform: X().viewUniform, payroll: X().viewPayroll, coverage: X().viewCoverage, dashboard: X().viewDashboard, probation: X().viewProbation, exits: X().viewExits, training: X().viewTraining, eom: X().viewEom, orders: X().viewOrders, audit: X().viewAudit, empdb: X().viewEmpDb, perms: X().viewPermissions, auditlog: X().viewAuditLog, help: X().viewHelp, occasions: X().viewOccasions, purchases: X().viewPurchases, circulars: X().viewCirculars, swaps: X().viewSwaps, feedback: X().viewFeedback, tosign: X().viewToSign, custody: X().viewCustody, mycustody: X().viewMyCustody, bio: X().viewBio, warnings: X().viewWarnings, onboarding: X().viewOnboarding, archive: X().viewArchive, teambio: X().viewTeamBio, org: X().viewOrg, devices: X().viewDevices, accounts: X().viewAccounts, advances: X().viewAdvances, track: X().viewTrack, triprq: X().viewTripRequests, store: X().viewStore }[S.view] || viewLeaves;
     window.scrollTo(0, 0);
     var meE = S.profile && empById(S.profile.employee_id);
     var askBar = mustUpdate() ? h('div', { class: 'confirm' }, h('strong', null, 'التحديث إجباري: '), 'طلبت الموارد البشرية تحديث معلوماتك، ولا يمكن استخدام باقي البرنامج قبل إرسالها.') :
       !isStaff() && meE && meE.upd && meE.upd.open && S.view !== 'myinfo' ? h('div', { class: 'confirm row-between' }, h('span', null, 'طلبت الموارد البشرية تحديث معلوماتك.'), h('button', { type: 'button', class: 'btn small primary', onclick: function () { renderShell('myinfo'); } }, 'تحديث الآن')) : null;
-    ui.mount(v, [askBar, /^(home|attendance)$/.test(S.view) ? [X().myGreeting(), X().eomBanner()] : null, fn()]);
+    ui.mount(v, [askBar, exportBar(), /^(home|attendance)$/.test(S.view) ? [X().myGreeting(), X().eomBanner()] : null, fn()]);
+  }
+
+  // ===================== تصدير Excel لكل شاشة فيها جدول أو قائمة =====================
+  // يصدّر ما تراه في الشاشة فقط، فلا يخرج من الملف إلا ما يسمح لك النظام برؤيته (تفاصيل الموظفين للموارد البشرية فقط).
+  var NO_EXPORT = /^(submit|account|help|settings|myinfo|mycar|perms|devices)$/;
+  function exportBar() {
+    if (NO_EXPORT.test(S.view)) return null;
+    var b = h('button', { type: 'button', class: 'btn small export-xlsx no-print' }, '⬇️ تصدير Excel');
+    b.addEventListener('click', function () { exportView(b); });
+    return h('div', { class: 'actions export-row no-print' }, b);
+  }
+  function cellText(el) {
+    var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll('button, .no-print, script, style'), function (x) { x.remove(); });
+    [].forEach.call(c.querySelectorAll('select'), function (x) { var o = x.options[x.selectedIndex]; x.replaceWith(document.createTextNode(o ? o.text : '')); });
+    [].forEach.call(c.querySelectorAll('input, textarea'), function (x) { x.replaceWith(document.createTextNode(x.type === 'checkbox' ? (x.checked ? '✓' : '') : x.value || '')); });
+    return String(c.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  function exportView(btn) {
+    var v = document.getElementById('view'); if (!v) return;
+    var sheets = [];
+    [].forEach.call(v.querySelectorAll('table'), function (t, i) {
+      if (!t.offsetParent && !t.closest('details')) return;
+      var rows = [].map.call(t.querySelectorAll('tr'), function (tr) { return [].map.call(tr.children, cellText); }).filter(function (r) { return r.some(Boolean); });
+      if (rows.length > 1) { var cap = t.closest('.card, .section, details'), hd = cap && cap.querySelector('h2, h3, summary'); sheets.push({ name: (hd ? cellText(hd) : '') || 'جدول ' + (i + 1), rows: rows }); }
+    });
+    if (!sheets.length) {
+      var items = [].filter.call(v.querySelectorAll('.cards > *, .emp-row, .leave-card, .list > .card, .chain-card'), function (x) { return !x.querySelector('table'); });
+      if (items.length) sheets.push({ name: TITLES[S.view] || 'القائمة', rows: [['#', 'التفاصيل']].concat(items.map(function (x, i) {
+        var parts = [].map.call(x.children, cellText).filter(Boolean); return [i + 1].concat(parts.length ? parts : [cellText(x)]); })) });
+    }
+    if (!sheets.length) { ui.toast('لا يوجد جدول أو قائمة لتصديرها في هذه الشاشة.', 'err'); return; }
+    ui.busy(btn, true);
+    ui.loadScript('vendor/xlsx/xlsx.full.min.js').then(function () {
+      var XL = window.XLSX, wb = XL.utils.book_new(), used = {};
+      sheets.forEach(function (sh) {
+        var n = sh.name.replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 28) || 'ورقة', k = n, j = 2; while (used[k]) k = n.slice(0, 25) + ' ' + j++; used[k] = 1;
+        var ws = XL.utils.aoa_to_sheet(sh.rows); ws['!cols'] = (sh.rows[0] || []).map(function (_, ci) { return { wch: Math.min(45, Math.max(8, Math.max.apply(null, sh.rows.map(function (r) { return String(r[ci] || '').length; })))) }; });
+        XL.utils.book_append_sheet(wb, ws, k);
+      });
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XL.writeFile(wb, (TITLES[S.view] || 'تصدير') + '-' + today() + '.xlsx');
+      ui.busy(btn, false); ui.toast('تم تنزيل ملف Excel.', 'ok');
+    }, function (e) { ui.busy(btn, false); ui.toast(errMsg(e), 'err'); });
   }
 
   // ===================== الرئيسية =====================
@@ -524,10 +572,35 @@
     }).sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); });
   }
 
+  // الموارد البشرية تستطيع الاعتماد نيابةً عن الجميع: إجازات لم يوافق عليها القائد أو المسؤول المباشر بعد
+  function earlierStage() {
+    if (!isStaff()) return [];
+    return leaves().filter(function (l) { return l.status === R.STATUS.pending && l.mgr_status !== 'موافق' && l.mgr_status !== 'مرفوض' && l.lead_status !== 'مرفوض'; })
+      .sort(function (a, b) { return String(a.created_at).localeCompare(String(b.created_at)); });
+  }
+  // متابعة: أين متوقف كل طلب، ومن لم يوافق بعد
+  function stuckTable(all) {
+    if (!all.length) return null;
+    var t = today();
+    function waitingOn(l) {
+      var e = empById(l.employee_id) || {};
+      if (!l.lead_status && e.team_leader_id && e.team_leader_id !== e.id && l.mgr_status !== 'موافق') return ['قائد الفريق', empName(e.team_leader_id)];
+      if (l.mgr_status !== 'موافق') return ['المسؤول المباشر', empName(e.direct_manager_id) || '—'];
+      return ['الموارد البشرية', role() === 'hr' && hrmFinalActive() && l.hr_checked ? 'مدير الموارد البشرية' : 'أنت'];
+    }
+    function days(l) { var c0 = String(l.created_at || '').slice(0, 10); if (!c0) return ''; var d = Math.round((new Date(t) - new Date(c0)) / 864e5); return d <= 0 ? 'اليوم' : d + ' يوم'; }
+    return h('details', { class: 'card section', open: true }, h('summary', null, h('strong', null, 'متابعة الطلبات: عند منو متوقفة (' + all.length + ')')),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'report' }, h('thead', null, h('tr', null, ['الموظف', 'الطلب', 'متوقف عند', 'الاسم', 'منذ'].map(function (x) { return h('th', null, x); }))),
+        h('tbody', null, all.map(function (l) { var w = waitingOn(l); return h('tr', null, h('td', null, empName(l.employee_id)), h('td', null, l.type + ' ' + (l.start_date || '')), h('td', null, h('span', { class: 'pill wait' }, w[0])), h('td', null, w[1]), h('td', null, days(l))); })))),
+      h('p', { class: 'muted small' }, 'تقدر تعتمد أي طلب في أي مرحلة وتسبق القائد والمسؤول المباشر من القسم أدناه.'));
+  }
   function viewApprove() {
-    var list = myApprovals();
-    if (!list.length) return h('p', { class: 'muted empty' }, 'لا توجد طلبات بانتظارك الآن.');
-    return h('div', { class: 'cards' }, list.map(approvalCard));
+    var list = myApprovals(), early = earlierStage();
+    if (!list.length && !early.length) return h('p', { class: 'muted empty' }, 'لا توجد طلبات بانتظارك الآن.');
+    return h('div', null, isStaff() ? stuckTable(list.concat(early)) : null, list.length ? h('div', { class: 'cards' }, list.map(approvalCard)) : h('p', { class: 'muted' }, 'لا طلبات وصلت إلى مرحلة الموارد البشرية.'),
+      early.length ? h('details', { class: 'section', open: !list.length }, h('summary', null, h('strong', null, 'بانتظار القائد أو المسؤول المباشر (' + early.length + ') — يمكنك الاعتماد عنهم')),
+        h('p', { class: 'muted small' }, 'اعتمادك هنا يسجّل موافقة القائد والمسؤول المباشر باسمك «نيابةً عنهم» ثم يعتمد الإجازة، ويُحفظ في سجل العمليات.'),
+        h('div', { class: 'cards' }, early.map(function (l) { return approvalCard(l, true); }))) : null);
   }
 
   // شريط مسار الموافقة: ما تم وما بقي
@@ -541,14 +614,14 @@
     }));
   }
 
-  function approvalCard(l) {
+  function approvalCard(l, onBehalf) {
     var note = h('input', { type: 'text', placeholder: 'ملاحظة (اختيارية)', maxlength: 200 });
     var e = empById(l.employee_id) || {};
     var bal = R.leaveBalance(e, leaves().filter(function (x) { return x.employee_id === l.employee_id; }), String(l.start_date).slice(0, 4));
     var r = role(), staffHr = isStaff();
-    var okLabel = staffHr ? (r === 'hr' && hrmFinalActive() ? 'تدقيق وإحالة للمدير' : 'اعتماد نهائي') : 'موافقة';
-    var okBtn = h('button', { type: 'button', class: 'btn primary', onclick: function () { decide(l, true, note.value, okBtn); } }, okLabel);
-    var noBtn = h('button', { type: 'button', class: 'btn danger', onclick: function () { decide(l, false, note.value, noBtn); } }, 'رفض');
+    var okLabel = staffHr ? (onBehalf ? 'اعتماد نيابةً عن الجميع' : r === 'hr' && hrmFinalActive() ? 'تدقيق وإحالة للمدير' : 'اعتماد نهائي') : 'موافقة';
+    var okBtn = h('button', { type: 'button', class: 'btn primary', onclick: function () { decide(l, true, note.value, okBtn, onBehalf); } }, okLabel);
+    var noBtn = h('button', { type: 'button', class: 'btn danger', onclick: function () { decide(l, false, note.value, noBtn, onBehalf); } }, 'رفض');
     return h('article', { class: 'card leave-card' },
       h('div', { class: 'row-between' }, h('strong', null, empName(l.employee_id)), h('span', { class: 'pill' }, l.type)),
       h('div', null, leaveWhen(l)),
@@ -562,7 +635,7 @@
       note, h('div', { class: 'actions' }, okBtn, noBtn));
   }
 
-  function decide(l, approve, note, btn) {
+  function decide(l, approve, note, btn, onBehalf) {
     ui.busy(btn, true);
     var p;
     if (!isStaff()) {
@@ -572,6 +645,12 @@
       if (!approve) row = { status: R.STATUS.rejected, decided_by: S.profile.id, decided_at: now, hr_note: R.cleanText(note) || null };
       else if (role() === 'hr' && hrmFinalActive()) row = { hr_checked: true, hr_checked_by: S.profile.id, hr_checked_name: S.profile.full_name, hr_checked_at: now, hr_note: R.cleanText(note) || null };
       else row = { status: R.STATUS.approved, decided_by: S.profile.id, decided_at: now, hr_note: R.cleanText(note) || null };
+      if (onBehalf && approve) {
+        var by = S.profile.full_name + ' (الموارد البشرية نيابةً)';
+        row = Object.assign({ status: R.STATUS.approved, decided_by: S.profile.id, decided_at: now, hr_note: R.cleanText(note) || null }, { mgr_status: 'موافق', mgr_name: by, mgr_at: now, on_behalf_by: S.profile.full_name });
+        var e = empById(l.employee_id) || {};
+        if (e.team_leader_id && !l.lead_status) Object.assign(row, { lead_status: 'موافق', lead_name: by, lead_at: now });
+      }
       p = api.op('leaves', 'update', row, l.id);
     }
     p.then(function () {
@@ -714,6 +793,9 @@
     var info = h('div', { class: 'info card' });
     var msg = h('div', { class: 'form-msg', role: 'alert' });
     var btn = h('button', { type: 'submit', class: 'btn primary' }, 'تقديم الطلب');
+    // الموارد البشرية تمنح الإجازة مباشرة: تُسجَّل معتمدة فوراً وتُخصم من الرصيد بلا طلب من الموظف
+    var grant = isStaff() ? h('input', { type: 'checkbox', checked: true }) : null;
+    if (grant) { var syncBtn = function () { btn.textContent = grant.checked ? 'منح الإجازة (معتمدة فوراً)' : 'تقديم الطلب'; }; grant.addEventListener('change', syncBtn); syncBtn(); }
 
     var fEnd = ui.field('تاريخ النهاية', end), fHours = ui.field('عدد الساعات', hours), fWorked = ui.field('يوم الجمعة الذي عمل فيه', worked),
       fDec = ui.field('اسم المتوفى', deceased), fRel = ui.field('صلة القرابة', relation), fDoc = ui.field('التقرير الطبي (صورة أو PDF، حتى 3 ميغابايت)', docInput, { wide: true });
@@ -757,14 +839,21 @@
         if (doc) row.document = doc;
         var bad = R.validateLeave(row);
         if (bad) throw new Error(bad);
-        return api.op('leaves', 'insert', row);
+        return api.op('leaves', 'insert', row).then(function () {
+          if (!grant || !grant.checked) return;
+          var now = new Date().toISOString(), by = S.profile.full_name + ' (منح مباشر من الموارد البشرية)', ee = empById(row.employee_id) || {};
+          var up = { status: R.STATUS.approved, decided_by: S.profile.id, decided_at: now, mgr_status: 'موافق', mgr_name: by, mgr_at: now, granted_by_hr: S.profile.full_name, hr_note: 'منح مباشر' };
+          if (ee.team_leader_id) Object.assign(up, { lead_status: 'موافق', lead_name: by, lead_at: now });
+          return api.op('leaves', 'update', up, row.id);
+        });
       }).then(function () {
-        ui.toast('تم تقديم الطلب.', 'ok');
+        ui.toast(grant && grant.checked ? 'مُنحت الإجازة واعتُمدت.' : 'تم تقديم الطلب.', 'ok');
         return loadData().then(function () { renderShell('leaves'); });
       }).catch(function (e) { ui.busy(btn, false); msg.textContent = errMsg(e); });
     } },
       ui.field('الموظف', emp, { wide: true }), ui.field('نوع الإجازة', type), ui.field('تاريخ البداية', start), fEnd, fHours, fWorked, fDec, fRel, fDoc,
-      ui.field('السبب (اختياري)', reason, { wide: true }), h('div', { class: 'wide' }, info), h('div', { class: 'wide' }, msg, btn));
+      ui.field('السبب (اختياري)', reason, { wide: true }), h('div', { class: 'wide' }, info),
+      grant ? h('label', { class: 'check wide' }, grant, ' منح مباشر من الموارد البشرية: تُعتمد فوراً وتُخصم من رصيد الموظف بلا طلب منه') : null, h('div', { class: 'wide' }, msg, btn));
     return form;
   }
 
@@ -799,12 +888,12 @@
     var q = h('input', { type: 'search', placeholder: 'ابحث بالاسم أو القسم' });
     var stSel = ui.select([{ value: 'active', label: 'المستمرون' }, { value: 'left', label: 'المنفكّون' }, { value: '', label: 'الكل' }], 'active');
     // التقسيم: الأجور اليومية على حدة، ثم الملاك: من لديه سيارة، ومن ليس لديه، ومن لم يُحدَّد
-    var grpSel = ui.select([{ value: 'groups', label: 'مقسّمون: سيارة / بلا سيارة / أجور يومية / تلكيف' }, { value: 'car', label: 'لديهم سيارة فقط' }, { value: 'nocar', label: 'ليس لديهم سيارة فقط' }, { value: 'daily', label: 'الأجور اليومية فقط' }, { value: 'telkaif', label: 'قضاء تلكيف فقط' }, { value: '', label: 'قائمة واحدة' }], 'groups');
+    var grpSel = ui.select([{ value: 'groups', label: 'مقسّمون: سيارة / بلا سيارة / أجور يومية / تلكيف' }, { value: 'car', label: 'لديهم سيارة فقط' }, { value: 'nocar', label: 'ليس لديهم سيارة فقط' }, { value: 'daily', label: 'الأجور اليومية فقط' }, { value: 'telkaif', label: 'قضاء تلكيف فقط' }, { value: 'guard', label: 'الحارس فقط' }, { value: '', label: 'قائمة واحدة' }], 'groups');
     var out = h('div', { class: 'emp-list' });
     // موظفو قضاء تلكيف من «مكان العمل» (يقبل تلكيف أو تكليف أو مركز قضاء تلكيف)
     function telkaif(e) { return /تلكيف|تكليف/.test(String(e.work_location || '') + ' ' + String(e.work_site || '')); }
-    function grp(e) { return telkaif(e) ? 'telkaif' : e.employment_type === 'أجر يومي' ? 'daily' : e.has_car === true ? 'car' : e.has_car === false ? 'nocar' : 'unknown'; }
-    var GRP = [['car', '🚗 لديهم سيارة'], ['nocar', 'ليس لديهم سيارة'], ['unknown', 'لم يُحدَّد هل لديه سيارة'], ['daily', '🧾 الأجور اليومية'], ['telkaif', '📍 قضاء تلكيف']];
+    function grp(e) { return X().isGuard(e) ? 'guard' : telkaif(e) ? 'telkaif' : e.employment_type === 'أجر يومي' ? 'daily' : e.has_car === true ? 'car' : e.has_car === false ? 'nocar' : 'unknown'; }
+    var GRP = [['guard', '🛡️ الحارس'], ['car', '🚗 لديهم سيارة'], ['nocar', 'ليس لديهم سيارة'], ['unknown', 'لم يُحدَّد هل لديه سيارة'], ['daily', '🧾 الأجور اليومية'], ['telkaif', '📍 قضاء تلكيف']];
     function row(e) {
       var issues = Object.keys(R.validateEmployee(e)).length + (e.gender ? 0 : 1) + (e.edu_level ? 0 : 1);
       return h('button', { type: 'button', class: 'card emp-row', onclick: function () { openEmployee(e); } },
@@ -928,21 +1017,31 @@
     var wrap = h('div');
     var monthSel = ui.select(monthsBack(12), S.evalMonth || monthNow());
     var formBox = h('div'), resBox = h('div'), resHead = h('h2', null, 'نتائج الشهر');
-    var mode = ui.select([{ value: 'm', label: 'تقييم شهري' }, { value: 'y', label: 'تقييم سنوي' }], S.evalMode || 'm');
+    var MODES = [{ value: 'm', label: 'تقييم شهري' }, { value: 'q', label: 'تقييم الأداء الربع سنوي' }, { value: 'h', label: 'تقييم الأداء النصف سنوي' }, { value: 'y', label: 'تقييم سنوي' }];
+    if (isStaff()) MODES.push({ value: 'p', label: 'تقييم فترة التجربة' }, { value: 'a', label: 'تدقيق ونضج الموارد البشرية' });
+    var mode = ui.select(MODES, S.evalMode || 'm');
+    var partSel = h('select'), partField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'الفترة'), partSel);
+    function fillParts() { var q = mode.value === 'q', o = q ? ['الربع الأول (ك2-آذار)', 'الربع الثاني (نيسان-حزيران)', 'الربع الثالث (تموز-أيلول)', 'الربع الرابع (ت1-ك1)'] : ['النصف الأول (ك2-حزيران)', 'النصف الثاني (تموز-ك1)'];
+      var cur = Math.floor((+monthNow().slice(5, 7) - 1) / (q ? 3 : 6)); ui.mount(partSel, o.map(function (t, i) { return h('option', { value: String(i), selected: i === cur }, t); })); }
+    partSel.addEventListener('change', function () { draw(); });
     var y0 = +monthNow().slice(0, 4), yearSel = ui.select([y0, y0 - 1, y0 - 2].map(String), S.evalYear || String(y0));
     var monthField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'شهر التقييم'), monthSel), yearField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'السنة'), yearSel);
     monthSel.addEventListener('change', function () { S.evalMonth = monthSel.value; draw(); });
-    mode.addEventListener('change', function () { S.evalMode = mode.value; draw(); });
+    mode.addEventListener('change', function () { S.evalMode = mode.value; if (/^[qh]$/.test(mode.value)) fillParts(); draw(); });
+    if (/^[qh]$/.test(mode.value)) fillParts();
     yearSel.addEventListener('change', function () { S.evalYear = yearSel.value; draw(); });
     function draw() {
-      var yearly = mode.value === 'y'; monthField.hidden = yearly; yearField.hidden = !yearly;
+      var m = mode.value, yearly = m !== 'm'; monthField.hidden = yearly; yearField.hidden = !/^[yqha]$/.test(m); partField.hidden = !/^[qh]$/.test(m);
+      if (m === 'p') { resHead.textContent = 'تقييم فترة التجربة — قرار التثبيت'; ui.mount(formBox, null); ui.mount(resBox, X().viewProbation()); return; }
+      if (m === 'a') { resHead.textContent = 'تدقيق ونضج الموارد البشرية ' + yearSel.value; ui.mount(formBox, null); ui.mount(resBox, hrAudit(yearSel.value)); return; }
+      if (m === 'q' || m === 'h') { var n = m === 'q' ? 3 : 6, from = +partSel.value * n; resHead.textContent = partSel.options[partSel.selectedIndex].text + ' ' + yearSel.value; ui.mount(formBox, null); ui.mount(resBox, evalPeriod(yearSel.value, from, n)); return; }
       resHead.textContent = yearly ? 'التقييم السنوي ' + yearSel.value : 'نتائج الشهر';
       ui.mount(formBox, !yearly && canEvaluate() && role() !== 'management' ? evalForm(monthSel.value, draw) : null);
       ui.mount(resBox, yearly ? evalYear(yearSel.value) : evalResults(monthSel.value));
     }
     ui.mount(resBox, h('p', { class: 'muted' }, 'جارٍ تحميل التقييمات...'));
     loadEvals().then(draw, function (e) { ui.mount(resBox, h('p', { class: 'form-msg' }, errMsg(e))); });
-    ui.append(wrap, [h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'نوع التقييم'), mode), monthField, yearField), formBox, resHead, resBox,
+    ui.append(wrap, [isStaff() ? evalTypesCard() : null, h('div', { class: 'filters' }, h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'نوع التقييم'), mode), monthField, yearField, partField), formBox, resHead, resBox,
       h('p', { class: 'muted small' }, 'الدرجة من 50. حصة المقيّمين: قائد الفريق 35%، المسؤول المباشر 30%، الموارد البشرية 20%، الباك أوفيس 15%، وإن غاب مقيّم تُوزَّع حصته على الباقين. للفنيين بنود فنية، وللعمّال بنود خاصة بهم، ويُحدَّد النوع في سجل الموظف.')]);
     return wrap;
   }
@@ -1024,6 +1123,59 @@
       var got = m.filter(function (v) { return v != null; }), avg = got.length ? Math.round(got.reduce(function (a, b) { return a + b; }, 0) / got.length) : null;
       return { id: id, m: m, n: got.length, avg: avg };
     }).sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); }) };
+  }
+  // أنواع التقييم كما حدّدها علي، وأين يجدها في النظام (النتائج للموارد البشرية فقط)
+  function evalTypesCard() {
+    var T = [['تقييم فترة التجربة', 'المدير المباشر + الموارد البشرية', 'قبل نهاية الأشهر 3 أو 6 الأولى', 'قرار التثبيت', 'نوع التقييم ← تقييم فترة التجربة'],
+      ['تقييم الأداء (KPIs والجدارات)', 'المدير المباشر + تقييم ذاتي', 'ربع سنوي، نصف سنوي، أو سنوي', 'المكافآت والترقيات وخطط التطوير', 'من التقييم الشهري: ربع سنوي ونصف سنوي وسنوي. التقييم الذاتي ينتظر موافقتك على تعديل القاعدة'],
+      ['تقييم 360 درجة', 'المدير والزملاء والعملاء', 'سنوي (للوظائف القيادية غالباً)', 'تطوير المهارات القيادية والسلوكية', 'ينتظر موافقتك على تعديل القاعدة'],
+      ['تدقيق ونضج الموارد البشرية', 'الموارد البشرية / مدقق خارجي', 'سنوي', 'الامتثال القانوني وتحسين العمليات', 'نوع التقييم ← تدقيق ونضج الموارد البشرية']];
+    return h('details', { class: 'card section' }, h('summary', null, h('strong', null, 'أنواع التقييم في القسم')),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'report' }, h('thead', null, h('tr', null, ['نوع التقييم', 'الجهة المُقيِّمة', 'التوقيت المعتاد', 'الهدف الأساسي', 'في النظام'].map(function (x) { return h('th', null, x); }))),
+        h('tbody', null, T.map(function (r) { return h('tr', null, r.map(function (x) { return h('td', null, x); })); })))));
+  }
+  function evalPeriod(year, from, n) {
+    var d = yearRows(year), MN = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'].slice(from, from + n);
+    var rows = d.rows.map(function (r) { var m = r.m.slice(from, from + n), got = m.filter(function (v) { return v != null; }); return { id: r.id, m: m, n: got.length, avg: got.length ? Math.round(got.reduce(function (a, b) { return a + b; }, 0) / got.length) : null }; })
+      .filter(function (r) { return r.n; }).sort(function (a, b) { return b.avg - a.avg; });
+    if (!rows.length) return h('p', { class: 'muted empty' }, 'لا توجد تقييمات شهرية في هذه الفترة بعد.');
+    return h('div', null, h('div', { class: 'table-wrap' }, h('table', { class: 'report' },
+      h('thead', null, h('tr', null, h('th', null, 'ت'), h('th', null, 'الموظف'), MN.map(function (m) { return h('th', null, m); }), h('th', null, 'المعدل من 50'), h('th', null, 'التقدير'), h('th', null, 'يُقترح'))),
+      h('tbody', null, rows.map(function (r, i) {
+        return h('tr', null, h('td', null, String(i + 1)), h('td', null, empName(r.id)), r.m.map(function (v) { return h('td', { class: 'small' }, v == null ? '—' : String(Math.round(v) / 2)); }),
+          h('td', null, h('strong', null, R.ev50(r.avg))), h('td', null, h('span', { class: 'pill ' + (r.avg >= 80 ? 'ok' : r.avg >= 50 ? 'wait' : 'bad') }, R.evalGrade(r.avg))),
+          h('td', { class: 'small' }, r.avg >= 90 ? 'مكافأة أو ترقية' : r.avg >= 70 ? 'استمرار مع خطة تطوير' : r.avg >= 50 ? 'خطة تطوير ومتابعة' : 'إنذار أو مراجعة'));
+      })))), h('p', { class: 'muted small' }, 'المعدل = معدّل الأشهر المقيّمة في الفترة. «يُقترح» إرشاد للموارد البشرية فقط، والقرار لك.'));
+  }
+  // تدقيق ونضج الموارد البشرية: قائمة سنوية تملؤها الموارد البشرية أو مدقق خارجي، تُحفظ في إعدادات النظام
+  var AUDIT_ITEMS = [['files', 'ملفات الموظفين كاملة (العقد، المستمسكات، الصور)'], ['contracts', 'العقود سارية وغير منتهية'], ['leaves', 'سجل الإجازات والأرصدة مطابق'], ['attendance', 'الحضور والبصمة منتظمة ومراجعة'],
+    ['evals', 'التقييمات الشهرية مكتملة لكل الموظفين'], ['probation', 'قرارات التثبيت بعد فترة التجربة في وقتها'], ['warnings', 'العقوبات موثقة بكتب رسمية'], ['custody', 'الذمم والعهد مسجلة ومطابقة'],
+    ['safety', 'السلامة المهنية والزي الموحد'], ['training', 'التدريب والدورات مسجلة'], ['privacy', 'سرية معلومات الموظفين (الموارد البشرية فقط)'], ['policies', 'اللوائح والتعاميم منشورة ومقروءة']];
+  function hrAudit(year) {
+    // يُحفظ في المستندات (للموارد البشرية فقط) وليس في الإعدادات، لأن الإعدادات يقرؤها كل الموظفين
+    var doc = ((S.data && S.data.documents) || []).filter(function (d) { return d.category === 'تدقيق الموارد البشرية' && d.audit && d.audit.year === year; })[0];
+    var cur = JSON.parse(JSON.stringify((doc && doc.audit) || { year: year, items: {} })), out = h('div'), live = h('p');
+    var who = h('input', { type: 'text', maxlength: 80, value: cur.auditor || '', placeholder: 'الموارد البشرية أو اسم المدقق الخارجي' }), note = h('textarea', { rows: 3, maxlength: 1000, placeholder: 'ملاحظات وخطة التحسين' });
+    note.value = cur.note || '';
+    var LV = [['', '—'], ['0', 'غير موجود'], ['1', 'جزئي'], ['2', 'مكتمل']];
+    function score() { var v = AUDIT_ITEMS.map(function (x) { return cur.items[x[0]]; }).filter(function (x) { return x != null && x !== ''; }); var sum = v.reduce(function (a, b) { return a + +b; }, 0);
+      var pct = v.length ? Math.round(sum / (AUDIT_ITEMS.length * 2) * 100) : null; ui.mount(live, pct == null ? 'لم يبدأ التدقيق.' : ['نسبة النضج: ', h('strong', null, pct + '%'), ' — ', pct >= 80 ? 'ناضج' : pct >= 50 ? 'متوسط' : 'يحتاج تحسيناً', ' (' + v.length + ' من ' + AUDIT_ITEMS.length + ' بنداً)']); }
+    var tb = h('tbody', null, AUDIT_ITEMS.map(function (x, i) {
+      var sel = ui.select(LV.map(function (l) { return { value: l[0], label: l[1] }; }), cur.items[x[0]] == null ? '' : String(cur.items[x[0]]));
+      sel.addEventListener('change', function () { cur.items[x[0]] = sel.value; score(); });
+      return h('tr', null, h('td', null, String(i + 1)), h('td', null, x[1]), h('td', null, sel));
+    }));
+    var save = h('button', { type: 'button', class: 'btn primary' }, 'حفظ التدقيق');
+    save.addEventListener('click', function () {
+      cur.auditor = R.cleanText(who.value); cur.note = R.cleanText(note.value); cur.at = today(); cur.by = S.profile.full_name; cur.year = year;
+      ui.busy(save, true);
+      (doc ? api.op('documents', 'update', { audit: cur, doc_date: today() }, doc.id) : api.op('documents', 'insert', { id: uuid(), category: 'تدقيق الموارد البشرية', title: 'تدقيق ونضج الموارد البشرية ' + year, doc_date: today(), employee_id: null, audit: cur })).then(function () { ui.toast('حُفظ التدقيق.', 'ok'); return loadData(); }).then(function () { ui.busy(save, false); }, function (e) { ui.busy(save, false); ui.toast(errMsg(e), 'err'); });
+    });
+    score();
+    ui.mount(out, [h('div', { class: 'table-wrap' }, h('table', { class: 'report' }, h('thead', null, h('tr', null, h('th', null, 'ت'), h('th', null, 'البند'), h('th', null, 'الحالة'))), tb)), live,
+      h('div', { class: 'form-grid' }, ui.field('الجهة المُقيِّمة', who), ui.field('ملاحظات', note, { wide: true })), h('div', { class: 'actions' }, save),
+      cur.at ? h('p', { class: 'muted small' }, 'آخر حفظ: ' + cur.at + (cur.by ? ' — ' + cur.by : '')) : null]);
+    return out;
   }
   function evalYear(year) {
     var d = yearRows(year);

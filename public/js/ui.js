@@ -44,6 +44,7 @@
     if (!t) return;
     t.textContent = msg;
     t.className = 'toast show ' + (kind || '');
+    if (kind === 'ok' && HR.sound) HR.sound.play('sent'); // صوت الإشعار الصادر عند نجاح الإرسال أو الحفظ
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.className = 'toast'; }, 4500);
   }

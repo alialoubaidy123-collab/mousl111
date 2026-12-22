@@ -109,8 +109,6 @@ function rpc(name, body) {
     if (body.p_name === 'feedback_submit') { fb.unshift({ id: 'F' + fb.length, kind: a.p_kind, text: a.p_text, date: today, name: a.p_anon ? null : roleOf[who].full_name, status: 'جديد' }); return { ok: true }; }
     if (body.p_name === 'orders_to_sign') return [{ id: 'O1', employee_id: 'E1', category: 'أمر إداري', order: { no: today.slice(0, 4) + '/001', subject: 'شكر وتقدير', date: today, body: 'نص الأمر', signer: 'أحمد خالد', signed_on: signed ? today : null } }];
     if (body.p_name === 'order_sign') { signed = true; return { ok: true }; }
-    if (body.p_name === 'chat_channels') return ['hr:E0'];
-    if (body.p_name === 'chat_list') return [];
     return { ok: true };
   }
   if (name === 'hr_ann') { if (body.p_name === 'likes') return (body.p_args.p_ids || []).map(id => ({ id, n: 2, mine: false, names: ['زيد', 'عمر'] })); if (body.p_name === 'like') return { n: 3, mine: true }; return { ok: true }; }
@@ -171,6 +169,15 @@ await sleep(200); await shot(p, '04-submit-hourly');
 await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await shot(p, '17-employees-top');
 const grpOk = await p.evaluate(() => [...document.querySelectorAll('.emp-group summary')].map(x => x.textContent));
 console.log('grpOk', JSON.stringify(grpOk)); if (grpOk.length < 4 || !grpOk.some(x => x.includes('تلكيف'))) errors.push('groups:' + JSON.stringify(grpOk));
+const chatGone = await p.evaluate(() => ![...document.querySelectorAll('.nav-btn')].some(x => x.textContent.includes('المحادثات')));
+console.log('chatGone', chatGone); if (!chatGone) errors.push('chat-still-there');
+const mapGone = await p.evaluate(() => ![...document.querySelectorAll('.nav-btn')].some(x => x.textContent.trim().endsWith('الخريطة')));
+console.log('mapGone', mapGone); if (!mapGone) errors.push('map-still-there');
+await clickText(p, '.nav-btn', 'الهيكل التنظيمي'); await sleep(300);
+const guardOk = await p.evaluate(() => !!document.querySelector('.org-node.guard'));
+console.log('guardOk', guardOk); if (!guardOk) errors.push('guard-box');
+await clickText(p, '.nav-btn', 'بانتظار الاعتماد'); await sleep(300); await shot(p, '17b-approve');
+await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await sleep(300);
 await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
 await sleep(200);
@@ -213,7 +220,7 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة', 'الحسابات', 'السلف', 'الإعدادات'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة', 'الحسابات', 'السلف', 'الإعدادات'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
@@ -253,7 +260,15 @@ await clickText(p, '.nav-btn', 'الحضور'); await shot(p, '12-attendance');
 await clickText(p, '.nav-btn', 'التقارير'); await sleep(400); await shot(p, '13-reports');
 await clickText(p, '.nav-btn', 'الطلعات'); await shot(p, '14-trips');
 await clickText(p, '.nav-btn', 'الخطط'); await shot(p, '15-plans');
-await clickText(p, '.nav-btn', 'الخريطة'); await sleep(1200); await shot(p, '16-map');
+const expOk = await p.evaluate(() => !!document.querySelector('.export-xlsx')); console.log('expOk', expOk); if (!expOk) errors.push('export-btn');
+await clickText(p, '.nav-btn', 'تقييم الموظفين'); await sleep(600);
+const evModes = await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'a')); if (!s) return null; s.value = 'a'; s.dispatchEvent(new Event('change')); return s.options.length; });
+await sleep(300); const auditOk = await p.evaluate(() => document.body.textContent.includes('نسبة النضج') || document.body.textContent.includes('لم يبدأ التدقيق'));
+console.log('evModes', evModes, 'auditOk', auditOk); if (evModes !== 6 || !auditOk) errors.push('evals:' + evModes + ':' + auditOk);
+await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'a')); s.value = 'q'; s.dispatchEvent(new Event('change')); }); await sleep(300); await shot(p, '16a-eval-quarter');
+await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'a')); s.value = 'm'; s.dispatchEvent(new Event('change')); });
+const mapTabGone = await p.evaluate(() => ![...document.querySelectorAll('.nav-btn')].some(x => x.textContent.trim().endsWith('الخريطة')));
+await clickText(p, '.nav-btn', 'متابعة الفرق').catch(() => {}); await sleep(1200); await shot(p, '16-track');
 const leafletOk = await p.evaluate(() => !!window.L && !!document.querySelector('.leaflet-container'));
 const faceOk = await p.evaluate(() => new Promise(r => { const s = document.createElement('script'); s.src = 'vendor/face/face-api.js'; s.onload = () => faceapi.nets.tinyFaceDetector.loadFromUri('vendor/face/models').then(() => r(true), e => r(String(e))); s.onerror = () => r('script error'); document.head.appendChild(s); }));
 errors.push('leaflet:' + leafletOk + ' face:' + faceOk);
@@ -297,15 +312,16 @@ await clickText(p, '.nav-btn', 'حسابي'); await sleep(300); await shot(p, '4
 const sndRows = await p.$$eval('.snd-row', x => x.length);
 console.log('advOk', JSON.stringify({ bar: advBar, decided: advs[0].status, sndRows }));
 await clickText(p, '.nav-btn', 'طلبات الطلعات'); await sleep(400);
+{ const dbg = await p.evaluate(() => document.querySelector('#view input[placeholder^="مثل: تنصيب"]') ? 'form' : (document.getElementById('view') || {}).textContent.slice(0, 300)); if (dbg !== 'form') { console.log('TRIPDBG', dbg, JSON.stringify(errors)); } }
 await p.evaluate(() => { const i = document.querySelector('#view input[placeholder^="مثل: تنصيب"]'); i.value = 'تنصيب مشتركين'; document.querySelector('#view input[placeholder="مثل: كيا ريو"]').value = 'كيا ريو'; document.querySelector('#view input[placeholder="12345"]').value = '54321'; });
-await clickText(p, 'button', 'إرسال الطلب للمسؤول المباشر'); await sleep(500); await shot(p, '45-trip-request');
+await p.evaluate(() => { document.querySelector('#view input[placeholder="اسم المرافق الأول"]').value = 'مرافق تجريبي'; }); await clickText(p, 'button', 'إرسال الطلب'); await sleep(500); await shot(p, '45-trip-request');
 await clickText(p, '.nav-btn', 'المركبات'); await sleep(400); await shot(p, '47-leader-cars');
 const carAddOk = await p.evaluate(() => { const d = [...document.querySelectorAll('summary')].find(x => x.textContent.includes('إضافة سيارة لموظف')); if (!d) return false; d.click(); const s = [...document.querySelectorAll('#view select')].find(x => [...x.options].some(o => o.value === 'no')); s.value = 'no'; s.dispatchEvent(new Event('change')); return !!document.querySelector('#view input[placeholder="مثل: كيا ريو"]') && document.querySelector('#view input[placeholder="مثل: كيا ريو"]').closest('[hidden]') !== null; });
 console.log('carAddOk', carAddOk); if (!carAddOk) errors.push('carAdd');
-await clickText(p, '.nav-btn', 'متابعة الفريق'); await sleep(800); await shot(p, '46-track');
+await clickText(p, '.nav-btn', 'متابعة الفرق'); await sleep(800); await shot(p, '46-track');
 const trkOk = await p.evaluate(() => ({ bar: (document.getElementById('trk-bar') || {}).textContent || '', rows: document.querySelectorAll('#view tbody tr').length, map: !!document.querySelector('#trk-map.leaflet-container') }));
 console.log('trkOk', JSON.stringify({ trkOk, trips: tripsRq.map(t => t.status + ':' + t.district + ':' + (t.notes || '')) }));
-if (!tripsRq.some(t => /سيارة شخصية/.test(t.notes || '') && t.car_plate === '54321')) errors.push('tripcar');
+if (!tripsRq.some(t => /سيارة شخصية/.test(t.notes || '') && t.car_plate === '54321' && t.companions && t.companions.length === 1 && t.destination)) errors.push('tripcar:' + JSON.stringify(tripsRq.map(t => ({ c: t.companions, d: t.destination, dr: t.driver_id }))));
 const pinOk = await p.evaluate(async () => { const n = document.querySelectorAll('.trk-pin').length; window.dispatchEvent(new CustomEvent('hr-live-track')); await new Promise(r => setTimeout(r, 3600)); return { n, after: document.querySelectorAll('.trk-pin').length, stamp: (document.querySelector('.live-stamp') || {}).textContent || '' }; });
 console.log('pinOk', JSON.stringify(pinOk));
 if (!pinOk.n || !/مباشر/.test(pinOk.stamp)) errors.push('pins:' + JSON.stringify(pinOk));
