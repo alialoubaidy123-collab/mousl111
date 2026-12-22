@@ -23,7 +23,7 @@ const mids = ['خالد', 'سعيد', 'جاسم', 'محمود', 'عادل', 'ن�
 const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const month = today.slice(0, 7);
 const emps = first.map((n, i) => ({ id: 'E' + i, full_name: i === 3 ? n + ' ' + mids[i % 6] + ' جاسم' : n + ' ' + mids[i % 6] + ' ' + mids[(i + 2) % 6] + ' الحسن', status: i === 17 ? 'منفك' : 'مستمر', left_on: i === 17 ? today : undefined, start_date: i === 9 ? today : '2024-01-01', shift_start: i % 2 ? '15:00' : '09:00',
-  job_title: i < 2 ? 'قائد فريق' : i < 4 ? 'باك أوفيس' : 'فني ميداني', department: 'بي اون لاين', employment_type: i % 7 === 6 ? 'أجر يومي' : 'ملاك',
+  job_title: i < 2 ? 'قائد فريق' : i < 4 ? 'باك أوفيس' : 'فني ميداني', department: 'بي اون لاين', employment_type: i % 7 === 6 ? 'أجر يومي' : 'ملاك', work_location: i === 5 ? 'مركز قضاء تلكيف' : 'حي الرفاعي',
   team_leader_id: i >= 4 ? (i % 2 ? 'E1' : 'E0') : null, direct_manager_id: 'E10', has_car: i % 3 === 0, gender: i < 6 ? 'ذكر' : undefined, edu_level: i < 5 ? 'بكالوريوس' : undefined,
   university: i < 5 ? 'جامعة الموصل' : undefined, univ_dept: i < 5 ? 'علوم الحاسوب' : undefined, specialization: i < 5 ? 'شبكات' : undefined, qualification: 'دبلوم معهد تقني', phone: '0770000000' + (i % 10) }));
 const L = (i, e, type, s, en, st, extra = {}) => ({ id: 'L' + i, employee_id: e, type, start_date: s, end_date: en, days: type === 'زمنية' ? 0.33 : 1 + (Date.parse(en) - Date.parse(s)) / 864e5, hours: type === 'زمنية' ? 2 : null, status: st, created_at: s + 'T08:00:00Z', ...extra });
@@ -170,7 +170,7 @@ await p.evaluate(() => { const s = [...document.querySelectorAll('form select')]
 await sleep(200); await shot(p, '04-submit-hourly');
 await clickText(p, '.nav-btn', 'الموظفون'); await p.evaluate(() => document.querySelector('details.card').open = true); await shot(p, '17-employees-top');
 const grpOk = await p.evaluate(() => [...document.querySelectorAll('.emp-group summary')].map(x => x.textContent));
-console.log('grpOk', JSON.stringify(grpOk)); if (grpOk.length < 3) errors.push('groups:' + JSON.stringify(grpOk));
+console.log('grpOk', JSON.stringify(grpOk)); if (grpOk.length < 4 || !grpOk.some(x => x.includes('تلكيف'))) errors.push('groups:' + JSON.stringify(grpOk));
 await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 await p.evaluate(() => { const s = [...document.querySelectorAll('form select')][1]; s.value = 'إعدادية'; s.dispatchEvent(new Event('change')); });
 await sleep(200);

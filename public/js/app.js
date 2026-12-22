@@ -799,14 +799,16 @@
     var q = h('input', { type: 'search', placeholder: 'ابحث بالاسم أو القسم' });
     var stSel = ui.select([{ value: 'active', label: 'المستمرون' }, { value: 'left', label: 'المنفكّون' }, { value: '', label: 'الكل' }], 'active');
     // التقسيم: الأجور اليومية على حدة، ثم الملاك: من لديه سيارة، ومن ليس لديه، ومن لم يُحدَّد
-    var grpSel = ui.select([{ value: 'groups', label: 'مقسّمون: سيارة / بلا سيارة / أجور يومية' }, { value: 'car', label: 'لديهم سيارة فقط' }, { value: 'nocar', label: 'ليس لديهم سيارة فقط' }, { value: 'daily', label: 'الأجور اليومية فقط' }, { value: '', label: 'قائمة واحدة' }], 'groups');
+    var grpSel = ui.select([{ value: 'groups', label: 'مقسّمون: سيارة / بلا سيارة / أجور يومية / تلكيف' }, { value: 'car', label: 'لديهم سيارة فقط' }, { value: 'nocar', label: 'ليس لديهم سيارة فقط' }, { value: 'daily', label: 'الأجور اليومية فقط' }, { value: 'telkaif', label: 'قضاء تلكيف فقط' }, { value: '', label: 'قائمة واحدة' }], 'groups');
     var out = h('div', { class: 'emp-list' });
-    function grp(e) { return e.employment_type === 'أجر يومي' ? 'daily' : e.has_car === true ? 'car' : e.has_car === false ? 'nocar' : 'unknown'; }
-    var GRP = [['car', '🚗 لديهم سيارة'], ['nocar', 'ليس لديهم سيارة'], ['unknown', 'لم يُحدَّد هل لديه سيارة'], ['daily', '🧾 الأجور اليومية']];
+    // موظفو قضاء تلكيف من «مكان العمل» (يقبل تلكيف أو تكليف أو مركز قضاء تلكيف)
+    function telkaif(e) { return /تلكيف|تكليف/.test(String(e.work_location || '') + ' ' + String(e.work_site || '')); }
+    function grp(e) { return telkaif(e) ? 'telkaif' : e.employment_type === 'أجر يومي' ? 'daily' : e.has_car === true ? 'car' : e.has_car === false ? 'nocar' : 'unknown'; }
+    var GRP = [['car', '🚗 لديهم سيارة'], ['nocar', 'ليس لديهم سيارة'], ['unknown', 'لم يُحدَّد هل لديه سيارة'], ['daily', '🧾 الأجور اليومية'], ['telkaif', '📍 قضاء تلكيف']];
     function row(e) {
       var issues = Object.keys(R.validateEmployee(e)).length + (e.gender ? 0 : 1) + (e.edu_level ? 0 : 1);
       return h('button', { type: 'button', class: 'card emp-row', onclick: function () { openEmployee(e); } },
-        h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, [e.job_title, e.department, e.employment_type === 'أجر يومي' ? (e.has_car === true ? 'أجر يومي · لديه سيارة' : 'أجر يومي') : ''].filter(Boolean).join(' — ')),
+        h('strong', null, R.cleanText(e.full_name)), h('span', { class: 'muted small' }, [e.job_title, e.department, e.employment_type === 'أجر يومي' && !telkaif(e) ? (e.has_car === true ? 'أجر يومي · لديه سيارة' : 'أجر يومي') : '', telkaif(e) ? [e.employment_type === 'أجر يومي' ? 'أجر يومي' : '', e.has_car === true ? 'لديه سيارة' : e.has_car === false ? 'بلا سيارة' : ''].filter(Boolean).join(' · ') : ''].filter(Boolean).join(' — ')),
         issues ? h('span', { class: 'pill wait' }, 'بيانات ناقصة') : null);
     }
     function draw() {
