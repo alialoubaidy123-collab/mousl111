@@ -212,3 +212,17 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .progress-bar { height: 100%; width: 0; background: var(--ok, #16a34a); }
 .onb .check { align-items: flex-start; }
 .keybox { display: block; word-break: break-all; padding: .5em; background: var(--surface-2, #f3f4f6); border-radius: 6px; margin: .5em 0; }
+/* 3.14 الهيكل التنظيمي */
+.org { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.org-level { display: flex; justify-content: center; gap: 1em; }
+.org-line { width: 2px; height: 22px; background: var(--line, #cbd5e1); }
+.org-teams { display: flex; flex-wrap: wrap; justify-content: center; gap: .8em; align-items: flex-start; width: 100%; }
+.org-node { background: var(--surface-1, #fff); border: 1px solid var(--line, #d6dee8); border-radius: 12px; padding: .7em .9em; min-width: 200px; max-width: 290px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.org-node.top { border-top: 4px solid #0f4c5c; } .org-node.hr { border-top: 4px solid #c8811d; } .org-node.team { border-top: 4px solid #1f6feb; } .org-node.support { border-top: 4px solid #6b7280; }
+.org-t { font-size: .8rem; color: var(--text-secondary, #64748b); margin-bottom: .3em; }
+.org-p { padding: .2em 0; border-bottom: 1px dashed var(--line, #e5e7eb); } .org-p:last-child { border-bottom: 0; }
+.org-crew { margin-top: .5em; padding: .4em .5em; background: var(--surface-2, #f6f8fb); border-radius: 8px; }
+.org-ct { font-weight: 600; font-size: .85rem; direction: ltr; text-align: end; }
+.org-hit { background: #fff3c4; border-radius: 6px; }
+@media print { body.print-org .side, body.print-org .topbar, body.print-org .no-print, body.print-org .preview-note { display: none !important; } body.print-org .org-node { box-shadow: none; break-inside: avoid; min-width: 160px; font-size: 10px; } @page { size: landscape; } }
+.org-node.org-co { text-align: center; background: #0f4c5c; color: #fff; border: 0; min-width: 240px; font-size: 1.05rem; }

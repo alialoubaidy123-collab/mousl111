@@ -46,6 +46,7 @@ const kinds = { leader: 'E0', manager: 'E10', hr: null };
 const settings = [{ org_name: 'قسم بي أونلاين', hours_per_day: 6, shift_morning: '08:00', shift_evening: '16:00', monthly_leave_days: 2, hrm_final: true, emp_can_submit: true, force_pw_change: true, dev_approval: true }];
 const vehicles = [{ employee_id: 'E0', plate_number: '12345', plate_letter_ar: 'أ', governorate_ar: 'نينوى', car_class: 'خصوصي', model_year: 2015, registration_expiry: today, license_expiry: '2027-08-01' }];
 emps[1].custody = [{ id: 'K1', item: 'لابتوب Dell', kind: 'جهاز', serial: 'SN-77', value: 450000, given_on: today, returned_on: null }]; emps[0].custody = [{ id: 'K2', item: 'شريحة زين', kind: 'شريحة أو رقم', given_on: today, returned_on: null }];
+emps.forEach((e, i) => { if (i >= 4) e.team_role = 'Team ' + (1 + (i % 3)) + ' — ' + (i % 2 ? 'صاعود' : 'فني مفعّل'); }); emps[0].is_leader = true; emps[1].is_leader = true; emps[2].job_title = 'امين مخزن';
 emps[4].biotime_id = '104'; emps[5].biotime_id = '105'; emps[6].biotime_id = '106'; emps[3].start_date = today; emps[6].contract_end = today;
 const bioCsv = (() => { const L = ['Employee ID,First Name,Department,Date,Time']; const d1 = month + '-01';
   for (let d = 1; d <= Number(today.slice(8)); d++) { const dt = month + '-' + String(d).padStart(2, '0'); if (dt === today) continue;
@@ -64,6 +65,8 @@ let signed = false;
 const saved = [];
 
 function rpc(name, body) {
+  if (name === 'hr_rpc' && body.p_name === 'dev_reqs') return [{ id: 'R1', pid: 'P9', name: 'زيد عادل', username: 'zaid', num: 47, device: { model: 'Galaxy A15', os: 'Android 14', browser: 'Chrome' }, at: new Date().toISOString() }];
+  if (name === 'hr_rpc' && body.p_name === 'dev_req_answer') { saved.push({ name: 'dev_req_answer', body: body.p_args }); return { ok: true }; }
   if (name === 'hr_login') {
     if (body.p_password === 'otp' && !body.p_otp) return { need_otp: true, method: 'mail', hint: 'a***@gmail.com' };
     if (body.p_password === 'bad') return { error: 'اسم المستخدم أو كلمة المرور غير صحيحة.' };
@@ -179,7 +182,7 @@ await clickText(p, 'button', 'فحص'); for (let i = 0; i < 7; i++) await p.eval
 await clickText(p, 'button', 'حفظ الفحص'); await sleep(400);
 await clickText(p, '.nav-btn', 'الإعدادات'); await shot(p, '10-settings');
 const newViews = {};
-for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري'].entries()) {
+for (const [i, t] of ['تدقيق المعلومات', 'قاعدة بيانات الموظفين', 'تنبيهات المستمسكات', 'الأوامر الإدارية', 'كشف الخصومات', 'الدوام والتغطية', 'لوحة المؤشرات', 'التدريب والدورات', 'موظف الشهر', 'الزي الموحد', 'فترة التجربة', 'ترك العمل', 'الصلاحيات', 'سجل العمليات', 'دليل الاستخدام', 'المناسبات', 'المحادثات', 'طلبات الشراء', 'التعاميم', 'تبديل الدوام', 'الشكاوى والمقترحات', 'ذمم الموظفين', 'العقوبات والإنذارات', 'تهيئة الموظف الجديد', 'أرشيف الكتب الرسمية', 'تقرير البصمة الشهري', 'الهيكل التنظيمي', 'توثيق الأجهزة'].entries()) {
   await clickText(p, '.nav-btn', t); await sleep(250); await shot(p, '20-' + i);
   newViews[t] = await p.evaluate(() => document.getElementById('view').textContent.length);
 }
@@ -195,6 +198,7 @@ await clickText(p, '.nav-btn', 'أرشيف الكتب'); await p.evaluate(() => 
 newViews.letterNo = await p.evaluate(() => document.querySelector('details.card input[dir=ltr]').value);
 { const b0 = saved.length; await clickText(p, 'button', 'حفظ في الأرشيف'); await sleep(400); newViews.letterSaved = saved.slice(b0).map(x => x.name + ':' + (x.body.p_op && x.body.p_op.table)); } await shot(p, '32-archive');
 await clickText(p, '.nav-btn', 'تهيئة الموظف'); await shot(p, '33-onboarding'); newViews.onb = await p.evaluate(() => document.querySelectorAll('.card.onb').length);
+await clickText(p, '.nav-btn', 'توثيق الأجهزة'); await sleep(300); await clickText(p, 'button', 'توثيق الجهاز'); await sleep(300); newViews.devApproved = saved.some(x => x.name === 'dev_req_answer' && x.body.p_ok === true); await shot(p, '36-devices');
 // ذمم الموظفين: تسجيل جماعي لفريق
 await clickText(p, '.nav-btn', 'ذمم الموظفين'); await p.evaluate(() => document.querySelector('details.card').open = true);
 await p.evaluate(() => { const d = document.querySelector('details.card'); const i = d.querySelector('input[type=text]'); i.value = 'سترة عمل'; const s = [...d.querySelectorAll('select')].pop(); if (s.options[1]) { s.value = s.options[1].value; s.dispatchEvent(new Event('change')); } [...d.querySelectorAll('.pick-list input')].slice(0, 3).forEach(x => x.checked = true); });

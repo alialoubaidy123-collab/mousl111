@@ -1605,7 +1605,132 @@
         h('p', { class: 'muted small no-print' }, 'الترقيم تلقائي لكل سنة: الصادر 2026/001، والوارد و/2026/001. الأوامر الإدارية تظهر هنا ضمن الصادر بأرقامها وحالة توقيعها. الكتاب الذي يخص موظفاً يظهر أيضاً في أضبارته.'));
     }
 
+    // ===================== 34) الهيكل التنظيمي الكامل (يُبنى من بيانات الموظفين تلقائياً) =====================
+    function crewOf(e) { var m = String(e.team_role || '').match(/team\s*(\d+)/i); return m ? Number(m[1]) : null; }
+    function roleOf(e) { var r = String(e.team_role || ''); var i = r.indexOf('—'); return R.cleanText(i >= 0 ? r.slice(i + 1) : (/team/i.test(r) ? '' : r)) || R.cleanText(e.job_title) || ''; }
+    function supportGroup(e) {
+      var t = [e.job_title, e.department, e.team_role].join(' ');
+      if (/مخزن|مخازن|المخزن/.test(t)) return 'المخازن';
+      if (/باك|back/i.test(t)) return 'الباك أوفيس';
+      if (/حساب/.test(t)) return 'الحسابات';
+      if (/سائق|سايق/.test(t)) return 'السائقون';
+      return 'الإدارة والدعم';
+    }
+    function orgModel() {
+      var all = act(), profs = (S.data && S.data.profiles) || [], cnt = {};
+      all.forEach(function (e) { if (e.direct_manager_id) cnt[e.direct_manager_id] = (cnt[e.direct_manager_id] || 0) + 1; });
+      var topId = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0], top = c.empById(topId);
+      var hrIds = {}; profs.forEach(function (p) { if (/^(hr|hrmanager|admin)$/.test(p.role) && p.employee_id) hrIds[p.employee_id] = p.role; });
+      var hrs = all.filter(function (e) { return hrIds[e.id] && e.id !== topId; });
+      var leaders = all.filter(function (e) { return e.is_leader || all.some(function (x) { return x.team_leader_id === e.id; }); }).filter(function (e) { return e.id !== topId && !hrIds[e.id]; });
+      var lIds = {}; leaders.forEach(function (l) { lIds[l.id] = true; });
+      var teams = leaders.sort(function (a, b) { return name(a).localeCompare(name(b), 'ar'); }).map(function (l) {
+        var mem = all.filter(function (e) { return e.team_leader_id === l.id && e.id !== l.id; }), crews = {}, loose = [];
+        mem.forEach(function (e) { var k = crewOf(e); if (k == null) loose.push(e); else (crews[k] || (crews[k] = [])).push(e); });
+        return { leader: l, n: mem.length, crews: Object.keys(crews).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return { no: k, people: crews[k] }; }), loose: loose };
+      });
+      var rest = all.filter(function (e) { return e.id !== topId && !hrIds[e.id] && !lIds[e.id] && !lIds[e.team_leader_id]; }), groups = {};
+      rest.forEach(function (e) { var g = supportGroup(e); (groups[g] || (groups[g] = [])).push(e); });
+      var hrProfiles = profs.filter(function (p) { return /^(hr|hrmanager)$/.test(p.role) && p.full_name && !/تجريبي|test/i.test(p.username || ''); });
+      return { top: top, topId: topId, hrs: hrs, hrProfiles: hrProfiles, hrRole: hrIds, teams: teams, groups: groups, total: all.length };
+    }
+    function orgPerson(e, sub) { return h('div', { class: 'org-p' }, h('strong', null, name(e)), sub ? h('div', { class: 'muted small' }, sub) : null); }
+    function viewOrg() {
+      var M = orgModel(), q = h('input', { type: 'search', placeholder: 'بحث عن موظف في الهيكل' }), compact = h('input', { type: 'checkbox' }), wrap = h('div', { class: 'org' });
+      function draw() {
+        var t = R.cleanText(q.value), hit = function (e) { return t && name(e).indexOf(t) >= 0; };
+        function person(e, sub) { var d = orgPerson(e, sub); if (hit(e)) d.classList.add('org-hit'); return d; }
+        ui.mount(wrap, [
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node org-co' }, h('strong', null, 'شركة الطائر الوطني'))),
+          h('div', { class: 'org-line' }),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node org-co' }, h('strong', null, 'قسم بي اونلاين'))),
+          h('div', { class: 'org-line' }),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node top' }, h('div', { class: 'org-t' }, 'المسؤول المباشر'), M.top ? person(M.top, M.top.job_title || '') : h('p', { class: 'muted' }, 'غير محدد في السجلات'))),
+          h('div', { class: 'org-line' }),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node hr' }, h('div', { class: 'org-t' }, 'الموارد البشرية'), M.hrs.length ? M.hrs.map(function (e) { return person(e, M.hrRole[e.id] === 'hrmanager' ? 'مدير الموارد البشرية' : (e.job_title || 'الموارد البشرية')); }) : M.hrProfiles.length ? M.hrProfiles.map(function (p) { return h('div', { class: 'org-p' }, h('strong', null, p.full_name || p.username), h('div', { class: 'muted small' }, p.role === 'hrmanager' ? 'مدير الموارد البشرية' : 'الموارد البشرية')); }) : h('p', { class: 'muted small' }, 'لا حسابات للموارد البشرية'))),
+          h('div', { class: 'org-line' }),
+          h('div', { class: 'org-teams' }, M.teams.map(function (tm) {
+            return h('div', { class: 'org-node team' }, h('div', { class: 'org-t' }, 'قائد فريق · ' + tm.n + ' موظف'), person(tm.leader, ''),
+              compact.checked ? h('p', { class: 'muted small' }, tm.crews.length + ' فرقة') : h('div', null, tm.crews.map(function (cr) {
+                return h('div', { class: 'org-crew' }, h('div', { class: 'org-ct' }, 'Team ' + cr.no), cr.people.map(function (e) { return person(e, roleOf(e)); }));
+              }), tm.loose.length ? h('div', { class: 'org-crew' }, h('div', { class: 'org-ct' }, 'بدون فرقة محددة'), tm.loose.map(function (e) { return person(e, roleOf(e)); })) : null));
+          })),
+          Object.keys(M.groups).length ? h('div', { class: 'org-line' }) : null,
+          h('div', { class: 'org-teams' }, Object.keys(M.groups).sort().map(function (g) {
+            return h('div', { class: 'org-node support' }, h('div', { class: 'org-t' }, g + ' · ' + M.groups[g].length), compact.checked ? null : M.groups[g].map(function (e) { return person(e, e.job_title || ''); }));
+          }))]);
+        if (t) { var f = wrap.querySelector('.org-hit'); if (f) f.scrollIntoView({ block: 'center' }); }
+      }
+      q.addEventListener('input', draw); compact.addEventListener('change', draw); draw();
+      var exp = h('button', { type: 'button', class: 'btn' }, 'تنزيل Excel (CSV)');
+      exp.addEventListener('click', function () {
+        var rows = [];
+        rows.push(['الشركة', '', '', 'شركة الطائر الوطني', '']); rows.push(['القسم', '', '', 'قسم بي اونلاين', '']);
+        if (M.top) rows.push(['المسؤول المباشر', '', '', name(M.top), M.top.job_title || '']);
+        M.hrs.forEach(function (e) { rows.push(['الموارد البشرية', '', '', name(e), e.job_title || '']); });
+        M.teams.forEach(function (tm) { rows.push(['قائد فريق', name(tm.leader), '', name(tm.leader), tm.leader.job_title || '']); tm.crews.forEach(function (cr) { cr.people.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), 'Team ' + cr.no, name(e), roleOf(e)]); }); }); tm.loose.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), '', name(e), roleOf(e)]); }); });
+        Object.keys(M.groups).forEach(function (g) { M.groups[g].forEach(function (e) { rows.push([g, '', '', name(e), e.job_title || '']); }); });
+        csv('الهيكل-التنظيمي-' + c.today() + '.csv', ['المستوى', 'قائد الفريق', 'الفرقة', 'الاسم', 'العمل'], rows);
+      });
+      var pr = h('button', { type: 'button', class: 'btn' }, 'طباعة أو حفظ PDF');
+      pr.addEventListener('click', function () { document.body.classList.add('print-org'); window.print(); setTimeout(function () { document.body.classList.remove('print-org'); }, 500); });
+      return h('div', null, h('div', { class: 'stats no-print' }, c.stat('الموظفون', M.total), c.stat('قادة الفرق', M.teams.length), c.stat('الفرق الميدانية', M.teams.reduce(function (s, t) { return s + t.crews.length; }, 0))),
+        h('div', { class: 'filters no-print' }, q, h('label', { class: 'check' }, compact, h('span', null, 'عرض مختصر (بدون الأسماء)')), pr, exp),
+        h('h2', { class: 'print-only' }, 'الهيكل التنظيمي — شركة الطائر الوطني — قسم بي اونلاين — ' + c.today()), wrap,
+        h('p', { class: 'muted small no-print' }, 'يُبنى تلقائياً من سجلات الموظفين: المسؤول المباشر، وحسابات الموارد البشرية، وقائد الفريق ورقم الفرقة (Team) والعمل في كل سجل. أي تعديل في سجل الموظف يظهر هنا فوراً.'));
+    }
+
+    // ===================== 35) توثيق الأجهزة وإلزام تغيير الرمز =====================
+    function devName(d) { d = d || {}; return [d.name || d.model || d.kind || d.platform || 'جهاز', d.os, d.browser].filter(Boolean).join(' · '); }
+    function fmtTs(x) { return x ? new Date(x).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''; }
+    var devTimer = null;
+    function viewDevices() {
+      var st = c.settings(), profs = ((S.data && S.data.profiles) || []).filter(function (p) { return p.username; }), pend = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), one = h('div');
+      function loadPend(tick) {
+        if (tick === true && !document.body.contains(pend)) { clearInterval(devTimer); devTimer = null; return; }
+        api.call('dev_reqs', {}).then(function (list) {
+          list = list || [];
+          ui.mount(pend, list.length ? h('div', { class: 'cards' }, list.map(function (r) {
+            var ok = h('button', { type: 'button', class: 'btn primary' }, 'توثيق الجهاز'), no = h('button', { type: 'button', class: 'btn danger' }, 'رفض');
+            function ans(yes, b) { ui.busy(b, true); api.call('dev_req_answer', { p_id: r.id, p_ok: yes }).then(function () { ui.toast(yes ? 'وُثّق جهاز ' + (r.name || '') + '.' : 'رُفض الجهاز.', 'ok'); loadPend(); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); }); }
+            ok.addEventListener('click', function () { ans(true, ok); }); no.addEventListener('click', function () { ans(false, no); });
+            return h('div', { class: 'card' }, h('div', { class: 'row-between' }, h('strong', null, r.name || r.username), h('span', { class: 'pill wait' }, 'الرقم ' + r.num)),
+              h('div', { class: 'small' }, devName(r.device)), h('div', { class: 'muted small' }, 'طلب في ' + fmtTs(r.at) + ' · اسم المستخدم ' + (r.username || '')),
+              h('p', { class: 'small' }, 'اسأل الموظف عن الرقم الظاهر على شاشته، ووثّق الجهاز فقط إذا طابق ' + r.num + '.'), h('div', { class: 'actions' }, ok, no));
+          })) : h('p', { class: 'muted' }, 'لا أجهزة جديدة بانتظار التوثيق.'));
+        }, function (e) { ui.mount(pend, h('p', { class: 'muted' }, c.errMsg(e))); });
+      }
+      if (devTimer) clearInterval(devTimer); devTimer = setInterval(function () { loadPend(true); }, 20000); loadPend();
+      var who = h('select', null, h('option', { value: '' }, 'اختر الموظف لعرض أجهزته الموثقة'), profs.slice().sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'); }).map(function (p) { return h('option', { value: p.id }, (p.full_name || p.username) + ' (' + p.username + ')'); }));
+      function showUser(id) {
+        if (!id) { ui.clear(one); return; }
+        ui.mount(one, h('p', { class: 'muted' }, 'جارٍ التحميل...'));
+        api.call('user_devices', { p_user: id }).then(function (r) {
+          var all = h('button', { type: 'button', class: 'btn danger' }, 'إلغاء توثيق كل أجهزته وإنهاء جلساته');
+          all.addEventListener('click', function () {
+            if (!window.confirm('إلغاء توثيق كل أجهزة ' + r.name + '؟ سيحتاج موافقتك من جديد عند دخوله التالي.')) return;
+            ui.busy(all, true); api.call('user_device_revoke', { p_user: id, p_all: true }).then(function () { ui.toast('أُلغي توثيق كل أجهزته.', 'ok'); showUser(id); }, function (e) { ui.busy(all, false); ui.toast(c.errMsg(e), 'err'); });
+          });
+          ui.mount(one, h('div', { class: 'card' }, h('h3', null, r.name),
+            (r.devices || []).length ? table(['الجهاز', 'وُثّق في', 'ينتهي', 'وثّقه', ''], r.devices.map(function (d) {
+              var rv = h('button', { type: 'button', class: 'btn small danger' }, 'إلغاء التوثيق');
+              rv.addEventListener('click', function () { ui.busy(rv, true); api.call('user_device_revoke', { p_user: id, p_k: d.k }).then(function () { ui.toast('أُلغي توثيق الجهاز.', 'ok'); showUser(id); }, function (e) { ui.busy(rv, false); ui.toast(c.errMsg(e), 'err'); }); });
+              return h('tr', null, h('td', null, devName(d)), h('td', null, fmtTs(d.at)), h('td', null, fmtTs(d.exp)), h('td', null, d.by || (d.hr ? 'الموارد البشرية' : 'تذكّرني')), h('td', null, rv));
+            })) : h('p', { class: 'muted' }, 'لا أجهزة موثقة.'),
+            h('p', { class: 'small' }, 'الجلسات المفتوحة خلال 30 يوماً: ' + (r.sessions || []).length), all));
+        }, function (e) { ui.mount(one, h('p', { class: 'muted' }, c.errMsg(e))); });
+      }
+      who.addEventListener('change', function () { showUser(who.value); });
+      var notChanged = profs.filter(function (p) { return p.must_change && !/^(admin|hr|hrmanager|kiosk)$/.test(p.role); });
+      return h('div', null,
+        h('div', { class: 'stats' }, c.stat('توثيق الأجهزة الجديدة', st.dev_approval ? 'مفعّل' : 'متوقف'), c.stat('إلزام تغيير الرمز أول دخول', st.force_pw_change ? 'مفعّل' : 'متوقف'), c.stat('لم يغيّروا رمزهم بعد', notChanged.length)),
+        h('h2', null, 'أجهزة جديدة بانتظار موافقتك'), pend,
+        h('h2', null, 'الأجهزة الموثقة لكل موظف'), h('div', { class: 'filters' }, who), one,
+        notChanged.length ? h('details', { class: 'section' }, h('summary', null, 'من لم يغيّر رمزه بعد (' + notChanged.length + ')'), h('p', { class: 'small' }, notChanged.map(function (p) { return p.full_name || p.username; }).join('، '))) : null,
+        h('p', { class: 'muted small' }, 'الموظف يدخل برمز واحد، ويُلزَم بتغييره عند أول دخول. أي جهاز جديد لا يدخل حتى توثّقه أنت هنا. حساب الموارد البشرية يبقى بالرمزين وسؤال الأمان. تتحدث القائمة كل 20 ثانية.'));
+    }
+
     return { expiryItems: expiryItems, expiryCard: expiryCard, viewAlerts: viewAlerts, employeePanels: employeePanels, warnNote: warnNote,
-      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio };
+      viewUniform: viewUniform, viewPayroll: viewPayroll, viewCoverage: viewCoverage, viewDashboard: viewDashboard, viewProbation: viewProbation, viewExits: viewExits, payRows: payRows, viewTraining: viewTraining, viewEom: viewEom, eomBanner: eomBanner, viewOrders: viewOrders, custodyForClearance: custodyForClearance, viewAudit: viewAudit, viewEmpDb: viewEmpDb, viewPermissions: viewPermissions, viewAuditLog: viewAuditLog, viewHelp: viewHelp, reportProblem: reportProblem, viewPlanDesigns: viewPlanDesigns, viewOccasions: viewOccasions, myGreeting: myGreeting, viewChat: viewChat, viewPurchases: viewPurchases, viewCirculars: viewCirculars, viewSwaps: viewSwaps, viewFeedback: viewFeedback, viewToSign: viewToSign, viewCustody: viewCustody, viewMyCustody: viewMyCustody, viewBio: viewBio, viewWarnings: viewWarnings, hrBoard: hrBoard, viewOnboarding: viewOnboarding, viewArchive: viewArchive, viewTeamBio: viewTeamBio, viewOrg: viewOrg, viewDevices: viewDevices };
   };
 })();

@@ -1,6 +1,6 @@
 // عامل خدمة الواجهة الجديدة، نطاقه هذا المجلد فقط (/v3/) فلا يتداخل مع النظام الحالي.
 // الصفحة: من الشبكة أولاً ثم المحفوظ. الملفات الثابتة: من المحفوظ ثم تحديث بالخلفية. بيانات القاعدة لا تُخزَّن أبداً.
-const CACHE = 'hr-v3-' + '3.14.0';
+const CACHE = 'hr-v3-' + '3.15.0';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/rules.js', 'js/ui.js', 'js/api.js', 'js/docscan.js', 'js/hrx.js', 'js/app.js', 'help/login.jpg', 'help/attendance.jpg', 'help/submit.jpg', 'help/myinfo.jpg',
   'fonts/plex-arabic-400.woff2', 'fonts/plex-arabic-500.woff2', 'fonts/plex-arabic-700.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
