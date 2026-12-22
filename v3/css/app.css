@@ -421,3 +421,9 @@ html[data-theme="dark"] .tile-ico.c0 { background: var(--surface); }
 .home-btn .ico { width: 18px; height: 18px; }
 .home-btn .count { position: absolute; top: -7px; inset-inline-end: -7px; background: var(--accent); color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 .45em; line-height: 1.5; }
 @media (max-width: 860px) { .shell.no-side .view { padding-bottom: 2rem; } .home-btn span:not(.count) { display: none; } }
+.safety-box { border: 1px dashed var(--line); border-radius: 10px; padding: .5rem .6rem; display: flex; flex-direction: column; gap: .4rem; background: var(--surface-2); }
+.safety-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.safety-chip { font: inherit; font-size: .82rem; padding: .2em .7em; border-radius: 999px; border: 1px solid #efc4bf; background: var(--bad-soft); color: var(--bad); }
+.safety-chip.on { border-color: #b6dfc5; background: var(--ok-soft); color: var(--ok); }
+button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .6; }
+.safety-n { font-size: .75rem; }
