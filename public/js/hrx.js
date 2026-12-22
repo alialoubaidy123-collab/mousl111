@@ -1513,7 +1513,7 @@
                 }, function (e) { ui.toast(c.errMsg(e), 'err'); });
               });
               ui.mount(foot, [h('span', { class: 'muted' }, (x.by || '') + ' · ' + ui.fmtDateAr(x.date)), who]);
-              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, foot, out));
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, h('div', { class: 'actions' }, waBtn('*' + x.title + '*\n' + x.body + (mm ? '\n📍 ' + mm[1] : '') + '\n— الموارد البشرية')), foot, out));
             } else {
               var ok = h('button', { type: 'button', class: 'btn small' + (x.read ? '' : ' primary'), disabled: !!x.read }, x.read ? 'تم الاطلاع' : 'اطّلعت عليه');
               ok.addEventListener('click', function () {
@@ -1521,7 +1521,7 @@
                 api.x('circular_read', { p_id: x.id }).then(function () { ok.textContent = 'تم الاطلاع'; ok.disabled = true; ok.classList.remove('primary'); card.classList.remove('unread'); }, function (e) { ui.busy(ok, false); ui.toast(c.errMsg(e), 'err'); });
               });
               ui.mount(foot, [h('span', { class: 'muted' }, (x.by || 'الموارد البشرية') + ' · ' + ui.fmtDateAr(x.date)), ok]);
-              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, foot));
+              card.appendChild(h('div', null, h('h3', null, x.title), h('p', { class: 'pre' }, x.body), mapBtn, h('div', { class: 'actions' }, waBtn('*' + x.title + '*\n' + x.body + (mm ? '\n📍 ' + mm[1] : ''))), foot));
             }
             return card;
           })) : h('p', { class: 'muted' }, 'لا تعاميم خلال آخر 6 أشهر.')]);
@@ -1828,7 +1828,8 @@
           came.length ? table(['الموظف', 'أول بصمة', 'مكانها', 'آخر بصمة', 'مكانها'], came.sort(function (a, b) { return a.f.time < b.f.time ? -1 : 1; }).map(function (r) {
             return h('tr', null, h('td', null, r.x.name), h('td', { dir: 'ltr' }, r.f.time), h('td', null, placeCell(r.f)), h('td', { dir: 'ltr' }, r.l ? r.l.time : '—'), h('td', null, r.l ? placeCell(r.l) : ''));
           }), 'report') : h('p', { class: 'muted' }, 'لا بصمات اليوم بعد.'),
-          notYet.length ? h('p', { class: 'small' }, h('strong', null, 'لم يبصموا بعد: '), notYet.map(function (r) { return r.x.name; }).join('، ')) : null,
+          notYet.length ? h('p', { class: 'small' }, h('strong', null, 'لم يبصموا بعد: '), notYet.map(function (r) { return r.x.name; }).join('، '), ' ', waBtn('لم يبصموا بعد — ' + dmy(t) + ' (' + notYet.length + '):\n' + notYet.map(function (r, i) { return (i + 1) + '. ' + r.x.name; }).join('\n'))) : null,
+          came.length ? h('div', { class: 'actions' }, waBtn('بصمات اليوم — ' + dmy(t) + ' (' + came.length + '):\n' + came.map(function (r) { return r.x.name + ': ' + r.f.time + (r.l ? ' ← ' + r.l.time : ''); }).join('\n'), 'إرسال البصمات على واتساب')) : null,
           noCode.length && res.me && res.me.staff ? h('p', { class: 'muted small' }, 'موظفون بلا رقم بصمة مربوط: ' + noCode.length + '. اربطهم من «ربط أرقام البصمة» أدناه.') : null]);
       }, function (e) {
         var m = c.errMsg(e);
@@ -1928,7 +1929,9 @@
         h('div', { class: 'stats' }, go('employees', st(all.length, 'الموظفون المستمرون')), go('leaves', st(onLeave.length, 'في إجازة اليوم')),
           go('bio', st(absentToday ? absentToday.length : '—', absentToday ? 'غائبون اليوم (من البصمة)' : 'الغياب: ارفع بصمة اليوم')), go('bio', st(lateToday ? lateToday.length : '—', 'متأخرون اليوم')),
           go('alerts', st(expiryItems(30).length, 'مستمسكات تنتهي خلال شهر')), go('onboarding', st(newOnes.length, 'موظفون جدد قيد التهيئة')), go('custody', st(custN, 'مواد في ذمم الموظفين')), go('warnings', st(warns().filter(function (w) { return String(w.issued_on).slice(0, 7) === m; }).length, 'عقوبات وإنذارات هذا الشهر'))),
-        absentToday && absentToday.length ? h('p', { class: 'small' }, h('strong', null, 'الغائبون اليوم: '), absentToday.map(function (r) { return name(c.empById(r.employee_id)); }).join('، ')) : null);
+        absentToday && absentToday.length ? h('p', { class: 'small' }, h('strong', null, 'الغائبون اليوم: '), absentToday.map(function (r) { return name(c.empById(r.employee_id)); }).join('، ')) : null,
+        h('div', { class: 'actions' }, waBtn('*ملخص اليوم — ' + dayName(t) + ' ' + dmy(t) + '*\nالموظفون المستمرون: ' + all.length + '\nفي إجازة اليوم: ' + onLeave.length + (onLeave.length ? ' (' + onLeave.map(function (l) { return name(c.empById(l.employee_id)); }).join('، ') + ')' : '') +
+          (absentToday ? '\nالغائبون: ' + absentToday.length + (absentToday.length ? ' (' + absentToday.map(function (r) { return name(c.empById(r.employee_id)); }).join('، ') + ')' : '') : '') + (lateToday ? '\nالمتأخرون: ' + lateToday.length : '') + '\n— الموارد البشرية', 'إرسال ملخص اليوم على واتساب')));
     }
 
     // ===================== 32) تهيئة الموظف الجديد =====================
@@ -2300,6 +2303,8 @@
 
 
 
+    // زر مشاركة على واتساب: يفتح واتساب والنص جاهز، والمستخدم يختار لمن يرسله (لا يُرسل شيء تلقائياً)
+    function waBtn(text, label) { return h('a', { class: 'btn small wa-btn', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(String(text || '').slice(0, 3500)) }, label || 'إرسال على واتساب'); }
     // ===================== تنبيه منو لم يحضر =====================
     // بعد بداية دوام كل موظف بمهلة (الإعدادات، افتراضياً 30 دقيقة): من لم يبصم ولم يسجّل حضوره من التطبيق، وليس في إجازة أو عطلة.
     // يصل للموارد البشرية فقط عن الكل، ما دام النظام مفتوحاً على الجهاز. يُفحص كل 5 دقائق، والاسم ينبّه مرة واحدة باليوم.

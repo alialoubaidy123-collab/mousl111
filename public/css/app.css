@@ -306,3 +306,4 @@ html[dir="ltr"] body{direction:ltr}
 .like-btn.on { background: #e8f3ec; border-color: #2e7d4f; color: #1f5e39; }
 .ann-condolence .like-btn.on { background: rgba(92, 102, 112, .15); border-color: #5c6670; color: inherit; }
 .like-row { margin-top: .4rem; align-items: center; }
+.wa-btn { background: #25d366; color: #fff; border-color: #1ebe5b; } .wa-btn:hover { background: #1ebe5b; }
