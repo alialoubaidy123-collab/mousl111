@@ -2247,6 +2247,7 @@
       var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), me = S.profile.employee_id;
       Promise.all([api.adv('whoami', {}), api.adv('list', {})]).then(function (res) {
         var who = res[0] || {}, list = res[1] || [], parts = [];
+        if (who.accounts && !who.staff) { ui.mount(box, officerView(who, list)); return; } // واجهة بسيطة لمسؤول الحسابات
         if (who.staff && !who.officer_set) parts.push(h('p', { class: 'bad-box' }, 'حدّد مسؤول الحسابات من «الإعدادات» حتى يستطيع الموظفون طلب السلف.'));
         if (me && !who.accounts) parts.push(requestForm(who, list));
         var mine = list.filter(function (x) { return x.employee_id === me; }), others = list.filter(function (x) { return x.employee_id !== me; });
@@ -2268,6 +2269,13 @@
         ui.mount(box, h('p', { class: 'muted' }, /hr_adv|function|does not exist|Could not find/i.test(String(e && e.message)) ? 'طلبات السلف تحتاج تفعيل جدولها في قاعدة البيانات بموافقة الموارد البشرية.' : c.errMsg(e)));
       });
       return h('div', null, box);
+    }
+    function officerView(who, list) {
+      var me = S.profile.employee_id, wait = list.filter(function (x) { return x.status === ADV_ST.wait && x.employee_id !== me; });
+      var hist = list.filter(function (x) { return x.status !== ADV_ST.wait; }).sort(function (a, b) { return String(b.decided_at || b.date || '').localeCompare(String(a.decided_at || a.date || '')); }).slice(0, 15);
+      return h('div', { class: 'officer' }, h('div', { class: 'stats' }, c.stat('بانتظار موافقتك', wait.length), c.stat('معتمدة', list.filter(function (x) { return x.status === ADV_ST.ok; }).length)),
+        h('h2', null, 'طلبات السلف بانتظار موافقتك'), wait.length ? advTable(wait, who, true) : h('p', { class: 'muted empty' }, 'ماكو طلبات جديدة.'),
+        h('h3', null, 'آخر السلف'), hist.length ? advTable(hist, who, false) : h('p', { class: 'muted' }, 'لا سلف بعد.'));
     }
     function requestForm(who, list) {
       var amt = h('input', { type: 'text', inputmode: 'numeric', maxlength: 12, placeholder: 'مثل 250000' }), mon = ui.select([1, 2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return { value: String(n), label: n === 1 ? 'دفعة واحدة' : n + ' أشهر' }; }), '3'),

@@ -518,7 +518,7 @@
   // يصدّر ما تراه في الشاشة فقط، فلا يخرج من الملف إلا ما يسمح لك النظام برؤيته (تفاصيل الموظفين للموارد البشرية فقط).
   var NO_EXPORT = /^(submit|account|help|settings|myinfo|mycar|perms|devices)$/;
   function exportBar() {
-    if (NO_EXPORT.test(S.view)) return null;
+    if (NO_EXPORT.test(S.view) || (!isStaff() && settings().accounts_officer_id && settings().accounts_officer_id === S.profile.employee_id)) return null;
     var b = h('button', { type: 'button', class: 'btn small export-xlsx no-print' }, '⬇️ تصدير Excel');
     b.addEventListener('click', function () { exportView(b); });
     return h('div', { class: 'actions export-row no-print' }, b);
