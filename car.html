@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://*.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>معلومات سيارتي</title>
+<style>
+@font-face{font-family:Plex;font-weight:400;src:url(fonts/ar400.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:600;src:url(fonts/ar600.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:700 900;src:url(fonts/ar700.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E}
+@font-face{font-family:Plex;font-weight:400 500;src:url(fonts/la400.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+@font-face{font-family:Plex;font-weight:600 900;src:url(fonts/la600.woff2) format("woff2");unicode-range:U+0000-024F,U+2000-206F}
+:root{--bg:#eef3fa;--card:#fff;--ink:#10213a;--mut:#5a6b82;--line:#d3deec;--blue:#2e6db4;--acc:#e0702a;--ok:#1f8a4c;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Plex,Tahoma,sans-serif}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{min-height:44px;border:0;border-radius:8px;padding:8px 16px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+button:disabled{opacity:.5;cursor:default}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin-bottom:4px}
+header{background:var(--blue);color:#fff;padding:16px}
+header .in,main{max-width:860px;margin:auto}
+.back{display:inline-block;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:6px 12px;border:1px solid rgba(255,255,255,.5);border-radius:8px;margin-bottom:8px}
+h1{margin:0;font-size:clamp(26px,4vw,36px);line-height:1.15}
+header p{margin:4px 0 0;opacity:.9}
+.sync{margin:6px 0 0;font-size:13px;font-weight:700;color:#d9f5e3}.sync.bad{color:#ffd2c9}
+main{padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.box h2{margin:0 0 10px;font-size:19px}
+.yn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.yn button{min-height:64px;font-size:20px;background:#fff;color:var(--ink);border:2px solid var(--line)}
+.yn button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.yn button.no[aria-pressed=true]{background:#5a6b82;border-color:#5a6b82}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.req::after{content:" *";color:var(--bad)}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:16px;color:var(--ink)}.chk input{width:22px;min-height:22px;height:22px}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
+.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3;background:#f3f6fa}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot button{position:absolute;top:6px;left:6px;min-height:36px;width:36px;padding:0;background:rgba(192,57,43,.92)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{border-radius:10px;padding:12px 14px;font-weight:600}
+.note.wait{background:#fff4e8;border:1px solid #f1bf98;color:#8a4210}
+.note.okn{background:#e6f4ea;border:1px solid #9fd0ae;color:#1d5b33}
+.note.none{background:#eef1f5;border:1px solid var(--line);color:#33465f}
+.err{color:var(--bad);font-weight:700;min-height:1.4em;margin:8px 0 0}
+.cur{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:6px 16px;margin:0}
+.cur div{display:flex;gap:6px}.cur dt{color:var(--mut)}.cur dd{margin:0;font-weight:700}
+#cam{position:fixed;inset:0;z-index:60;background:rgba(10,18,30,.92);display:grid;place-items:center;padding:16px}
+#cam[hidden]{display:none}
+#cam .in{background:#000;border-radius:12px;overflow:hidden;max-width:720px;width:100%}
+#cam video{width:100%;display:block;max-height:70vh;background:#000}
+#cam .acts{padding:10px;margin:0;background:#111;justify-content:center}
+#loginGate{position:fixed;inset:0;z-index:50;background:rgba(14,26,43,.92);display:grid;place-items:center;padding:16px}
+#loginGate[hidden]{display:none}
+#loginGate div{background:#fff;border-radius:14px;padding:22px;max-width:420px;text-align:center}
+#loginGate a{display:inline-block;margin-top:12px;background:var(--blue);color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700}
+</style>
+</head>
+<body>
+<div id="loginGate" hidden><div><h2 style="margin:0 0 8px">تسجيل الدخول مطلوب</h2><p id="gateMsg">سجّل الدخول إلى نظام الموارد البشرية أولاً.</p><a href="index.html">الذهاب إلى تسجيل الدخول</a></div></div>
+<header><div class="in">
+<a class="back" href="index.html">→ رجوع إلى نظام الموارد البشرية</a>
+<h1>معلومات سيارتي</h1>
+<p id="who">أجب عن السؤال، وأضف معلومات سيارتك وصورها إن وُجدت.</p>
+<p class="sync" id="st" role="status">جارٍ الاتصال بالنظام…</p>
+</div></header>
+<main>
+<section class="box" id="curBox" hidden></section>
+
+<section class="box">
+<h2>هل لديك سيارة؟</h2>
+<div class="yn" role="group" aria-label="هل لديك سيارة">
+<button type="button" id="bYes" aria-pressed="false">نعم</button>
+<button type="button" id="bNo" class="no" aria-pressed="false">لا يوجد</button>
+</div>
+<div id="noBox" hidden>
+<p class="note none" style="margin:12px 0 0">سيُسجَّل في معلوماتك: <b>لا يوجد</b></p>
+<div class="acts"><button type="button" id="bSaveNo">حفظ «لا يوجد»</button></div>
+</div>
+</section>
+
+<form class="box" id="carForm" hidden novalidate>
+<h2>معلومات السيارة</h2>
+<div class="grid">
+<div><label for="model" class="req">نوع السيارة</label><input id="model" placeholder="مثال: تويوتا كورولا"></div>
+<div><label for="color">اللون</label><input id="color" placeholder="مثال: أبيض"></div>
+<div><label for="car_class">صنف السيارة</label><select id="car_class"></select></div>
+<div><label for="model_year">سنة الصنع</label><input id="model_year" type="number" inputmode="numeric" min="1980" max="2030" placeholder="2018"></div>
+<div><label for="plate_number" class="req">رقم السيارة</label><input id="plate_number" dir="ltr" inputmode="numeric" placeholder="12345"></div>
+<div><label for="plate_letter_ar">حرف اللوحة</label><select id="plate_letter_ar"></select></div>
+<div><label for="governorate_ar">المحافظة</label><select id="governorate_ar"></select></div>
+<div><label for="owner_name_on_card">اسم صاحب السيارة في السنوية</label><input id="owner_name_on_card"></div>
+<div><label for="ownership_type">نوع الملكية</label><select id="ownership_type"></select></div>
+<div><label for="registration_expiry">تاريخ انتهاء السنوية</label><input id="registration_expiry" type="date"></div>
+<div><label class="chk"><input type="checkbox" id="has_license"> لديّ إجازة سوق</label></div>
+<div><label for="license_expiry">تاريخ انتهاء إجازة السوق</label><input id="license_expiry" type="date"></div>
+</div>
+
+<h2 style="margin-top:18px">صور السيارة <span style="font-size:14px;color:var(--mut);font-weight:600">(صورة واحدة على الأقل، حتى 4 صور)</span></h2>
+<div class="acts" style="margin-top:0">
+<button type="button" id="bShot">التقاط صورة للسيارة</button>
+<button type="button" class="ghost" id="bPick">اختيار صورة من الجهاز</button>
+</div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fPick" accept="image/*" multiple hidden>
+<div class="shots" id="shots"></div>
+
+<p class="err" id="err" role="alert"></p>
+<div class="acts"><button type="submit" id="bSend">إرسال للاعتماد</button></div>
+<p style="font-size:13px;color:var(--mut);margin:8px 0 0">تُرسل المعلومات والصور إلى الموارد البشرية، وتظهر في سجل سيارتك بعد الاعتماد.</p>
+</form>
+</main>
+
+<div id="cam" hidden><div class="in"><video id="vid" autoplay playsinline muted></video>
+<div class="acts"><button type="button" id="bSnap">التقاط</button><button type="button" class="ghost" id="bCamClose" style="color:#fff;border-color:#fff">إغلاق</button></div></div></div>
+
+<script src="car.js"></script>
+</body>
+</html>
