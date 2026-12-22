@@ -2142,7 +2142,7 @@
         api.call('dev_reqs', {}).then(function (list) {
           list = list || [];
           ui.mount(pend, list.length ? h('div', { class: 'cards' }, list.map(function (r) {
-            var ok = h('button', { type: 'button', class: 'btn primary' }, 'توثيق الجهاز'), no = h('button', { type: 'button', class: 'btn danger' }, 'رفض');
+            var ok = h('button', { type: 'button', class: 'btn primary' }, '✅ موافقة وتوثيق الجهاز'), no = h('button', { type: 'button', class: 'btn danger' }, '✖ رفض');
             function ans(yes, b) { ui.busy(b, true); api.call('dev_req_answer', { p_id: r.id, p_ok: yes }).then(function () { ui.toast(yes ? 'وُثّق جهاز ' + (r.name || '') + '.' : 'رُفض الجهاز.', 'ok'); loadPend(); }, function (e) { ui.busy(b, false); ui.toast(c.errMsg(e), 'err'); }); }
             ok.addEventListener('click', function () { ans(true, ok); }); no.addEventListener('click', function () { ans(false, no); });
             var pr = ((S.data && S.data.profiles) || []).filter(function (x) { return x.id === r.pid; })[0] || {}, ee = c.empById(pr.employee_id) || {};
