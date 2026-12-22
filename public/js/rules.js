@@ -194,12 +194,15 @@
   var STEP_LABEL = { lead: 'قائد الفريق', mgr: 'المسؤول المباشر', hr: 'الموارد البشرية' };
 
   // مرحلة الطلب بكلمات بسيطة
-  function leaveStage(l) {
+  // e (اختياري): سجل صاحب الطلب، حتى تُعرض المرحلة حسب مساره (طلب قائد الفريق يبدأ عند المسؤول المباشر).
+  function leaveStage(l, e) {
     if (l.status === STATUS.approved) return 'موافق عليها';
     if (l.status === STATUS.rejected) return 'مرفوضة';
     if (l.hr_checked) return 'لدى مدير الموارد البشرية';
     if (l.mgr_status === 'موافق') return 'لدى الموارد البشرية';
-    if (l.lead_status === 'موافق') return 'لدى المسؤول المباشر';
+    var chain = e ? approvalChain(e) : null;
+    if (l.lead_status === 'موافق') return chain && chain.indexOf('mgr') < 0 ? 'لدى الموارد البشرية' : 'لدى المسؤول المباشر';
+    if (chain) return chain[0] === 'mgr' ? 'لدى المسؤول المباشر' : chain[0] === 'hr' ? 'لدى الموارد البشرية' : 'لدى قائد الفريق';
     return 'لدى قائد الفريق';
   }
 

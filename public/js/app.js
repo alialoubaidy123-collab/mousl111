@@ -253,7 +253,10 @@
   }
   function apprCheck() {
     var n = 0; try { n = myApprovals().length; } catch (e) { return; }
-    if (notifSeen.appr !== null && n > notifSeen.appr) sound('note');
+    if (notifSeen.appr !== null && n > notifSeen.appr) {
+      sound('note');
+      if (window.Notification && Notification.permission === 'granted') try { new Notification('طلب ينتظر موافقتك', { body: 'لديك ' + n + ' طلب بانتظار موافقتك في نظام الموارد البشرية.', icon: 'img/mark-192.png', tag: 'hr-appr' }); } catch (e) {}
+    }
     notifSeen.appr = n;
   }
 
@@ -587,7 +590,7 @@
     return h('div', { class: 'table-wrap' }, h('table', null,
       h('thead', null, h('tr', null, withName === false ? null : h('th', null, 'الموظف'), h('th', null, 'النوع'), h('th', null, 'المدة'), h('th', null, 'الحالة'))),
       h('tbody', null, list.map(function (l) {
-        var st = R.leaveStage(l);
+        var st = R.leaveStage(l, empById(l.employee_id));
         return h('tr', null, withName === false ? null : h('td', null, empName(l.employee_id)), h('td', null, l.type), h('td', null, leaveWhen(l)),
           h('td', null, h('span', { class: 'pill ' + (l.status === R.STATUS.approved ? 'ok' : l.status === R.STATUS.rejected ? 'bad' : 'wait') }, st)));
       }))));
