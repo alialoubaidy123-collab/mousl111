@@ -8,6 +8,11 @@
     return localStorage.getItem(TOKEN_KEY + '_remember') === '1' ? localStorage : sessionStorage;
   }
   // على mousl111 نفسه: إن كان الموظف داخلاً في النظام الحالي نستخدم جلسته نفسها فلا يحتاج دخولاً ثانياً
+  // توثيق الجهاز من الواجهة السابقة يبقى صالحاً: نقرأ مفتاحها أيضاً
+  function trustOf(username) {
+    var u = String(username || '').toLowerCase(), raw = String(username || '');
+    try { return localStorage.getItem('hr310_trust_' + u) || localStorage.getItem('hr.trust.' + u) || localStorage.getItem('hr.trust.' + raw) || localStorage.getItem('hr.trust') || null; } catch (e) { return null; }
+  }
   function sharedToken() { try { var t = localStorage.getItem('hr.cloud.token'); return t && /^[0-9a-f]{64}$/.test(t) ? t : null; } catch (e) { return null; } }
   function getToken() { return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || (localStorage.getItem(TOKEN_KEY + '_noshare') ? null : sharedToken()); }
   function setToken(t, remember) {
@@ -80,11 +85,11 @@
     login: function (o) {
       return rpc('hr_login', {
         p_username: o.username, p_password: o.password, p_device: deviceInfo(),
-        p_otp: o.otp || null, p_trust: localStorage.getItem('hr310_trust_' + String(o.username || '').toLowerCase()) || null, p_remember: !!o.remember,
+        p_otp: o.otp || null, p_trust: trustOf(o.username), p_remember: !!o.remember,
         p_req: o.req || null, p_answer: o.answer || null, p_via: o.via || null
       });
     },
-    saveTrust: function (username, trust) { if (trust) localStorage.setItem('hr310_trust_' + String(username || '').toLowerCase(), trust); },
+    saveTrust: function (username, trust) { if (trust) { var u = String(username || '').toLowerCase(); localStorage.setItem('hr310_trust_' + u, trust); try { localStorage.setItem('hr.trust.' + u, trust); } catch (e) {} } },
     me: function () { return withToken('hr_me', {}); },
     data: function () { return withToken('hr_data', {}); },
     op: function (table, op, row, id) { return withToken('hr_op', { p_op: { table: table, op: op, row: row || {}, id: id || null } }); },

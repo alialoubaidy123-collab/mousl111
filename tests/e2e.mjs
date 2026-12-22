@@ -214,6 +214,9 @@ await p.evaluate(() => { const r = [...document.querySelectorAll('tr')].find(t =
 newViews.openPanel = await p.evaluate(() => document.getElementById('view').textContent.includes('ذمة الموظف: العهد والموجودات (1 غير مُعادة)'));
 await clickText(p, '.nav-btn', 'الموظفون'); await clickText(p, '.emp-row', 'عمر'); await sleep(200);
 newViews.panels = await p.evaluate(() => [...document.querySelectorAll('.emp-view h3')].map(x => x.textContent));
+await p.evaluate(() => { window.print = () => {}; [...document.querySelectorAll('button')].find(b => b.textContent === 'طباعة المستمسكات على A4').click(); }); await sleep(200);
+{ const fi = await p.$$('.card.section input[type=file][multiple]'); const tiny = '/tmp/tiny.png'; fs.writeFileSync(tiny, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')); await fi[fi.length - 1].uploadFile(tiny); }
+await clickText(p, 'button', 'تجهيز وطباعة A4'); await sleep(500); newViews.a4 = await p.evaluate(() => document.querySelectorAll('.a4-sheet img').length); await shot(p, '37-a4');
 await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await shot(p, '21-employee-panels');
 await clickText(p, '.nav-btn', 'الحضور'); await shot(p, '12-attendance');
 await clickText(p, '.nav-btn', 'التقارير'); await sleep(400); await shot(p, '13-reports');

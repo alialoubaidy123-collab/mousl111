@@ -16,6 +16,8 @@
     b.addEventListener('click', function () { var show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); b.title = b.getAttribute('aria-label'); inp.focus(); });
     return h('div', { class: 'pw-wrap' }, inp, b);
   }
+  function logoImg(cls) { var i = h('img', { alt: 'شعار الطائر الوطني', class: cls || 'logo' }); i.src = (cls === 'brand-logo' ? 'img/mark-64.png' : 'img/logo.jpg'); return i; }
+  HR.logoImg = logoImg;
   function employees() { return (S.data && S.data.employees) || []; }
   function leaves() { return (S.data && S.data.leaves) || []; }
   function empById(id) { for (var i = 0, a = employees(); i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -40,8 +42,9 @@
       ctx.username = R.cleanText(user.value); ctx.password = pass.value; ctx.remember = remember.checked;
       doLogin(ctx, {}, msg, btn, stage, form);
     } },
+      logoImg('login-logo'),
       h('h1', null, 'نظام الموارد البشرية'),
-      h('p', { class: 'muted' }, 'قسم بي أونلاين'),
+      h('p', { class: 'muted' }, 'الطائر الوطني — قسم بي اونلاين'),
       ui.field('اسم المستخدم', user), ui.field('كلمة المرور', eye(pass)),
       h('label', { class: 'check' }, remember, ' تذكّرني على هذا الجهاز'),
       msg, btn, stage,
@@ -100,7 +103,7 @@
 
   function afterLogin() {
     var p = S.profile || {};
-    if (p.must_change || p.weak || (settings().pw_strong_all && p.weak)) return changePasswordScreen(true);
+    if (p.must_change) return changePasswordScreen(true); // الرمز الحالي يبقى يعمل؛ التغيير إلزامي فقط للحساب الجديد أو بعد رمز مؤقت
     ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', null, 'جارٍ تحميل البيانات...'))));
     loadData().then(function () { renderShell(defaultView()); }, function (e) {
       ui.mount(root, h('main', { class: 'login-wrap' }, h('div', { class: 'card login-card' }, h('p', { class: 'form-msg' }, errMsg(e)),
@@ -288,7 +291,7 @@
     var p = S.profile || {};
     var pend = isStaff() || /^(manager|leader)$/.test(role()) ? myApprovals().length : 0;
     var side = h('nav', { class: 'side', 'aria-label': 'القائمة' },
-      h('div', { class: 'brand' }, h('div', { class: 'mark' }, icon('employees')), h('div', null, h('strong', null, 'الموارد البشرية'), h('small', null, settings().org_name || 'قسم بي أونلاين'))),
+      h('div', { class: 'brand' }, h('div', { class: 'mark mark-logo' }, logoImg('brand-logo')), h('div', null, h('strong', null, 'الطائر الوطني'), h('small', null, 'قسم بي اونلاين'))),
       tabs().map(function (k) {
         if (k === '-') return h('div', { class: 'nav-sep' });
         return h('button', { type: 'button', class: 'nav-btn' + (k === S.view ? ' active' : ''), 'aria-current': k === S.view ? 'page' : null, onclick: function () { renderShell(k); } },

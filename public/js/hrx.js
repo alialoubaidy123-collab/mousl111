@@ -114,8 +114,45 @@
         });
         form = h('details', { class: 'section' }, h('summary', null, 'إضافة مستند'), h('div', { class: 'form-grid' }, ui.field('النوع', cat), ui.field('العنوان', title), ui.field('تاريخ المستند', date), ui.field('تاريخ الانتهاء (إن وجد)', exp), ui.field('الملف (حتى 6 ميغابايت)', file, { wide: true }), h('div', { class: 'wide' }, msg, btn)));
       }
-      ui.mount(box, [h('h3', null, 'الأضبارة الإلكترونية (' + list.length + ')'), list.length ? table(['النوع', 'العنوان', 'التاريخ', 'الانتهاء', ''], rows) : h('p', { class: 'muted' }, 'لا مستندات بعد.'), form]);
+      var a4Box = h('div'), a4Btn = h('button', { type: 'button', class: 'btn' }, 'طباعة المستمسكات على A4');
+      a4Btn.addEventListener('click', function () { docsA4(e, list, a4Box); });
+      ui.mount(box, [h('div', { class: 'row-between' }, h('h3', null, 'الأضبارة الإلكترونية (' + list.length + ')'), a4Btn), a4Box, list.length ? table(['النوع', 'العنوان', 'التاريخ', 'الانتهاء', ''], rows) : h('p', { class: 'muted' }, 'لا مستندات بعد.'), form]);
       return h('div', { class: 'card wide section' }, box);
+    }
+
+    // طباعة المستمسكات (السنوية، إجازة السوق، البطاقة الوطنية...) على ورقة A4 واحدة بالحجم الحقيقي تقريباً
+    function fetchDocImage(d) {
+      return api.call('doc_get', { p_id: d.id }).then(function (x) { var f = x && x.file; if (!f || !/^data:image\//.test(f)) throw new Error('«' + (d.title || 'المستند') + '» ليس صورة'); return f; });
+    }
+    function a4Sheet(e, imgs, size) {
+      var W = size === 'big' ? 120 : 86, H = size === 'big' ? 76 : 54;
+      return h('div', { class: 'a4-sheet' }, h('div', { class: 'a4-head' }, h('div', { class: 'print-brand' }, (HR.logoImg ? HR.logoImg('print-logo') : null), h('strong', null, name(e))), h('span', null, c.today())),
+        h('div', { class: 'a4-grid' }, imgs.map(function (it) {
+          var im = h('img', { alt: it.label }); im.src = it.src; im.style.width = W + 'mm'; im.style.height = H + 'mm';
+          return h('figure', null, im, h('figcaption', null, it.label));
+        })));
+    }
+    function docsA4(e, list, holder) {
+      var imgDocs = list.filter(function (d) { return /^image\//.test(d.mime || '') || !d.mime; });
+      var picks = imgDocs.map(function (d) { var x = h('input', { type: 'checkbox' }); return { d: d, cb: x, el: h('label', { class: 'check' }, x, h('span', null, (d.category || '') + ' — ' + (d.title || ''))) }; });
+      var local = h('input', { type: 'file', accept: 'image/*', multiple: true }), size = ui.select([{ value: 'real', label: 'الحجم الحقيقي للبطاقة (8.6 × 5.4 سم)' }, { value: 'big', label: 'أكبر للوضوح (12 × 7.6 سم)' }], 'real'),
+        msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'تجهيز وطباعة A4'), out = h('div');
+      go.addEventListener('click', function () {
+        var chosen = picks.filter(function (p) { return p.cb.checked; }), files = Array.prototype.slice.call(local.files || [], 0, 8);
+        if (!chosen.length && !files.length) { msg.textContent = 'اختر صور المستمسكات (الوجه والظهر).'; return; }
+        if (chosen.length + files.length > 8) { msg.textContent = 'ثماني صور كحد أقصى في الورقة.'; return; }
+        ui.busy(go, true); msg.textContent = '';
+        Promise.all(chosen.map(function (p) { return fetchDocImage(p.d).then(function (src) { return { src: src, label: (p.d.category || '') + ' ' + (p.d.title || '') }; }); })
+          .concat(files.map(function (f) { return ui.readFileAsDataUrl(f).then(function (src) { return { src: src, label: f.name.replace(/\.[a-z]+$/i, '') }; }); })))
+          .then(function (imgs) {
+            ui.busy(go, false); ui.mount(out, a4Sheet(e, imgs, size.value));
+            document.body.classList.add('print-a4'); setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove('print-a4'); }, 500); }, 300);
+          }, function (er) { ui.busy(go, false); msg.textContent = c.errMsg(er); });
+      });
+      ui.mount(holder, h('div', { class: 'card section' }, h('h3', null, 'طباعة المستمسكات على ورقة A4 واحدة'),
+        picks.length ? h('div', { class: 'checks' }, picks.map(function (p) { return p.el; })) : h('p', { class: 'muted small' }, 'لا صور مستمسكات في أضبارته؛ يمكنك اختيار الصور من جهازك.'),
+        ui.field('أو صور من جهازك (لا تُحفظ في النظام)', local), ui.field('الحجم', size), msg, go,
+        h('p', { class: 'muted small' }, 'تُرتّب الصور جنب بعضها (الوجه ثم الظهر). اختر في نافذة الطباعة: الورق A4 والهوامش الافتراضية والمقياس 100% لتطلع بالحجم الحقيقي، أو احفظها PDF.'), out));
     }
 
     // ===================== 3) العقوبات والتنبيهات =====================
@@ -375,7 +412,7 @@
     function custodyReceipt(e) {
       var st = c.settings(), list = openCustody(e), tot = list.reduce(function (a, x) { return a + (Number(x.value) || 0); }, 0);
       return h('div', { class: 'card order-sheet' },
-        h('div', { class: 'row-between' }, h('div', null, h('strong', null, st.org_name || 'قسم بي أونلاين'), h('div', { class: 'small' }, 'الموارد البشرية')), h('div', { class: 'small' }, 'التاريخ: ', ui.fmtDateAr(c.today()))),
+        h('div', { class: 'row-between' }, h('div', { class: 'print-brand' }, (HR.logoImg ? HR.logoImg('print-logo') : null), h('div', null, h('strong', null, 'الطائر الوطني'), h('div', { class: 'small' }, 'قسم بي اونلاين — الموارد البشرية'))), h('div', { class: 'small' }, 'التاريخ: ', ui.fmtDateAr(c.today()))),
         h('h2', { class: 'center' }, 'سند ذمة موظف'),
         h('p', null, 'أقرّ أنا الموظف/ة ', h('strong', null, name(e)), ' العنوان الوظيفي ' + (e.job_title || '....') + ' بأن المواد المدرجة أدناه في ذمتي، وأتعهد بالمحافظة عليها وإرجاعها عند الطلب أو عند ترك العمل، وأتحمل قيمة ما يُفقد أو يتلف بتقصير مني.'),
         list.length ? table(['ت', 'العهدة', 'النوع', 'الرقم التسلسلي', 'تاريخ الاستلام', 'القيمة'], list.map(function (x, i) {
@@ -564,7 +601,7 @@
     function orderSheet(o, emp) {
       var st = c.settings(), signer = o.signer || 'المسؤول المباشر';
       return h('div', { class: 'card order-sheet' },
-        h('div', { class: 'row-between' }, h('div', null, h('strong', null, st.org_name || 'قسم بي أونلاين'), h('div', { class: 'small' }, 'الموارد البشرية')), h('div', { class: 'small' }, 'العدد: ', h('span', { dir: 'ltr' }, o.no), h('br'), 'التاريخ: ', ui.fmtDateAr(o.date))),
+        h('div', { class: 'row-between' }, h('div', { class: 'print-brand' }, (HR.logoImg ? HR.logoImg('print-logo') : null), h('div', null, h('strong', null, 'الطائر الوطني'), h('div', { class: 'small' }, 'قسم بي اونلاين — الموارد البشرية'))), h('div', { class: 'small' }, 'العدد: ', h('span', { dir: 'ltr' }, o.no), h('br'), 'التاريخ: ', ui.fmtDateAr(o.date))),
         h('h2', { class: 'center' }, 'أمر إداري'), h('h3', { class: 'center' }, 'م/ ' + o.subject),
         h('p', { class: 'order-body' }, o.body), h('p', null, 'للتفضل بالاطلاع واتخاذ ما يلزم... مع التقدير.'),
         h('div', { class: 'row-between section' }, h('div', null, h('div', null, 'الموارد البشرية'), h('div', { class: 'muted small' }, st.hr_signer_title || '')), h('div', null, h('div', null, signer), h('div', { class: 'muted small' }, o.signed_on ? 'وقّع في ' + ui.fmtDateAr(o.signed_on) : 'التوقيع: ..................'))),
@@ -1642,7 +1679,8 @@
         var t = R.cleanText(q.value), hit = function (e) { return t && name(e).indexOf(t) >= 0; };
         function person(e, sub) { var d = orgPerson(e, sub); if (hit(e)) d.classList.add('org-hit'); return d; }
         ui.mount(wrap, [
-          h('div', { class: 'org-level' }, h('div', { class: 'org-node org-co' }, h('strong', null, 'شركة الطائر الوطني'))),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node org-logo' }, (HR.logoImg ? HR.logoImg('print-logo') : null))),
+          h('div', { class: 'org-level' }, h('div', { class: 'org-node org-co' }, h('strong', null, 'الطائر الوطني'))),
           h('div', { class: 'org-line' }),
           h('div', { class: 'org-level' }, h('div', { class: 'org-node org-co' }, h('strong', null, 'قسم بي اونلاين'))),
           h('div', { class: 'org-line' }),
@@ -1666,7 +1704,7 @@
       var exp = h('button', { type: 'button', class: 'btn' }, 'تنزيل Excel (CSV)');
       exp.addEventListener('click', function () {
         var rows = [];
-        rows.push(['الشركة', '', '', 'شركة الطائر الوطني', '']); rows.push(['القسم', '', '', 'قسم بي اونلاين', '']);
+        rows.push(['الشركة', '', '', 'الطائر الوطني', '']); rows.push(['القسم', '', '', 'قسم بي اونلاين', '']);
         if (M.top) rows.push(['المسؤول المباشر', '', '', name(M.top), M.top.job_title || '']);
         M.hrs.forEach(function (e) { rows.push(['الموارد البشرية', '', '', name(e), e.job_title || '']); });
         M.teams.forEach(function (tm) { rows.push(['قائد فريق', name(tm.leader), '', name(tm.leader), tm.leader.job_title || '']); tm.crews.forEach(function (cr) { cr.people.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), 'Team ' + cr.no, name(e), roleOf(e)]); }); }); tm.loose.forEach(function (e) { rows.push(['عضو فريق', name(tm.leader), '', name(e), roleOf(e)]); }); });
@@ -1677,7 +1715,7 @@
       pr.addEventListener('click', function () { document.body.classList.add('print-org'); window.print(); setTimeout(function () { document.body.classList.remove('print-org'); }, 500); });
       return h('div', null, h('div', { class: 'stats no-print' }, c.stat('الموظفون', M.total), c.stat('قادة الفرق', M.teams.length), c.stat('الفرق الميدانية', M.teams.reduce(function (s, t) { return s + t.crews.length; }, 0))),
         h('div', { class: 'filters no-print' }, q, h('label', { class: 'check' }, compact, h('span', null, 'عرض مختصر (بدون الأسماء)')), pr, exp),
-        h('h2', { class: 'print-only' }, 'الهيكل التنظيمي — شركة الطائر الوطني — قسم بي اونلاين — ' + c.today()), wrap,
+        h('h2', { class: 'print-only' }, 'الهيكل التنظيمي — الطائر الوطني — قسم بي اونلاين — ' + c.today()), wrap,
         h('p', { class: 'muted small no-print' }, 'يُبنى تلقائياً من سجلات الموظفين: المسؤول المباشر، وحسابات الموارد البشرية، وقائد الفريق ورقم الفرقة (Team) والعمل في كل سجل. أي تعديل في سجل الموظف يظهر هنا فوراً.'));
     }
 

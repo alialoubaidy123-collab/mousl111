@@ -232,3 +232,22 @@ img.doc { width: 220px; height: auto; max-height: 160px; object-fit: contain; ba
 .pw-eye { position: absolute; inset-inline-end: .3em; background: transparent; border: 0; cursor: pointer; font-size: 1.1rem; padding: .3em; opacity: .55; line-height: 1; }
 .pw-eye.on { opacity: 1; }
 .checks { display: flex; flex-wrap: wrap; gap: .3em 1em; }
+/* طباعة المستمسكات على A4 */
+.a4-sheet { background: #fff; color: #000; padding: 8mm; border: 1px solid var(--line, #ddd); border-radius: 8px; margin-top: .8em; }
+.a4-head { display: flex; justify-content: space-between; margin-bottom: 5mm; font-size: 12px; }
+.a4-grid { display: flex; flex-wrap: wrap; gap: 6mm; justify-content: center; }
+.a4-grid figure { margin: 0; text-align: center; }
+.a4-grid img { object-fit: contain; border: .2mm solid #999; border-radius: 2mm; background: #fff; max-width: 100%; }
+.a4-grid figcaption { font-size: 9px; color: #555; }
+@media print { body.print-a4 * { visibility: hidden; } body.print-a4 .a4-sheet, body.print-a4 .a4-sheet * { visibility: visible; } body.print-a4 .a4-sheet { position: absolute; inset-inline: 0; top: 0; border: 0; padding: 0; } @page { size: A4 portrait; margin: 10mm; } }
+
+/* شعار الطائر الوطني */
+.login-logo { display: block; width: 150px; height: auto; margin: 0 auto .4em; }
+.mark.mark-logo { background: #fff; padding: 2px; overflow: hidden; }
+.brand-logo { width: 100%; height: 100%; object-fit: contain; }
+.print-brand { display: flex; align-items: center; gap: .6em; }
+.print-logo { width: 64px; height: 64px; object-fit: contain; }
+.org-node.org-logo { border: 0; box-shadow: none; background: transparent; text-align: center; min-width: 0; }
+.org-node.org-logo .print-logo { width: 120px; height: 120px; }
+.org-node.org-co { background: #1f2a44; }
+.login-logo, .print-logo, .brand-logo { mix-blend-mode: multiply; }
