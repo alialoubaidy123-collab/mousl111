@@ -34,7 +34,7 @@ async function checkShellUpdate(win) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 380, minHeight: 600, title: 'نظام الموارد البشرية', backgroundColor: '#f3f5f8', autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false }
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: true }
   });
   const origin = appOrigin();
   const local = path.join(__dirname, 'app', 'index.html');
@@ -45,7 +45,12 @@ function createWindow() {
     if (!ok) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); }
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(false));
+  // يُسمح فقط للنظام نفسه بالإشعارات والموقع (لتسجيل الحضور)، وكل شيء آخر مرفوض
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    const from = String((details && details.requestingUrl) || wc.getURL() || '');
+    cb(!!origin && from.startsWith(origin + '/') && (perm === 'notifications' || perm === 'geolocation'));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm, reqOrigin) => !!origin && reqOrigin === origin && (perm === 'notifications' || perm === 'geolocation'));
 
   if (origin) {
     win.loadURL(cfg.appUrl).catch(() => win.loadFile(local));

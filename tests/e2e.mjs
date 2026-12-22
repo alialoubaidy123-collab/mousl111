@@ -113,6 +113,7 @@ function rpc(name, body) {
     if (body.p_name === 'chat_list') return [];
     return { ok: true };
   }
+  if (name === 'hr_ann') { if (body.p_name === 'likes') return (body.p_args.p_ids || []).map(id => ({ id, n: 2, mine: false, names: ['زيد', 'عمر'] })); if (body.p_name === 'like') return { n: 3, mine: true }; return { ok: true }; }
   if (name === 'hr_bio_get') {
     const ppl = emps.filter(e => e.status !== 'منفك' && (who === 'hr' || e.team_leader_id === 'E0' || e.id === 'E0')).map(e => ({ id: e.id, name: e.full_name, leader: e.team_leader_id, code: ['E4', 'E6', 'E8'].includes(e.id) ? 'B' + e.id.slice(1) : null }));
     const z = (d, t) => d + 'T' + t + ':00+03:00';
@@ -276,7 +277,7 @@ const dutyOk = await p.evaluate(() => { const c = document.querySelector('.plan-
 console.log('dutyOk', JSON.stringify(dutyOk));
 await p.evaluate(() => HR.__absTest && 0); await sleep(4500);
 const absOk = await p.evaluate(() => ({ bar: (document.getElementById('abs-bar') || {}).textContent || '' }));
-console.log('absOk', JSON.stringify(absOk));
+console.log('absOk', JSON.stringify(absOk)); if (absOk.bar) errors.push('abs-not-hr-only');
 if (!dutyOk.purple || !dutyOk.chip || !dutyOk.editor) errors.push('duty:' + JSON.stringify(dutyOk));
 await clickText(p, 'button', 'حفظ الخطة'); await sleep(400);
 const planSaved = saved.some(s => s.body && s.body.p_op && s.body.p_op.table === 'plans');
@@ -284,6 +285,8 @@ const leaderBal = await p.evaluate(() => document.body.textContent.includes('ا�
 const leaderNav = await p.$$eval('.nav-btn', b => b.map(x => x.textContent));
 await clickText(p, '.nav-btn', 'التعاميم'); await clickText(p, 'button', 'اطّلعت عليه'); await sleep(300); await shot(p, '24-mobile-circular');
 const circRead = circs[0].readBy.includes('leader');
+const likeOk = await p.evaluate(async () => { const b = document.querySelector('.like-btn'); if (!b) return 'none'; const before = b.textContent; b.click(); await new Promise(r => setTimeout(r, 400)); return before + ' -> ' + b.textContent; });
+console.log('likeOk', likeOk); if (!/إعجاب|رحمه/.test(likeOk)) errors.push('likes:' + likeOk);
 await clickText(p, '.nav-btn', 'السلف'); await sleep(400); await shot(p, '40-advances-officer');
 const advBar = await p.evaluate(() => (document.getElementById('adv-bar') || {}).textContent || '');
 await p.evaluate(() => { const b = [...document.querySelectorAll('#view td button')].find(x => x.textContent.trim() === 'اعتماد'); if (b) b.click(); }); await sleep(400);

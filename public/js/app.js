@@ -1245,6 +1245,7 @@
     if (scope.indexOf('car') >= 0) {
       carF = carFields(((S.data && S.data.vehicles) || []).filter(function (v) { return v.employee_id === me.id; })[0]);
       form.appendChild(h('h3', { class: 'wide' }, 'معلومات السيارة'));
+      form.appendChild(h('p', { class: 'wide small' }, '📷 صورة السيارة تُضاف مع معلوماتها من شاشة «سيارتي». ', h('button', { type: 'button', class: 'btn small', onclick: function () { renderShell('mycar'); } }, 'فتح «سيارتي»')));
       ['car_class', 'model_year', 'plate_number', 'plate_letter_ar', 'governorate_ar', 'ownership_type', 'owner_name_on_card', 'registration_expiry', 'has_license', 'license_expiry'].forEach(function (k) { form.appendChild(ui.field({ car_class: 'الصنف', model_year: 'سنة الصنع', plate_number: 'رقم اللوحة', plate_letter_ar: 'حرف اللوحة', governorate_ar: 'المحافظة', ownership_type: 'الملكية', owner_name_on_card: 'اسم المالك في السنوية', registration_expiry: 'انتهاء السنوية', has_license: 'لديك إجازة سوق', license_expiry: 'انتهاء إجازة السوق' }[k], carF[k])); });
     }
     var msg = h('div', { class: 'form-msg', role: 'alert' }), btn = h('button', { type: 'submit', class: 'btn primary' }, 'إرسال للاعتماد');
@@ -1551,11 +1552,13 @@
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
       bulk ? bulk.el : null,
       h('div', { class: 'table-wrap' }, h('table', null,
-        h('thead', null, h('tr', null, all ? h('th', null, all) : null, h('th', null, 'الموظف'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'), h('th', null, 'المتانة'), h('th', null, ''))),
+        h('thead', null, h('tr', null, all ? h('th', null, all) : null, h('th', null, 'الموظف'), h('th', null, 'الصورة'), h('th', null, 'الرقم'), h('th', null, 'الصنف'), h('th', null, 'الموديل'), h('th', null, 'انتهاء السنوية'), h('th', null, 'انتهاء الإجازة'), h('th', null, 'المتانة'), h('th', null, ''))),
         h('tbody', null, withCar.map(function (e) {
           var v = vs.filter(function (x) { return x.employee_id === e.id; })[0];
-          if (!v) return h('tr', null, isStaff() ? h('td', null) : null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 7 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
-          return h('tr', null, pick(v), h('td', null, R.cleanText(e.full_name)), h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
+          if (!v) return h('tr', null, isStaff() ? h('td', null) : null, h('td', null, R.cleanText(e.full_name)), h('td', { colspan: 8 }, h('span', { class: 'pill wait' }, 'لم يسجّل معلومات السيارة')));
+          var ph = (v.photos || []).filter(function (x) { return x && /^data:image\//.test(x.path); })[0], phCell = h('td', { class: 'trip-car-thumb' });
+          if (ph) { var im = h('img', { alt: 'صورة السيارة', loading: 'lazy' }); im.src = ph.path; im.addEventListener('click', function () { im.classList.toggle('big'); }); phCell.appendChild(im); } else phCell.appendChild(h('span', { class: 'muted small' }, 'بلا صورة'));
+          return h('tr', null, pick(v), h('td', null, R.cleanText(e.full_name)), phCell, h('td', null, [v.plate_number, v.plate_letter_ar, v.governorate_ar].filter(Boolean).join(' ')), h('td', null, v.car_class || ''), h('td', null, v.model_year || ''), h('td', null, exp(v.registration_expiry)), h('td', null, exp(v.license_expiry)),
             h('td', null, conditionPill(v), R.maintenanceDue(v, t).map(function (m) { return h('div', { class: 'warn small' }, m); })),
             h('td', null, isStaff() || /^(leader|manager)$/.test(role()) ? h('button', { type: 'button', class: 'btn small', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), inspectForm(v, e)); } }, 'فحص') : null, isStaff() ? deleteCarButton(v, e) : null));
         })))));

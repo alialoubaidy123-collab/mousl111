@@ -1,5 +1,8 @@
 {
-  "appUrl": "",
-  "allowedHosts": ["bgrhqvjnftfiuctjubft.supabase.co"],
+  "appUrl": "https://mousl111.netlify.app/",
+  "allowedHosts": [
+    "bgrhqvjnftfiuctjubft.supabase.co",
+    "mousl111.netlify.app"
+  ],
   "releaseCheck": true
 }

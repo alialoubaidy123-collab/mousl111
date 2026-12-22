@@ -303,3 +303,6 @@ html[dir="ltr"] body{direction:ltr}
 .ann-condolence { border-inline-start: 5px solid #5c6670; background: rgba(92, 102, 112, .07); }
 .ann-condolence h3 { color: inherit; font-weight: 600; }
 [data-theme="dark"] .ann-condolence { background: rgba(160, 170, 180, .08); }
+.like-btn.on { background: #e8f3ec; border-color: #2e7d4f; color: #1f5e39; }
+.ann-condolence .like-btn.on { background: rgba(92, 102, 112, .15); border-color: #5c6670; color: inherit; }
+.like-row { margin-top: .4rem; align-items: center; }

@@ -1,7 +1,7 @@
 {
   "name": "nbtel-hr-desktop",
   "productName": "نظام الموارد البشرية",
-  "version": "3.10.1",
+  "version": "3.20.0",
   "description": "نسخة الحاسوب لنظام الموارد البشرية - قسم بي أونلاين",
   "main": "main.js",
   "author": "NBTEL B Online HR",
@@ -16,6 +16,12 @@
     ],
     "win": {
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "zip",
           "arch": [

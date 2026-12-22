@@ -1423,6 +1423,32 @@
 
     // ===================== 25) التعاميم مع إشعار القراءة =====================
     function fmtAt(x) { return x ? new Date(x).toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', dateStyle: 'short', timeStyle: 'short' }) : ''; }
+    // الإعجابات على الإعلانات (لتشجيع الموظف)، و«رحمه الله» على التعزية، وتعديل الإعلان بعد نشره للموارد البشرية
+    function annExtras(box, list) {
+      var ids = (list || []).slice(0, 80).map(function (x) { return x.id; }); if (!ids.length) return;
+      api.ann('likes', { p_ids: ids }).then(function (rows) {
+        var by = {}; (rows || []).forEach(function (r) { by[r.id] = r; });
+        [].forEach.call(box.querySelectorAll('.circ[data-cid]'), function (card) {
+          var id = card.getAttribute('data-cid'), kind = card.getAttribute('data-kind'), r = by[id] || { n: 0, mine: false, names: [] };
+          if (kind === 'pay') return;
+          var lbl = kind === 'cond' ? '🤲 رحمه الله' : '👍 إعجاب', b = h('button', { type: 'button', class: 'btn small like-btn' + (r.mine ? ' on' : ''), 'aria-pressed': r.mine ? 'true' : 'false' });
+          function paint(x) { b.textContent = lbl + (x.n ? ' ' + x.n : ''); b.classList.toggle('on', !!x.mine); b.setAttribute('aria-pressed', x.mine ? 'true' : 'false'); b.title = (x.names && x.names.length ? x.names.join('، ') : ''); }
+          paint(r);
+          b.addEventListener('click', function () { b.disabled = true; api.ann('like', { p_id: id }).then(function (x) { b.disabled = false; r.n = x.n; r.mine = x.mine; paint(r); if (x.mine && HR.sound) HR.sound.play('note'); }, function (e) { b.disabled = false; ui.toast(c.errMsg(e), 'err'); }); });
+          var row = h('div', { class: 'actions like-row' }, b, r.names && r.names.length ? h('span', { class: 'muted small' }, r.names.slice(0, 5).join('، ') + (r.n > 5 ? ' و' + (r.n - 5) + ' غيرهم' : '')) : null);
+          if (c.isStaff()) {
+            var ed = h('button', { type: 'button', class: 'btn small ghost' }, 'تعديل');
+            ed.addEventListener('click', function () {
+              var orig = (list.filter(function (q) { return q.id === id; })[0] || {}), t = h('input', { type: 'text', maxlength: 150, value: orig.title || '' }), bd = h('textarea', { rows: 5, maxlength: 4000 }, orig.body || ''), sv = h('button', { type: 'button', class: 'btn small primary' }, 'حفظ التعديل'), m = h('div', { class: 'form-msg' });
+              sv.addEventListener('click', function () { ui.busy(sv, true); api.ann('edit', { p_id: id, p_title: R.cleanText(t.value), p_body: String(bd.value || '').trim() }).then(function () { ui.toast('عُدّل الإعلان.', 'ok'); c.renderShell('circulars'); }, function (e) { ui.busy(sv, false); m.textContent = c.errMsg(e); }); });
+              ui.mount(edBox, h('div', { class: 'form-grid' }, ui.field('العنوان', t, { wide: true }), ui.field('النص', bd, { wide: true }), h('div', { class: 'wide' }, m, sv)));
+            });
+            row.appendChild(ed);
+          }
+          var edBox = h('div'); card.appendChild(row); card.appendChild(edBox);
+        });
+      }, function () {});
+    }
     function viewCirculars() {
       var box = h('div', null, h('p', { class: 'muted' }, 'جارٍ التحميل...')), form = null;
       if (c.isStaff()) {
@@ -1456,7 +1482,7 @@
         ui.mount(box, [!c.isStaff() && unread ? h('p', { class: 'badge-line' }, 'لديك ' + unread + ' تعميم غير مقروء.') : null,
           list.length ? h('div', { class: 'cards' }, list.map(function (x) {
             var cond = /^🕊️|^تعزية/.test(x.title || ''), greet = /^🎂|^🌟|^تهنئة/.test(x.title || '');
-            var card = h('div', { class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') + (cond ? ' ann-condolence' : '') + (greet ? ' ann-greet' : '') }), foot = h('div', { class: 'row-between small' });
+            var card = h('div', { 'data-cid': x.id, 'data-kind': cond ? 'cond' : /^الرواتب:/.test(x.title || '') ? 'pay' : 'ann', class: 'card circ' + (x.read ? '' : ' unread') + (/^الرواتب:/.test(x.title || '') ? ' circ-pay' : '') + (cond ? ' ann-condolence' : '') + (greet ? ' ann-greet' : '') }), foot = h('div', { class: 'row-between small' });
             // الإعلان يحمل رابط خريطة بصيغة ثابتة نبنيها نحن فقط (maps.google.com/?q=رقم,رقم)
             var bodyTxt = String(x.body || ''), mm = bodyTxt.match(/📍 الموقع على الخريطة: (https:\/\/maps\.google\.com\/\?q=-?\d{1,2}\.\d+,-?\d{1,3}\.\d+)\s*$/);
             if (mm) bodyTxt = bodyTxt.replace(mm[0], '').trim();
@@ -1484,6 +1510,7 @@
             }
             return card;
           })) : h('p', { class: 'muted' }, 'لا تعاميم خلال آخر 6 أشهر.')]);
+        annExtras(box, list);
       }, function () { needsDb(box, 'التعاميم'); });
       return h('div', null, form, box, h('p', { class: 'muted small' }, c.isStaff() ? 'كل موظف يضغط «اطّلعت عليه»، وتظهر لك أسماء من قرأ ومن لم يقرأ.' : 'اضغط «اطّلعت عليه» بعد قراءة التعميم ليصل إشعار القراءة للموارد البشرية.'));
     }
@@ -2260,7 +2287,7 @@
 
     // ===================== تنبيه منو لم يحضر =====================
     // بعد بداية دوام كل موظف بمهلة (الإعدادات، افتراضياً 30 دقيقة): من لم يبصم ولم يسجّل حضوره من التطبيق، وليس في إجازة أو عطلة.
-    // يصل لقائد الفريق عن فريقه، وللموارد البشرية عن الكل، ما دام النظام مفتوحاً على الجهاز. يُفحص كل 5 دقائق، والاسم ينبّه مرة واحدة باليوم.
+    // يصل للموارد البشرية فقط عن الكل، ما دام النظام مفتوحاً على الجهاز. يُفحص كل 5 دقائق، والاسم ينبّه مرة واحدة باليوم.
     var abs = { timer: null };
     function hm(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
     function nowBaghdad() { var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).split(':'); return +p[0] * 60 + +p[1]; }
@@ -2307,7 +2334,7 @@
     }
     function absCheck() {
       var r = c.role(); if (!S.profile || !S.profile.employee_id && !c.isStaff()) return;
-      var t = c.today(), watch = c.isStaff() || r === 'leader';
+      var t = c.today(), watch = c.isStaff(); // تنبيه «لم يحضر» للموارد البشرية فقط
       api.bioGet(t, t).then(function (res) {
         if (S.profile.employee_id && !c.isStaff()) lateSelf(res || {});
         if (!watch) return;
