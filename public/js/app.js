@@ -899,6 +899,7 @@
       h('div', { class: 'row-between wide' }, h('h2', null, R.cleanText(e.full_name)), h('div', { class: 'actions' }, isStaff() ? h('button', { type: 'button', class: 'btn', onclick: function () { window.scrollTo(0, 0); ui.mount(document.getElementById('view'), clearanceView(e)); } }, e.clearance ? 'براءة الذمة (' + e.clearance.status + ')' : 'استقالة أو إنهاء خدمات') : null, h('button', { type: 'button', class: 'btn ghost', onclick: function () { renderShell('employees'); } }, 'رجوع'))),
       F.full_name, F.family_name, F.gender, F.edu_level, oldQual, F.university, F.univ_dept, F.specialization, dl,
       ui.field('العنوان الوظيفي', job), ui.field('القسم في العمل', wdept), ui.field('نوع التعيين', h('div', null, etype, isStaff() && e.employment_type === 'ملاك' ? h('button', { type: 'button', class: 'btn small', onclick: function () { var holder = document.getElementById('emp-ann') || h('div'); X().announceConfirm(e, holder); } }, '🎉 إعلان تثبيت') : null)), ui.field('الهاتف', phone), ui.field('لديه سيارة', car),
+      isStaff() && e.start_date && e.start_date >= R.fmtDate(new Date(Date.now() - 60 * 86400000)) ? h('div', { class: 'wide actions' }, h('button', { type: 'button', class: 'btn small', onclick: function () { X().announceWelcome(e, document.getElementById('emp-ann')); } }, '🌷 إعلان ترحيب بالموظف الجديد')) : null,
       h('div', { id: 'emp-ann', class: 'wide' }),
       isStaff() ? h('div', { class: 'wide' }, h('h3', null, 'الرصيد'), balanceBlock(e)) : null,
       h('div', { class: 'wide' }, msg, btn));
@@ -1528,7 +1529,7 @@
     var carBox = h('div', { class: 'form-grid wide' }, ui.field('نوع السيارة', f.model), ui.field('الصنف', f.car_class), ui.field('سنة الصنع', f.model_year), ui.field('اللون', f.color), ui.field('رقم اللوحة', f.plate_number), ui.field('حرف اللوحة', f.plate_letter_ar), ui.field('المحافظة', f.governorate_ar), ui.field('الملكية', f.ownership_type),
       ui.field('اسم المالك في السنوية', f.owner_name_on_card), ui.field('انتهاء السنوية', f.registration_expiry), ui.field('لديه إجازة سوق', f.has_license), ui.field('انتهاء إجازة السوق', f.license_expiry), ui.field('صور السيارة (1 أو 2)', photos, { wide: true }), h('div', { class: 'wide' }, preview));
     has.addEventListener('change', function () { carBox.hidden = has.value !== 'yes'; });
-    var msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, 'إرسال للموارد البشرية');
+    var msg = h('div', { class: 'form-msg', role: 'alert' }), go = h('button', { type: 'button', class: 'btn primary' }, isStaff() ? 'إضافة السيارة' : 'إرسال للموارد البشرية');
     go.addEventListener('click', function () {
       msg.textContent = '';
       if (has.value === 'no') { ui.busy(go, true); api.carSubmitFor(emp.value, false).then(function () { ui.toast('سُجّل أنه لا يملك سيارة.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }, function (e) { ui.busy(go, false); msg.textContent = errMsg(e); }); return; }
@@ -1536,10 +1537,12 @@
       var miss = carMissing(car); if (miss) { msg.textContent = miss; return; }
       if (!shots.length) { msg.textContent = 'أضف صورة واحدة على الأقل للسيارة.'; return; }
       ui.busy(go, true);
-      api.carSubmitFor(emp.value, true, car, shots).then(function () { ui.toast('أُرسلت معلومات السيارة إلى الموارد البشرية للاعتماد.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }, function (e) { ui.busy(go, false); msg.textContent = /hr_car_submit_for|Could not find|does not exist/i.test(String(e && e.message)) ? 'هذه الميزة تعمل بعد تحديث القاعدة.' : errMsg(e); });
+      // الموارد البشرية تضيف مباشرة: تُرسل ثم تُعتمد فوراً. قائد الفريق يرسلها للاعتماد.
+      api.carSubmitFor(emp.value, true, car, shots).then(function () { return isStaff() ? api.call('info_decide', { p_id: emp.value, p_ok: true, p_note: null }) : null; })
+        .then(function () { ui.toast(isStaff() ? 'أُضيفت السيارة إلى الموظف.' : 'أُرسلت معلومات السيارة إلى الموارد البشرية للاعتماد.', 'ok'); return loadData(); }).then(function () { renderShell('vehicles'); }, function (e) { ui.busy(go, false); msg.textContent = /hr_car_submit_for|Could not find|does not exist/i.test(String(e && e.message)) ? 'هذه الميزة تعمل بعد تحديث القاعدة.' : errMsg(e); });
     });
     return h('details', { class: 'card section' }, h('summary', null, 'إضافة سيارة لموظف'), h('div', { class: 'form-grid' }, ui.field('الموظف', emp), ui.field('السيارة', has), carBox, h('div', { class: 'wide' }, msg, go)),
-      h('p', { class: 'muted small' }, 'معلومات السيارة تُملأ فقط لمن لديه سيارة. تصل للموارد البشرية وتعتمدها قبل أن تُضاف.'));
+      h('p', { class: 'muted small' }, isStaff() ? 'معلومات السيارة تُملأ فقط لمن لديه سيارة، وتُضاف مباشرة.' : 'معلومات السيارة تُملأ فقط لمن لديه سيارة. تصل للموارد البشرية وتعتمدها قبل أن تُضاف.'));
   }
   function viewVehicles() {
     if (role() === 'leader' && !isStaff()) {
@@ -1567,6 +1570,7 @@
     return h('div', null,
       reqs.length ? h('div', { class: 'section' }, h('h2', null, 'طلبات إضافة سيارة (' + reqs.length + ')'), h('div', { class: 'cards' }, reqs.map(carRequestCard))) : null,
       isStaff() ? carAddForm(employees().filter(function (e) { return e.status !== 'منفك'; }).sort(function (a, b) { return R.cleanText(a.full_name).localeCompare(R.cleanText(b.full_name), 'ar'); })) : null,
+      isStaff() ? h('p', { class: 'muted small' }, 'من لديه سيارة تحدده الموارد البشرية لأي موظف، وقائد الفريق لأعضاء فريقه وتصلك معلوماته هنا للاعتماد.') : null,
       h('div', { class: 'stats' }, stat('لديهم سيارة', withCar.length), stat('سجّلوا معلومات السيارة', vs.length), stat('بانتظار التسجيل', Math.max(0, withCar.length - vs.length))),
       bulk ? bulk.el : null,
       h('div', { class: 'table-wrap' }, h('table', null,
