@@ -427,10 +427,19 @@ html[data-theme="dark"] .tile-ico.c0 { background: var(--surface); }
 .safety-chip.on { border-color: #b6dfc5; background: var(--ok-soft); color: var(--ok); }
 button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .6; }
 .safety-n { font-size: .75rem; }
-/* 3.28.0: الأقسام التي يشوفها الحساب */
+/* 3.28.1: الأقسام التي يشوفها الحساب */
 .perm-picker .perm-group { margin: .6rem 0; }
 .perm-picker .perm-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
 .perm-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .7rem; border: 1px solid var(--line, #d6dbe3); border-radius: 999px; cursor: pointer; font-size: .92rem; }
 .perm-chip input { width: auto; margin: 0; }
 .perm-chip:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
 .newemp-done h3 { color: var(--ok); }
+/* 3.28.1: PDF جدول قاعدة البيانات كاملة */
+.empdb-print { display: none; }
+@media print {
+  body.print-empdb * { visibility: hidden; }
+  body.print-empdb .empdb-print, body.print-empdb .empdb-print * { visibility: visible; }
+  body.print-empdb .empdb-print { display: block; position: absolute; inset-inline: 0; top: 0; }
+  body.print-empdb .empdb-print table.report th, body.print-empdb .empdb-print table.report td { font-size: 9px; padding: 2px 3px; border: 1px solid #999; }
+  body.print-empdb .emp-form-page, body.print-empdb .empdb-forms-title { display: none !important; }
+}
