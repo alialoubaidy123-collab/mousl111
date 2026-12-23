@@ -427,14 +427,14 @@ html[data-theme="dark"] .tile-ico.c0 { background: var(--surface); }
 .safety-chip.on { border-color: #b6dfc5; background: var(--ok-soft); color: var(--ok); }
 button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .6; }
 .safety-n { font-size: .75rem; }
-/* 3.28.2: الأقسام التي يشوفها الحساب */
+/* 3.28.3: الأقسام التي يشوفها الحساب */
 .perm-picker .perm-group { margin: .6rem 0; }
 .perm-picker .perm-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
 .perm-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .7rem; border: 1px solid var(--line, #d6dbe3); border-radius: 999px; cursor: pointer; font-size: .92rem; }
 .perm-chip input { width: auto; margin: 0; }
 .perm-chip:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
 .newemp-done h3 { color: var(--ok); }
-/* 3.28.2: PDF جدول قاعدة البيانات كاملة */
+/* 3.28.3: PDF جدول قاعدة البيانات كاملة */
 .empdb-print { display: none; }
 @media print {
   body.print-empdb * { visibility: hidden; }
@@ -451,3 +451,7 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .install-steps { padding-inline-start: 1.2rem; }
 .install-acts { display: flex; gap: .5rem; flex-wrap: wrap; }
 @media print { .install-bar { display: none; } }
+.install-panel { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.install-panel h3 { margin: 0 0 .4rem; }
+.install-file { margin-top: .7rem; }
+.install-file ul, .install-file ol { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
