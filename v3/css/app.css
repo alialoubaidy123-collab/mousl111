@@ -427,14 +427,14 @@ html[data-theme="dark"] .tile-ico.c0 { background: var(--surface); }
 .safety-chip.on { border-color: #b6dfc5; background: var(--ok-soft); color: var(--ok); }
 button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .6; }
 .safety-n { font-size: .75rem; }
-/* 3.28.1: الأقسام التي يشوفها الحساب */
+/* 3.28.2: الأقسام التي يشوفها الحساب */
 .perm-picker .perm-group { margin: .6rem 0; }
 .perm-picker .perm-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
 .perm-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .7rem; border: 1px solid var(--line, #d6dbe3); border-radius: 999px; cursor: pointer; font-size: .92rem; }
 .perm-chip input { width: auto; margin: 0; }
 .perm-chip:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
 .newemp-done h3 { color: var(--ok); }
-/* 3.28.1: PDF جدول قاعدة البيانات كاملة */
+/* 3.28.2: PDF جدول قاعدة البيانات كاملة */
 .empdb-print { display: none; }
 @media print {
   body.print-empdb * { visibility: hidden; }
@@ -443,3 +443,11 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
   body.print-empdb .empdb-print table.report th, body.print-empdb .empdb-print table.report td { font-size: 9px; padding: 2px 3px; border: 1px solid #999; }
   body.print-empdb .emp-form-page, body.print-empdb .empdb-forms-title { display: none !important; }
 }
+/* شريط تثبيت التطبيق من الرابط */
+.install-bar { position: fixed; bottom: .8rem; inset-inline: .8rem; max-width: 520px; margin-inline: auto; display: flex; gap: .8rem; align-items: flex-start; background: var(--surface, #fff); color: inherit; border: 1px solid var(--line, #d9dee6); border-radius: 14px; padding: .8rem 1rem; box-shadow: 0 6px 24px rgba(0,0,0,.18); z-index: 70; }
+.install-ic { width: 48px; height: 48px; border-radius: 12px; flex: none; background: #fff; }
+.install-body { flex: 1; min-width: 0; }
+.install-body p, .install-steps { margin: .3rem 0 .5rem; }
+.install-steps { padding-inline-start: 1.2rem; }
+.install-acts { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media print { .install-bar { display: none; } }
