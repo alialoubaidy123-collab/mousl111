@@ -515,3 +515,6 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 @media print { body.print-biomonth .bio-month-sheet, body.print-biogrid .bio-grid-sheet { font-size: 11px; } body.print-biogrid .bio-grid-sheet { page: biogrid; } body.print-biogrid .bio-grid th, body.print-biogrid .bio-grid td { font-size: 8px; padding: 1px 2px; } body.print-biogrid .table-wrap, body.print-biomonth .table-wrap { overflow: visible; } }
 @page biogrid { size: A4 landscape; margin: 8mm; }
 .draft-note { border-inline-start: 4px solid var(--accent, #c98a12); }
+.thumb-cap { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; max-width: 110px; text-align: center; }
+.car-docs { border-top: 1px dashed var(--line); padding-top: .5rem; }
+.emp-grants .actions { margin-bottom: .5rem; }
