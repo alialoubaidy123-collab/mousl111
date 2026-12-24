@@ -481,3 +481,6 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .photo-tools .swatch .dot { width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); display: inline-block; }
 .car-pick { max-height: 340px; overflow: auto; display: grid; gap: .15rem; margin: .5rem 0; padding: .3rem; border: 1px solid rgba(0,0,0,.1); border-radius: 10px; }
 .car-pick .car-row { padding: .2rem .3rem; }
+/* 3.38 طلب تحديد الموقع */
+.lrq-bar { top: auto; bottom: 5.2rem; background: #0e5a6b; box-shadow: 0 6px 24px rgba(0,0,0,.25); } .lrq-bar.ok { background: #1f6f3d; }
+.trk-pin.req .dot { background: #7b3fb5; box-shadow: 0 0 0 1px #7b3fb5; } .trk-pin.req .ring { border-color: rgba(123, 63, 181, .55); }
