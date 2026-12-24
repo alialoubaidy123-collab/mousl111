@@ -484,3 +484,18 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 /* 3.38 طلب تحديد الموقع */
 .lrq-bar { top: auto; bottom: 5.2rem; background: #0e5a6b; box-shadow: 0 6px 24px rgba(0,0,0,.25); } .lrq-bar.ok { background: #1f6f3d; }
 .trk-pin.req .dot { background: #7b3fb5; box-shadow: 0 0 0 1px #7b3fb5; } .trk-pin.req .ring { border-color: rgba(123, 63, 181, .55); }
+/* لون الفريق */
+.team-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; border: 1px solid rgba(0,0,0,.25); }
+.team-dot.none { display: none; }
+.color-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.color-pick .color-in { width: 46px; height: 36px; padding: 0 2px; border-radius: 8px; cursor: pointer; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); cursor: pointer; padding: 0; }
+.swatch:focus-visible { outline: 3px solid var(--accent, #0e5a6b); outline-offset: 1px; }
+.tc-head { display: flex; align-items: center; gap: 4px; }
+.tc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tc-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.tc-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border, #ccd); background: transparent; color: inherit; border-radius: 14px; padding: 3px 10px; font: inherit; font-size: .85em; cursor: pointer; }
+.tc-chip.on { border-width: 2px; font-weight: 600; }
+.name-pick { display: flex; flex-direction: column; gap: 4px; }
+.name-pick select { max-width: 100%; }
