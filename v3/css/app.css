@@ -514,3 +514,4 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .bio-sum-cards .card { padding: .6rem .8rem; margin: 0; } .bio-sum-cards strong { font-size: 1.3rem; }
 @media print { body.print-biomonth .bio-month-sheet, body.print-biogrid .bio-grid-sheet { font-size: 11px; } body.print-biogrid .bio-grid-sheet { page: biogrid; } body.print-biogrid .bio-grid th, body.print-biogrid .bio-grid td { font-size: 8px; padding: 1px 2px; } body.print-biogrid .table-wrap, body.print-biomonth .table-wrap { overflow: visible; } }
 @page biogrid { size: A4 landscape; margin: 8mm; }
+.draft-note { border-inline-start: 4px solid var(--accent, #c98a12); }
