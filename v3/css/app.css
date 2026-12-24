@@ -499,3 +499,18 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .tc-chip.on { border-width: 2px; font-weight: 600; }
 .name-pick { display: flex; flex-direction: column; gap: 4px; }
 .name-pick select { max-width: 100%; }
+/* شاشة البصمة — الشهر كامل */
+.bio-grid { font-size: .8rem; }
+.bio-grid th, .bio-grid td { padding: 3px 4px; text-align: center; white-space: nowrap; }
+.bio-grid tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); text-align: start; z-index: 1; }
+.bio-grid td.bad { color: var(--bad); background: var(--bad-soft); font-weight: 600; }
+.bio-grid td.ok { color: var(--ok); }
+.bio-grid td.blue { color: var(--primary); background: var(--surface-2); }
+.bio-grid td.muted, .bio-month-sheet td.muted { color: var(--muted); }
+.bio-month-sheet td.bad { color: var(--bad); font-weight: 600; }
+.bio-month-sheet tr.row-bad td { background: var(--bad-soft); }
+.bio-month-sheet tr.total td { border-top: 2px solid var(--line); }
+.bio-sum-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; margin: .6rem 0 1rem; }
+.bio-sum-cards .card { padding: .6rem .8rem; margin: 0; } .bio-sum-cards strong { font-size: 1.3rem; }
+@media print { body.print-biomonth .bio-month-sheet, body.print-biogrid .bio-grid-sheet { font-size: 11px; } body.print-biogrid .bio-grid-sheet { page: biogrid; } body.print-biogrid .bio-grid th, body.print-biogrid .bio-grid td { font-size: 8px; padding: 1px 2px; } body.print-biogrid .table-wrap, body.print-biomonth .table-wrap { overflow: visible; } }
+@page biogrid { size: A4 landscape; margin: 8mm; }
