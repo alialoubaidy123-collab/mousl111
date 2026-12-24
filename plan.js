@@ -15,7 +15,7 @@ const seed=[["ابراهيم سليمان/متدرب","سليمان ابراهي
 let S={date:today(),promo:'محمد يونس',areaMode:'one',area:'حي العربي',offMode:'one',months:2,price:'35000',extra:'محولة',
  rows:seed.map(([a,d])=>({a,d,area:'',months:2,price:''})),rests:[],trips:[],hols:{},waTo:'',tab:'plan',filt:'pend',tfilt:'pend'};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.rows)S={...S,...s}}catch(e){}
-const H=window.claude?.hot;
+const H=null;
 if(H&&H.data&&H.data.rows)S={...S,...H.data};
 S.rests=S.rests||[];S.trips=S.trips||[];S.tfilt=S.tfilt||'pend';S.hols=S.hols||{};S.date=S.date||today();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
