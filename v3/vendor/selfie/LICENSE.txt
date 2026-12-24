@@ -1,0 +1,1 @@
+MediaPipe Selfie Segmentation 0.1.1675465747 (npm @mediapipe/selfie_segmentation), Apache-2.0, Google. Runs on the device; no image leaves the phone.

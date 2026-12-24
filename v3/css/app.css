@@ -464,3 +464,6 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .bio-item { border-top: 1px solid var(--line); padding: .55rem 0; } .bio-item .row-between { gap: .5rem; }
 .bio-meta { font-size: .9rem; white-space: nowrap; } .bio-meta.bad { color: var(--bad); } .bio-meta.blue { color: var(--primary); } .bio-meta.warn { color: var(--wait); }
 .bio-act { margin-top: .35rem; } .bio-act select { max-width: 100%; }
+
+/* 3.32.0: الصورة الشخصية في تحديث المعلومات */
+.photo-pick .photo-prev { display: block; max-width: 180px; max-height: 220px; margin-top: .6rem; border-radius: 12px; border: 1px solid rgba(0,0,0,.12); background: #fff; object-fit: cover; }
