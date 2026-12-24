@@ -455,3 +455,12 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .install-panel h3 { margin: 0 0 .4rem; }
 .install-file { margin-top: .7rem; }
 .install-file ul, .install-file ol { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
+/* 3.30.0: شاشة البصمة */
+.bio-head { margin-bottom: .75rem; flex-wrap: wrap; gap: .5rem; }
+.bio-alert { background: var(--bad-soft); color: var(--bad); border-radius: .6rem; padding: .7rem 1rem; margin-bottom: 1rem; }
+.bio-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .bio-cols { grid-template-columns: 1fr; } }
+.bio-col h3 { margin: 0 0 .5rem; } .bio-col.c-late h3 { color: var(--bad); } .bio-col.c-mid h3 { color: var(--primary); } .bio-col.c-miss h3 { color: var(--wait); }
+.bio-item { border-top: 1px solid var(--line); padding: .55rem 0; } .bio-item .row-between { gap: .5rem; }
+.bio-meta { font-size: .9rem; white-space: nowrap; } .bio-meta.bad { color: var(--bad); } .bio-meta.blue { color: var(--primary); } .bio-meta.warn { color: var(--wait); }
+.bio-act { margin-top: .35rem; } .bio-act select { max-width: 100%; }
