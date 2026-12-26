@@ -518,3 +518,17 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .thumb-cap { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; max-width: 110px; text-align: center; }
 .car-docs { border-top: 1px dashed var(--line); padding-top: .5rem; }
 .emp-grants .actions { margin-bottom: .5rem; }
+/* 3.44: محرر الصورة الشخصية */
+.photo-pick .photo-prev { max-width: 240px; max-height: 300px; }
+.photo-adj { display: grid; gap: .35rem; padding: .4rem 0; }
+.photo-adj .adj-row { display: grid; grid-template-columns: 5.5rem 1fr 2.2rem; align-items: center; gap: .5rem; font-size: .88rem; }
+.photo-adj input[type=range] { width: 100%; }
+.photo-tools [data-act=photo-compare] { justify-self: start; touch-action: none; user-select: none; -webkit-user-select: none; }
+.photo-tools [data-act=photo-compare].on { outline: 2px solid #2a6fdb; }
+.photo-edit-box { margin-top: .6rem; padding: .6rem; border: 1px dashed rgba(0,0,0,.2); border-radius: 12px; }
+.emp-edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .5rem .8rem; margin: .6rem 0; }
+.emp-edit-grid .wide { grid-column: 1 / -1; }
+.store-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; }
+.store-tabs .btn.on { outline: 2px solid #2a6fdb; }
+.stock-low { color: #b3261e; font-weight: 700; }
+.small-num { width: 5.5rem; }
