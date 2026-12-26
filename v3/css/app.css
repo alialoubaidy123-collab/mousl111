@@ -569,3 +569,7 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .letter-sheet .order-body { text-align: justify; line-height: 2; }
 .letter-sheet .letter-sign { margin-top: 2.5rem; }
 .letter-preview { position: sticky; top: 1rem; }
+/* 3.46: الإنكليزي تحت القيمة العربية + الخطاب الإنكليزي */
+.en-line{color:var(--muted,#667);font-size:.85em;direction:ltr;text-align:left;margin-top:2px}
+.letter-en, .letter-en .order-body{text-align:left;direction:ltr}
+.letter-en .order-body{text-align:justify}
