@@ -573,3 +573,11 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .en-line{color:var(--muted,#667);font-size:.85em;direction:ltr;text-align:left;margin-top:2px}
 .letter-en, .letter-en .order-body{text-align:left;direction:ltr}
 .letter-en .order-body{text-align:justify}
+
+/* استرداد الطلعات */
+.tp-table input.tp-cell { width: 4.2em; text-align: center; padding: 4px; }
+.tp-table input.tp-cell.bad { outline: 2px solid var(--bad, #c0392b); }
+.tp-table input.tp-note { min-width: 9em; }
+.tp-table tfoot th { background: var(--surface-2, #f3f5f8); }
+.tp-sum { font-weight: 700; font-size: 1.05em; }
+@media print { .tp-print table { width: 100%; border-collapse: collapse; } .tp-print th, .tp-print td { border: 1px solid #555; padding: 4px; text-align: center; } }
