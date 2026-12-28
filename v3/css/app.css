@@ -505,6 +505,7 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .bio-grid tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); text-align: start; z-index: 1; }
 .bio-grid td.bad { color: var(--bad); background: var(--bad-soft); font-weight: 600; }
 .bio-grid td.ok { color: var(--ok); }
+.bio-grid td.late { font-weight: 600; }
 .bio-grid td.blue { color: var(--primary); background: var(--surface-2); }
 .bio-grid td.muted, .bio-month-sheet td.muted { color: var(--muted); }
 .bio-month-sheet td.bad { color: var(--bad); font-weight: 600; }
