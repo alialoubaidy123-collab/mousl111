@@ -581,3 +581,14 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .tp-table tfoot th { background: var(--surface-2, #f3f5f8); }
 .tp-sum { font-weight: 700; font-size: 1.05em; }
 @media print { .tp-print table { width: 100%; border-collapse: collapse; } .tp-print th, .tp-print td { border: 1px solid #555; padding: 4px; text-align: center; } }
+/* 3.52 جرس الإشعارات */
+.nb-btn { position: relative; }
+.nb-btn .nb-count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-width: 1.2em; padding: 0 .3em; font-size: .7rem; line-height: 1.3; border-radius: 999px; background: #d32f2f; color: #fff; }
+.nb-btn .nb-count[hidden] { display: none; }
+.nb-panel { position: fixed; z-index: 70; inset-block-start: 3.6rem; inset-inline-end: .75rem; width: min(380px, calc(100vw - 1.5rem)); max-height: 70vh; overflow: auto; display: flex; flex-direction: column; gap: .5rem; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.nb-list { display: flex; flex-direction: column; gap: .35rem; }
+.nb-item { text-align: start; border: 1px solid var(--line, #cfd8dc); border-radius: 10px; padding: .5rem .6rem; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.nb-item.unread { border-color: var(--primary, #1565c0); background: rgba(21,101,192,.06); }
+.nb-item.good .nb-t { color: #2e7d32; }
+.nb-item.bad .nb-t { color: #c62828; }
+.nb-t { font-weight: 700; }
