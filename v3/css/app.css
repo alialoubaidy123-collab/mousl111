@@ -462,7 +462,8 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 @media (max-width: 900px) { .bio-cols { grid-template-columns: 1fr; } }
 .bio-col h3 { margin: 0 0 .5rem; } .bio-col.c-late h3 { color: var(--bad); } .bio-col.c-mid h3 { color: var(--primary); } .bio-col.c-miss h3 { color: var(--wait); }
 .bio-item { border-top: 1px solid var(--line); padding: .55rem 0; } .bio-item .row-between { gap: .5rem; }
-.bio-meta { font-size: .9rem; white-space: nowrap; } .bio-meta.bad { color: var(--bad); } .bio-meta.blue { color: var(--primary); } .bio-meta.warn { color: var(--wait); }
+.bio-meta { font-size: .9rem; white-space: nowrap; } .bio-meta.bad { color: var(--bad); } .bio-meta.blue { color: var(--primary); } .bio-meta.warn { color: var(--wait); } .bio-meta.ok { color: var(--ok); } .bio-meta.muted { color: var(--muted, #666); white-space: normal; }
+.bio-col.c-ok h3 { color: var(--ok); } .bio-col.c-wait h3, .bio-col.c-off h3 { color: var(--muted, #666); }
 .bio-act { margin-top: .35rem; } .bio-act select { max-width: 100%; }
 
 /* 3.32.0: الصورة الشخصية في تحديث المعلومات */
@@ -593,3 +594,4 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .nb-item.good .nb-t { color: #2e7d32; }
 .nb-item.bad .nb-t { color: #c62828; }
 .nb-t { font-weight: 700; }
+.bio-find { width: 100%; max-width: 28rem; }
