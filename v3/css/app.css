@@ -595,3 +595,15 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .nb-item.bad .nb-t { color: #c62828; }
 .nb-t { font-weight: 700; }
 .bio-find { width: 100%; max-width: 28rem; }
+
+/* سجل تغييرات معلومات الموظف بجانب قاعدة البيانات */
+.emp-with-hist { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: .8rem; align-items: start; margin-bottom: 1rem; }
+.emp-with-hist > .emp-form-page { margin-bottom: 0; }
+.emp-hist { position: sticky; top: .5rem; max-height: 85vh; overflow: auto; }
+.emp-hist h4 { margin: 0 0 .5rem; }
+.hist-item { border-top: 1px solid var(--line, #e3e7ee); padding: .45rem 0; }
+.hist-ch { margin: .25rem 0 0; padding-inline-start: 1.1rem; font-size: .88rem; }
+.hist-ch li { margin: .1rem 0; overflow-wrap: anywhere; }
+.hist-o { text-decoration: line-through; opacity: .7; }
+@media (max-width: 900px) { .emp-with-hist { grid-template-columns: 1fr; } .emp-hist { position: static; max-height: none; } }
+@media print { .emp-with-hist { display: block; } }
