@@ -607,3 +607,43 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .hist-o { text-decoration: line-through; opacity: .7; }
 @media (max-width: 900px) { .emp-with-hist { grid-template-columns: 1fr; } .emp-hist { position: static; max-height: none; } }
 @media print { .emp-with-hist { display: block; } }
+
+/* 3.59: بوابة التوظيف (صفحة الوظائف الشاغرة + شاشة الموارد البشرية) */
+.jobs-body { height: auto; min-height: 100%; background: #10303a linear-gradient(170deg, #0e5a6b 0%, #0b3f4b 45%, #10303a 100%) no-repeat; }
+.jobs-wrap { max-width: 760px; margin: 0 auto; padding: 1.2rem 1rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
+.jobs-head { display: flex; align-items: center; gap: 1rem; color: #fff; padding: .6rem .2rem; }
+.jobs-head h1 { color: #fff; margin: 0; } .jobs-head .muted { color: #cfe3e8; margin: 0; }
+.jobs-head .login-logo { width: 76px; height: 76px; border-radius: 16px; background: #fff; object-fit: contain; flex: none; padding: 4px; }
+.job-card h2 { margin-bottom: .2rem; color: var(--primary); }
+.job-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .8rem; }
+.job-chips .pill { white-space: normal; }
+.job-card .pre, .jobs-intro .pre { white-space: pre-wrap; margin: .2rem 0 .8rem; }
+.job-form h2 { margin-top: .6rem; color: var(--primary); }
+.job-form .form-grid { margin: .8rem 0; }
+.job-form textarea { resize: vertical; }
+.hp-field { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
+.jobs-foot { color: #cfe3e8; text-align: center; } .jobs-foot .link { color: #fff; }
+.job-done h2 { color: var(--ok); }
+.login-jobs { width: 100%; max-width: 410px; margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .9rem 1.2rem; text-decoration: none; color: var(--text); }
+.login-jobs strong { color: var(--primary); }
+.login-wrap.has-jobs { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: center; align-content: center; gap: 1.2rem; min-height: 100vh; }
+.login-jobs-card { width: 100%; max-width: 410px; display: flex; flex-direction: column; gap: .8rem; padding: 2rem 1.8rem; }
+.lj-head { display: flex; align-items: center; gap: .8rem; } .lj-head h2 { margin: 0; color: var(--primary); } .lj-head p { margin: 0; }
+.lj-ico { font-size: 1.6rem; width: 52px; height: 52px; border-radius: 14px; background: var(--primary-soft); display: grid; place-items: center; flex: none; }
+.lj-count { margin: 0; font-size: 1.05rem; } .lj-count strong { font-size: 1.6rem; color: var(--primary); }
+.lj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.lj-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.login-jobs-card .actions .btn { text-decoration: none; } .lj-list .btn { text-decoration: none; flex: none; }
+.login-jobs-card .lj-body { display: flex; flex-direction: column; gap: .8rem; flex: 1; justify-content: flex-start; margin-top: .4rem; }
+@media (max-width: 860px) { .login-wrap.has-jobs { flex-direction: column; align-items: center; } }
+.jobs-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.jobs-tabs .btn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.cv-row td { vertical-align: top; }
+.cv-view { margin-top: .6rem; } .cv-view img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.cv-status { align-items: flex-end; } .cv-status .field { flex: 0 0 auto; } .cv-status select { min-width: 9rem; }
+@media (max-width: 640px) { .jobs-head { flex-direction: column; text-align: center; } .job-form .form-grid { grid-template-columns: 1fr; } }
+.charts.jobs-kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.vbars.dense { gap: .25rem; } .vbars.dense .vbar-col { min-inline-size: 26px; } .vbars.dense .vbar-k { font-size: .68rem; }
+.btn.li-btn { color: #0a66c2; border-color: #b9d3ee; font-weight: 700; }
+.job-form h3.job-sec { margin: .4rem 0 0; color: var(--primary); grid-column: 1 / -1; }
+.chart-card .row-between select { width: auto; max-width: 16rem; }
