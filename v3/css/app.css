@@ -647,3 +647,14 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 .btn.li-btn { color: #0a66c2; border-color: #b9d3ee; font-weight: 700; }
 .job-form h3.job-sec { margin: .4rem 0 0; color: var(--primary); grid-column: 1 / -1; }
 .chart-card .row-between select { width: auto; max-width: 16rem; }
+
+/* 3.61: نسب الإجازات لكل موظف */
+.lp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.lp-bar { display: flex; align-items: center; gap: .5rem; min-inline-size: 9rem; } .lp-bar .ratio-bar { flex: 1; } .lp-pc { min-inline-size: 3.4rem; text-align: end; }
+.lp-table tr.lp-row { cursor: pointer; } .lp-table tr.lp-row:hover td, .lp-table tr.lp-row.on td { background: var(--primary-soft); }
+.lp-name { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; text-align: start; }
+.lp-det > td { background: rgba(0,0,0,.02); } .lp-detail { padding: .4rem .2rem; } .lp-detail .table-wrap { margin: .5rem 0; }
+.bad-text { color: var(--bad); font-weight: 700; }
+@media print { .lp-kpis { grid-template-columns: repeat(5, 1fr); } .lp-table tr.lp-row { break-inside: avoid; } }
+.lp-months .vbars { gap: .25rem; } .lp-months .vbar-col { min-inline-size: 0; flex: 1 1 0; } .lp-months .vbar-k { font-size: .66rem; white-space: nowrap; }
+@media (max-width: 640px) { .lp-filters > * { flex: 1 1 calc(50% - .4rem); min-inline-size: 0; font-size: .85rem; } .lp-filters input[type=search] { flex-basis: 100%; } .lp-kpis { grid-template-columns: repeat(2, 1fr); } }
