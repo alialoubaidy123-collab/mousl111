@@ -658,3 +658,4 @@ button.safety-chip { cursor: pointer; } button.safety-chip:disabled { opacity: .
 @media print { .lp-kpis { grid-template-columns: repeat(5, 1fr); } .lp-table tr.lp-row { break-inside: avoid; } }
 .lp-months .vbars { gap: .25rem; } .lp-months .vbar-col { min-inline-size: 0; flex: 1 1 0; } .lp-months .vbar-k { font-size: .66rem; white-space: nowrap; }
 @media (max-width: 640px) { .lp-filters > * { flex: 1 1 calc(50% - .4rem); min-inline-size: 0; font-size: .85rem; } .lp-filters input[type=search] { flex-basis: 100%; } .lp-kpis { grid-template-columns: repeat(2, 1fr); } }
+.own-box { display: flex; flex-direction: column; gap: .35rem; } .own-rel input { width: 100%; }
